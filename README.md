@@ -52,3 +52,7 @@ El token bearer se conserva con `flutter_secure_storage`, respaldado por el alma
 El APK debug es para revisión local. La distribución de producción requiere configurar la clave de firma del titular; se eliminó la firma debug del perfil release. No se ha publicado en Google Play.
 
 Pendientes del producto: evidencia opcional de pago, edición/retirada, ofertas continuas, favoritos, reportes/soporte e idioma adicional. Una conversación conserva un único acuerdo, también después de cancelar, según el modelo inicial. La interfaz y su accesibilidad deben validarse en el dispositivo físico.
+
+## Estado de publicación
+
+El código está publicado en `main` y `develop`. Los workflows están preparados en la rama local `feature/ci`; GitHub rechazó subirlos porque la credencial actual solo tiene `repo` y necesita además `workflow`. Las verificaciones descritas se ejecutaron localmente. No hay todavía una ejecución de CI remota verificada.
