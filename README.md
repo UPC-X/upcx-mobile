@@ -55,4 +55,6 @@ Pendientes del producto: evidencia opcional de pago, edición/retirada, ofertas 
 
 ## Estado de publicación
 
-El código está publicado en `main` y `develop`. Los workflows están preparados en la rama local `feature/ci`; GitHub rechazó subirlos porque la credencial actual solo tiene `repo` y necesita además `workflow`. Las verificaciones descritas se ejecutaron localmente. No hay todavía una ejecución de CI remota verificada.
+El código y los workflows están publicados en `main` y `develop`. Las comprobaciones de GitHub Actions pasaron antes de integrar los PR #1 y #2. Consultar [Actions](https://github.com/UPC-X/upcx-mobile/actions) para verificar cada revisión. La [guía de revisión y pruebas](https://github.com/UPC-X/report-UPC/blob/feature/chapter5/docs/review-and-test.md) explica cómo iniciar el entorno, probar web y Samsung y continuar el desarrollo.
+
+El plan actual de la organización no permite proteger estas ramas privadas: se aplica manualmente el procedimiento de PR y pruebas satisfactorias antes de integrar. La validación de la interfaz en el Samsung físico sigue pendiente.
