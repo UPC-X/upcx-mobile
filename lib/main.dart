@@ -11,6 +11,10 @@ void main() {
   runApp(const UpcxApp());
 }
 
+const upcxPrimary = Color(0xffa6192e);
+const upcxPrimaryDark = Color(0xff7c1022);
+const upcxRose = Color(0xfff9ecee);
+
 class UpcxApp extends StatelessWidget {
   const UpcxApp({super.key});
   @override
@@ -19,7 +23,36 @@ class UpcxApp extends StatelessWidget {
     debugShowCheckedModeBanner: false,
     theme: ThemeData(
       useMaterial3: true,
-      colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xffa6192e)),
+      colorScheme: ColorScheme.fromSeed(seedColor: upcxPrimary).copyWith(
+        primary: upcxPrimary,
+        onPrimary: Colors.white,
+        primaryContainer: upcxRose,
+        onPrimaryContainer: upcxPrimaryDark,
+        secondary: upcxPrimaryDark,
+        onSecondary: Colors.white,
+        secondaryContainer: const Color(0xffecebe8),
+        onSecondaryContainer: const Color(0xff1c1b1a),
+        tertiary: const Color(0xff0b6b5b),
+        onTertiary: Colors.white,
+        tertiaryContainer: const Color(0xffe8f3ef),
+        onTertiaryContainer: const Color(0xff0b6b5b),
+        error: upcxPrimaryDark,
+        onError: Colors.white,
+        errorContainer: upcxRose,
+        onErrorContainer: upcxPrimaryDark,
+        surface: Colors.white,
+        onSurface: const Color(0xff1c1b1a),
+        onSurfaceVariant: const Color(0xff68635f),
+        surfaceTint: Colors.transparent,
+        surfaceContainerLowest: Colors.white,
+        surfaceContainerLow: const Color(0xfffaf9f7),
+        surfaceContainer: const Color(0xfff0efec),
+        surfaceContainerHigh: const Color(0xffecebe8),
+        surfaceContainerHighest: const Color(0xffe4e2dd),
+        outline: const Color(0xff68635f),
+        outlineVariant: const Color(0xffe4e2dd),
+        inversePrimary: const Color(0xfff2c7cd),
+      ),
       scaffoldBackgroundColor: const Color(0xfff6f5f3),
       inputDecorationTheme: const InputDecorationTheme(
         border: OutlineInputBorder(),
@@ -393,7 +426,7 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
         Container(
           padding: const EdgeInsets.all(24),
           decoration: BoxDecoration(
-            color: const Color(0xff420f1d),
+            color: upcxPrimaryDark,
             borderRadius: BorderRadius.circular(20),
           ),
           child: const Column(
@@ -822,10 +855,7 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
             if (notice.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 16),
-                child: Text(
-                  notice,
-                  style: const TextStyle(color: Color(0xffa6192e)),
-                ),
+                child: Text(notice, style: const TextStyle(color: upcxPrimary)),
               ),
             me == null
                 ? authView()
