@@ -1,0 +1,254 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+import 'package:provider/provider.dart';
+
+import '../../core/format.dart';
+import '../../core/models/chat_models.dart';
+import '../../core/session/session_controller.dart';
+import '../../core/theme/upcx_theme.dart';
+import '../../core/widgets/upcx_segmented.dart';
+import '../../core/widgets/upcx_widgets.dart';
+import 'inbox_controller.dart';
+
+class InboxScreen extends StatefulWidget {
+  const InboxScreen({super.key});
+
+  @override
+  State<InboxScreen> createState() => _InboxScreenState();
+}
+
+class _InboxScreenState extends State<InboxScreen> {
+  final _search = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        unawaited(context.read<InboxController>().ensureLoaded());
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final inbox = context.watch<InboxController>();
+    final myId = context.read<SessionController>().me?.id ?? '';
+    return SafeArea(
+      bottom: false,
+      child: RefreshIndicator(
+        onRefresh: inbox.load,
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+          children: [
+            Text('Chats', style: displayStyle(size: 28)),
+            const SizedBox(height: 4),
+            const Text(
+              'Conecta y coordina con tu comunidad',
+              style: TextStyle(color: upcxMuted),
+            ),
+            const SizedBox(height: 20),
+            TextField(
+              controller: _search,
+              onChanged: inbox.setQuery,
+              textInputAction: TextInputAction.search,
+              decoration: const InputDecoration(
+                hintText: 'Buscar por persona o aviso',
+                prefixIcon: Icon(Icons.search, color: upcxMuted),
+              ),
+            ),
+            const SizedBox(height: 14),
+            UpcxSegmented(
+              labels: ['Todos', 'No leídos (${inbox.unreadConversations})'],
+              selected: inbox.unreadOnly ? 1 : 0,
+              onChanged: (index) => inbox.setUnreadOnly(index == 1),
+            ),
+            const SizedBox(height: 12),
+            ..._content(context, inbox, myId),
+          ],
+        ),
+      ),
+    );
+  }
+
+  List<Widget> _content(
+    BuildContext context,
+    InboxController inbox,
+    String myId,
+  ) {
+    if (inbox.loading && inbox.items.isEmpty) {
+      return [
+        for (var i = 0; i < 3; i++)
+          const Padding(
+            padding: EdgeInsets.only(bottom: 12),
+            child: SizedBox(height: 76, child: SkeletonBlock()),
+          ),
+      ];
+    }
+    if (inbox.error != null && inbox.items.isEmpty) {
+      return [
+        StateMessage(
+          icon: Icons.cloud_off_outlined,
+          title: 'No pudimos cargar tus chats',
+          message: inbox.error!,
+          actionLabel: 'Reintentar',
+          onAction: inbox.load,
+        ),
+      ];
+    }
+    if (inbox.items.isEmpty) {
+      return [
+        StateMessage(
+          icon: Icons.chat_bubble_outline,
+          title: 'Aún no tienes conversaciones',
+          message: 'Cuando escribas a alguien por un aviso, la conversación aparecerá aquí.',
+          actionLabel: 'Explorar avisos',
+          onAction: () => context.go('/inicio'),
+        ),
+      ];
+    }
+    final rows = inbox.visible;
+    if (rows.isEmpty) {
+      return [
+        inbox.unreadOnly && _search.text.trim().isEmpty
+            ? const StateMessage(
+                icon: Icons.done_all,
+                title: 'Todo leído',
+                message: 'No tienes mensajes pendientes.',
+              )
+            : const StateMessage(
+                icon: Icons.search_off,
+                title: 'Sin resultados',
+                message: 'Prueba con otro nombre o el título del aviso.',
+              ),
+      ];
+    }
+    return [
+      for (final item in rows) _ConversationRow(item: item, myId: myId),
+      const SizedBox(height: 20),
+      const Center(
+        child: Text(
+          'Tus conversaciones, más recientes primero.',
+          style: TextStyle(color: upcxMuted, fontSize: 13),
+        ),
+      ),
+    ];
+  }
+}
+
+class _ConversationRow extends StatelessWidget {
+  const _ConversationRow({required this.item, required this.myId});
+
+  final ConversationSummary item;
+  final String myId;
+
+  @override
+  Widget build(BuildContext context) {
+    final inbox = context.read<InboxController>();
+    final unread = item.unreadCount > 0;
+    final name = item.counterpartName(myId);
+    final isSeller = !item.isBuyer(myId);
+    final preview = item.lastMessage ?? 'Aún no hay mensajes';
+    return InkWell(
+      onTap: () => unawaited(
+        context.push<void>('/chats/${item.id}').then((_) => inbox.refresh()),
+      ),
+      child: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 14),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                InitialsAvatar(name: name, radius: 26),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontWeight: unread
+                              ? FontWeight.w800
+                              : FontWeight.w700,
+                          fontSize: 16,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        isSeller ? '${item.title} · Tu aviso' : item.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: upcxGranateDeep,
+                          fontSize: 13,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        preview,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: unread ? upcxInk : upcxMuted,
+                          fontWeight: unread
+                              ? FontWeight.w700
+                              : FontWeight.w400,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text(
+                      formatDayLabel(item.lastMessageAt ?? item.lastActivityAt),
+                      style: const TextStyle(color: upcxMuted, fontSize: 12),
+                    ),
+                    const SizedBox(height: 8),
+                    if (unread)
+                      Container(
+                        constraints: const BoxConstraints(minWidth: 22),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 7,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: upcxGranate,
+                          borderRadius: BorderRadius.circular(11),
+                        ),
+                        child: Text(
+                          '${item.unreadCount}',
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const Divider(height: 1, color: upcxLine),
+        ],
+      ),
+    );
+  }
+}

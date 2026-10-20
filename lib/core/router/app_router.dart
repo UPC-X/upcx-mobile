@@ -1,0 +1,219 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+import 'package:provider/provider.dart';
+
+import '../../features/auth/access_screen.dart';
+import '../../features/auth/verify_code_screen.dart';
+import '../../features/catalog/catalog_screen.dart';
+import '../../features/chats/closure_screen.dart';
+import '../../features/chats/conversation_screen.dart';
+import '../../features/chats/deal_screen.dart';
+import '../../features/chats/evidence_screen.dart';
+import '../../features/chats/inbox_controller.dart';
+import '../../features/chats/inbox_screen.dart';
+import '../../features/listing/listing_detail_screen.dart';
+import '../../features/profile/profile_screen.dart';
+import '../../features/profile/public_profile_screen.dart';
+import '../../features/publish/my_listings_screen.dart';
+import '../../features/publish/publish_screen.dart';
+import '../../features/publish/reserve_screen.dart';
+import '../../features/saved/saved_screen.dart';
+import '../session/session_controller.dart';
+import '../widgets/upcx_widgets.dart';
+
+GoRouter buildRouter(SessionController session) => GoRouter(
+  initialLocation: '/inicio',
+  refreshListenable: session,
+  redirect: (context, state) {
+    final path = state.matchedLocation;
+    final onAccess = path.startsWith('/acceso');
+    return switch (session.status) {
+      SessionStatus.unknown ||
+      SessionStatus.offline => path == '/' ? null : '/',
+      SessionStatus.signedOut => onAccess ? null : '/acceso',
+      SessionStatus.signedIn => onAccess || path == '/' ? '/inicio' : null,
+    };
+  },
+  routes: [
+    GoRoute(path: '/', builder: (context, state) => const _Splash()),
+    GoRoute(path: '/acceso', builder: (context, state) => const AccessScreen()),
+    GoRoute(
+      path: '/acceso/verificar',
+      builder: (context, state) {
+        final args = state.extra;
+        return args is VerifyArgs
+            ? VerifyCodeScreen(args: args)
+            : const AccessScreen();
+      },
+    ),
+    GoRoute(
+      path: '/aviso/:id',
+      builder: (context, state) =>
+          ListingDetailScreen(id: state.pathParameters['id']!),
+    ),
+    GoRoute(
+      path: '/aviso/:id/editar',
+      builder: (context, state) =>
+          EditListingScreen(id: state.pathParameters['id']!),
+    ),
+    GoRoute(
+      path: '/aviso/:id/reservar',
+      builder: (context, state) =>
+          ReserveScreen(listingId: state.pathParameters['id']!),
+    ),
+    GoRoute(
+      path: '/estudiantes/:id',
+      builder: (context, state) =>
+          PublicProfileScreen(id: state.pathParameters['id']!),
+    ),
+    GoRoute(
+      path: '/mis-avisos',
+      builder: (context, state) => const MyListingsScreen(),
+    ),
+    GoRoute(
+      path: '/chats/:id',
+      builder: (context, state) =>
+          ConversationScreen(id: state.pathParameters['id']!),
+      routes: [
+        GoRoute(
+          path: 'acuerdo',
+          builder: (context, state) =>
+              DealScreen(conversationId: state.pathParameters['id']!),
+        ),
+        GoRoute(
+          path: 'cierre',
+          builder: (context, state) =>
+              ClosureScreen(conversationId: state.pathParameters['id']!),
+        ),
+        GoRoute(
+          path: 'comprobante',
+          builder: (context, state) =>
+              EvidenceScreen(conversationId: state.pathParameters['id']!),
+        ),
+      ],
+    ),
+    StatefulShellRoute.indexedStack(
+      builder: (context, state, shell) => _MainShell(shell: shell),
+      branches: [
+        StatefulShellBranch(
+          routes: [
+            GoRoute(
+              path: '/inicio',
+              builder: (context, state) => const CatalogScreen(),
+            ),
+          ],
+        ),
+        StatefulShellBranch(
+          routes: [
+            GoRoute(
+              path: '/guardados',
+              builder: (context, state) => const SavedScreen(),
+            ),
+          ],
+        ),
+        StatefulShellBranch(
+          routes: [
+            GoRoute(
+              path: '/publicar',
+              builder: (context, state) => const PublishScreen(),
+            ),
+          ],
+        ),
+        StatefulShellBranch(
+          routes: [
+            GoRoute(
+              path: '/chats',
+              builder: (context, state) => const InboxScreen(),
+            ),
+          ],
+        ),
+        StatefulShellBranch(
+          routes: [
+            GoRoute(
+              path: '/perfil',
+              builder: (context, state) => const ProfileScreen(),
+            ),
+          ],
+        ),
+      ],
+    ),
+  ],
+);
+
+/// Bottom navigation. Keeps the Chats badge fresh while the app is open.
+class _MainShell extends StatefulWidget {
+  const _MainShell({required this.shell});
+
+  final StatefulNavigationShell shell;
+
+  @override
+  State<_MainShell> createState() => _MainShellState();
+}
+
+class _MainShellState extends State<_MainShell> {
+  Timer? _poll;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) {
+        return;
+      }
+      final inbox = context.read<InboxController>();
+      unawaited(inbox.ensureLoaded());
+      _poll = Timer.periodic(
+        const Duration(seconds: 30),
+        (_) => unawaited(inbox.refresh()),
+      );
+    });
+  }
+
+  @override
+  void dispose() {
+    _poll?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final unread = context.select<InboxController, int>(
+      (inbox) => inbox.unreadConversations,
+    );
+    final shell = widget.shell;
+    return Scaffold(
+      body: shell,
+      bottomNavigationBar: UpcxBottomBar(
+        currentIndex: shell.currentIndex,
+        chatBadge: unread,
+        onTap: (index) =>
+            shell.goBranch(index, initialLocation: index == shell.currentIndex),
+      ),
+    );
+  }
+}
+
+class _Splash extends StatelessWidget {
+  const _Splash();
+
+  @override
+  Widget build(BuildContext context) {
+    final session = context.watch<SessionController>();
+    if (session.status != SessionStatus.offline) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
+    return Scaffold(
+      body: Center(
+        child: StateMessage(
+          icon: Icons.cloud_off_outlined,
+          title: 'Sin conexión con UPC-X',
+          message: 'No pudimos confirmar tu sesión. Si el servidor estaba dormido, tarda cerca de un minuto en responder.',
+          actionLabel: 'Reintentar',
+          onAction: session.restore,
+        ),
+      ),
+    );
+  }
+}
