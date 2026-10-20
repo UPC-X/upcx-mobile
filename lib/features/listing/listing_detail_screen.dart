@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
@@ -9,6 +11,7 @@ import '../../core/session/saved_controller.dart';
 import '../../core/session/session_controller.dart';
 import '../../core/theme/upcx_theme.dart';
 import '../../core/widgets/upcx_widgets.dart';
+import '../chats/inbox_controller.dart';
 import '../saved/saved_actions.dart';
 
 class ListingDetailScreen extends StatefulWidget {
@@ -169,6 +172,7 @@ class _Content extends StatelessWidget {
     final notice = switch (listing.status) {
       'reserved' => 'Este aviso tiene un acuerdo en curso.',
       'sold' => 'Este aviso ya fue vendido.',
+      'paused' => 'Su dueño pausó este aviso por ahora.',
       'withdrawn' => 'Su dueño retiró este aviso.',
       _ => null,
     };
@@ -250,10 +254,9 @@ class _BottomBar extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
         child: isMine
-            ? const Text(
-                'Este es tu aviso.',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: upcxMuted, fontWeight: FontWeight.w600),
+            ? OutlinedButton(
+                onPressed: () => context.push('/aviso/${listing.id}/editar'),
+                child: const Text('Editar aviso'),
               )
             : Row(
                 children: [
@@ -267,7 +270,7 @@ class _BottomBar extends StatelessWidget {
                   Expanded(
                     child: FilledButton(
                       onPressed: listing.isAvailable
-                          ? () => _contactLater(context)
+                          ? () => _contact(context)
                           : null,
                       child: Text(
                         listing.isAvailable
@@ -282,12 +285,26 @@ class _BottomBar extends StatelessWidget {
     ),
   );
 
-  void _contactLater(BuildContext context) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Los chats llegan en la siguiente entrega de la app.'),
-      ),
-    );
+  /// Opens (or creates) the thread with the seller and refreshes the inbox
+  /// when the student comes back from it.
+  Future<void> _contact(BuildContext context) async {
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final data = await context.read<UpcxApi>().call(
+        '/listings/${listing.id}/contact',
+        method: 'POST',
+      );
+      if (!context.mounted) {
+        return;
+      }
+      final id = (data as Map)['id'] as String;
+      await context.push('/chats/$id');
+      if (context.mounted) {
+        unawaited(context.read<InboxController>().refresh());
+      }
+    } catch (error) {
+      messenger.showSnackBar(SnackBar(content: Text(userMessage(error))));
+    }
   }
 }
 

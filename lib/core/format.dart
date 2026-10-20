@@ -17,6 +17,32 @@ String relativeTime(DateTime when, {DateTime? now}) {
   return 'Hace ${elapsed.inDays ~/ 30} meses';
 }
 
+/// 18/09/2026, the way Peruvian students write dates.
+String formatDate(DateTime value) {
+  final local = value.toLocal();
+  return '${_two(local.day)}/${_two(local.month)}/${local.year}';
+}
+
+/// 14:30, on the device clock.
+String formatClock(DateTime value) {
+  final local = value.toLocal();
+  return '${_two(local.hour)}:${_two(local.minute)}';
+}
+
+/// Hoy, Ayer or a short date for the inbox timestamps.
+String formatDayLabel(DateTime value, {DateTime? now}) {
+  final reference = (now ?? DateTime.now()).toLocal();
+  final local = value.toLocal();
+  final day = DateTime(local.year, local.month, local.day);
+  final today = DateTime(reference.year, reference.month, reference.day);
+  final difference = today.difference(day).inDays;
+  if (difference == 0) return formatClock(local);
+  if (difference == 1) return 'Ayer';
+  return formatDate(local);
+}
+
+String _two(int value) => value.toString().padLeft(2, '0');
+
 String firstName(String name) => name.trim().split(RegExp(r'\s+')).first;
 
 String initialsOf(String name) {

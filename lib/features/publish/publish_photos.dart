@@ -1,0 +1,185 @@
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+
+import '../../core/api/upcx_api.dart';
+import '../../core/theme/upcx_theme.dart';
+import '../../core/widgets/upcx_widgets.dart';
+import 'publish_draft.dart';
+
+const _tileSize = 104.0;
+
+/// Up to five photos; the first one is the cover shown in the catalog.
+class PublishPhotos extends StatelessWidget {
+  const PublishPhotos({
+    super.key,
+    required this.photos,
+    required this.api,
+    required this.onAdd,
+    required this.onRemove,
+    required this.onMakeCover,
+    this.error,
+  });
+
+  final List<PhotoSlot> photos;
+  final UpcxApi api;
+  final VoidCallback onAdd;
+  final void Function(int index) onRemove;
+  final void Function(int index) onMakeCover;
+  final String? error;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Wrap(
+        spacing: 10,
+        runSpacing: 10,
+        children: [
+          for (var i = 0; i < photos.length; i++)
+            _PhotoTile(
+              slot: photos[i],
+              api: api,
+              cover: i == 0,
+              onRemove: () => onRemove(i),
+              onMakeCover: i == 0 ? null : () => onMakeCover(i),
+            ),
+          if (photos.length < maxPhotos) _AddTile(onTap: onAdd),
+        ],
+      ),
+      const SizedBox(height: 10),
+      Text(
+        'La primera foto es la portada. Puedes subir hasta $maxPhotos.',
+        style: const TextStyle(color: upcxMuted, fontSize: 13),
+      ),
+      if (error != null) ...[
+        const SizedBox(height: 10),
+        Text(
+          error!,
+          style: const TextStyle(color: upcxGranateDeep, height: 1.4),
+        ),
+      ],
+    ],
+  );
+}
+
+class _PhotoTile extends StatelessWidget {
+  const _PhotoTile({
+    required this.slot,
+    required this.api,
+    required this.cover,
+    required this.onRemove,
+    required this.onMakeCover,
+  });
+
+  final PhotoSlot slot;
+  final UpcxApi api;
+  final bool cover;
+  final VoidCallback onRemove;
+  final VoidCallback? onMakeCover;
+
+  @override
+  Widget build(BuildContext context) {
+    final image = slot.imageId != null
+        ? ListingPhoto(url: api.image(slot.imageId!))
+        : Image.file(File(slot.path!), fit: BoxFit.cover);
+    return SizedBox(
+      width: _tileSize,
+      height: _tileSize,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(16),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            image,
+            Positioned(
+              top: 4,
+              right: 4,
+              child: Material(
+                color: Colors.white,
+                shape: const CircleBorder(),
+                child: IconButton(
+                  tooltip: 'Quitar foto',
+                  visualDensity: VisualDensity.compact,
+                  onPressed: onRemove,
+                  icon: const Icon(Icons.close, size: 18),
+                ),
+              ),
+            ),
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              child: cover
+                  ? const _Band(label: 'Portada', color: upcxGranate)
+                  : InkWell(
+                      onTap: onMakeCover,
+                      child: const _Band(
+                        label: 'Hacer portada',
+                        color: upcxInk,
+                      ),
+                    ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Band extends StatelessWidget {
+  const _Band({required this.label, required this.color});
+
+  final String label;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    height: 26,
+    alignment: Alignment.center,
+    color: color.withValues(alpha: 0.88),
+    child: Text(
+      label,
+      style: const TextStyle(
+        color: Colors.white,
+        fontSize: 11,
+        fontWeight: FontWeight.w700,
+      ),
+    ),
+  );
+}
+
+class _AddTile extends StatelessWidget {
+  const _AddTile({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Material(
+    color: upcxRose,
+    borderRadius: BorderRadius.circular(16),
+    child: InkWell(
+      borderRadius: BorderRadius.circular(16),
+      onTap: onTap,
+      child: const SizedBox(
+        width: _tileSize,
+        height: _tileSize,
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(Icons.add_a_photo_outlined, color: upcxGranate, size: 28),
+            SizedBox(height: 6),
+            Text(
+              'Agregar',
+              style: TextStyle(
+                color: upcxGranate,
+                fontWeight: FontWeight.w700,
+                fontSize: 12,
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}

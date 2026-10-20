@@ -12,6 +12,7 @@ String listingStatusLabel(String status) => switch (status) {
   'available' => 'Disponible',
   'reserved' => 'Reservado',
   'sold' => 'Vendido',
+  'paused' => 'Pausado',
   'withdrawn' => 'Retirado',
   _ => status,
 };
