@@ -92,10 +92,11 @@ class UpcxApi {
     Map<String, dynamic>? body,
   }) async => (await send(path, method: method, body: body)).data;
 
-  Future<String> upload(String filePath) async {
+  /// Sends [filePath] as the multipart field `file` to `/api$path`.
+  Future<Map<String, dynamic>> uploadFile(String path, String filePath) async {
     final request = http.MultipartRequest(
       'POST',
-      Uri.parse('$baseUrl/api/images'),
+      Uri.parse('$baseUrl/api$path'),
     );
     request.headers.addAll(headers);
     request.files.add(await http.MultipartFile.fromPath('file', filePath));
@@ -104,15 +105,24 @@ class UpcxApi {
     );
     final data = _decode(response.body);
     if (response.statusCode >= 400) {
+      if (response.statusCode == 401 && token != null) {
+        onUnauthorized?.call();
+      }
       throw ApiException(
-        _message(data, response.statusCode, 'No se pudo subir la imagen.'),
+        _message(data, response.statusCode, 'No se pudo subir el archivo.'),
         response.statusCode,
       );
     }
-    return (data as Map)['id'] as String;
+    return Map<String, dynamic>.from(data as Map);
   }
 
+  Future<String> upload(String filePath) async =>
+      (await uploadFile('/images', filePath))['id'] as String;
+
   String image(String id) => '$baseUrl/api/images/$id';
+
+  /// Full URL for a server path such as /api/payment-evidences/{id}/image.
+  String absolute(String path) => '$baseUrl$path';
 
   void close() => client.close();
 

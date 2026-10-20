@@ -9,6 +9,7 @@ import 'core/router/app_router.dart';
 import 'core/session/saved_controller.dart';
 import 'core/session/session_controller.dart';
 import 'core/theme/upcx_theme.dart';
+import 'features/chats/inbox_controller.dart';
 
 class UpcxApp extends StatefulWidget {
   const UpcxApp({super.key, required this.api, required this.tokens});
@@ -26,6 +27,7 @@ class _UpcxAppState extends State<UpcxApp> {
     tokens: widget.tokens,
   );
   late final saved = SavedController(widget.api);
+  late final inbox = InboxController(widget.api);
   late final router = buildRouter(session);
 
   @override
@@ -38,6 +40,7 @@ class _UpcxAppState extends State<UpcxApp> {
   void _onSessionChanged() {
     if (session.status != SessionStatus.signedIn) {
       saved.clear();
+      inbox.clear();
     }
   }
 
@@ -46,6 +49,7 @@ class _UpcxAppState extends State<UpcxApp> {
     session.removeListener(_onSessionChanged);
     router.dispose();
     saved.dispose();
+    inbox.dispose();
     session.dispose();
     widget.api.close();
     super.dispose();
@@ -57,6 +61,7 @@ class _UpcxAppState extends State<UpcxApp> {
       Provider<UpcxApi>.value(value: widget.api),
       ChangeNotifierProvider<SessionController>.value(value: session),
       ChangeNotifierProvider<SavedController>.value(value: saved),
+      ChangeNotifierProvider<InboxController>.value(value: inbox),
     ],
     child: MaterialApp.router(
       title: 'UPC-X',

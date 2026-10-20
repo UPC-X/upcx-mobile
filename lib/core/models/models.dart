@@ -18,6 +18,7 @@ class Listing {
     required this.type,
     required this.continuous,
     required this.imageId,
+    required this.imageIds,
     required this.status,
     required this.createdAt,
   });
@@ -35,6 +36,10 @@ class Listing {
     type: json['type'] as String? ?? 'product',
     continuous: json['continuous'] as bool? ?? false,
     imageId: json['image_id'] as String,
+    imageIds: [
+      for (final id in (json['image_ids'] as List?) ?? [json['image_id']])
+        id as String,
+    ],
     status: json['status'] as String,
     createdAt: DateTime.parse(json['created_at'] as String),
   );
@@ -51,12 +56,17 @@ class Listing {
   final String type;
   final bool continuous;
   final String imageId;
+
+  /// Photos in display order; the first one is the cover.
+  final List<String> imageIds;
   final String status;
   final DateTime createdAt;
 
   bool get isAvailable => status == 'available';
   bool get isReserved => status == 'reserved';
   bool get isSold => status == 'sold';
+  bool get isPaused => status == 'paused';
+  bool get isWithdrawn => status == 'withdrawn';
   String get typeLabel => listingTypeLabel(type);
 }
 

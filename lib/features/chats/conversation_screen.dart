@@ -1,0 +1,518 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+import 'package:provider/provider.dart';
+
+import '../../core/api/upcx_api.dart';
+import '../../core/models/chat_models.dart';
+import '../../core/session/session_controller.dart';
+import '../../core/theme/upcx_theme.dart';
+import '../../core/widgets/upcx_widgets.dart';
+import '../publish/listing_repository.dart';
+import 'chat_widgets.dart';
+import 'conversation_controller.dart';
+
+const _pollEvery = Duration(seconds: 5);
+
+class ConversationScreen extends StatefulWidget {
+  const ConversationScreen({super.key, required this.id});
+
+  final String id;
+
+  @override
+  State<ConversationScreen> createState() => _ConversationScreenState();
+}
+
+class _ConversationScreenState extends State<ConversationScreen>
+    with WidgetsBindingObserver {
+  late final UpcxApi _api;
+  late final ConversationController _controller;
+  final _composer = TextEditingController();
+  final _scroll = ScrollController();
+  Timer? _poll;
+  String? _imageUrl;
+  bool _fetchedImage = false;
+  int _shownMessages = 0;
+  String? _sendError;
+
+  String get _base => '/chats/${widget.id}';
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _api = context.read<UpcxApi>();
+    _controller = ConversationController(
+      api: _api,
+      conversationId: widget.id,
+      myId: context.read<SessionController>().me?.id ?? '',
+    )..addListener(_onChanged);
+    unawaited(
+      _controller.load().then((_) {
+        if (mounted) {
+          _startPolling();
+        }
+      }),
+    );
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _stopPolling();
+    _controller
+      ..removeListener(_onChanged)
+      ..dispose();
+    _composer.dispose();
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  /// The poll runs only while the app is in the foreground.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _startPolling();
+      unawaited(_controller.refresh());
+    } else {
+      _stopPolling();
+    }
+  }
+
+  void _startPolling() {
+    _poll?.cancel();
+    _poll = Timer.periodic(_pollEvery, (_) => unawaited(_controller.refresh()));
+  }
+
+  void _stopPolling() {
+    _poll?.cancel();
+    _poll = null;
+  }
+
+  void _onChanged() {
+    if (!mounted) {
+      return;
+    }
+    final detail = _controller.detail;
+    if (detail != null && !_fetchedImage) {
+      _fetchedImage = true;
+      unawaited(_loadImage(detail.listingId));
+    }
+    final count = detail?.messages.length ?? 0;
+    if (count > _shownMessages) {
+      _scrollToEnd();
+    }
+    _shownMessages = count;
+    setState(() {});
+  }
+
+  Future<void> _loadImage(String listingId) async {
+    try {
+      final listing = await ListingRepository(_api).fetch(listingId);
+      if (mounted) {
+        setState(() => _imageUrl = _api.image(listing.imageId));
+      }
+    } catch (_) {
+      // The header keeps a placeholder when the photo cannot be loaded.
+    }
+  }
+
+  void _scrollToEnd() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_scroll.hasClients) {
+        unawaited(
+          _scroll.animateTo(
+            _scroll.position.maxScrollExtent,
+            duration: const Duration(milliseconds: 250),
+            curve: Curves.easeOut,
+          ),
+        );
+      }
+    });
+  }
+
+  Future<void> _send() async {
+    final text = _composer.text.trim();
+    if (text.isEmpty || _controller.sending) {
+      return;
+    }
+    final error = await _controller.send(text);
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      _sendError = error;
+      if (error == null) {
+        _composer.clear();
+      }
+    });
+  }
+
+  /// Runs a deal action inline; errors go to a snackbar.
+  Future<void> _act(String path) async {
+    final error = await _controller.act(path);
+    if (mounted && error != null) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(error)));
+    }
+  }
+
+  /// Opens a child screen and refreshes the thread when it closes.
+  void _open(String path) {
+    unawaited(
+      context.push<void>('$_base$path').then((_) => _controller.refresh()),
+    );
+  }
+
+  void _back() {
+    if (context.canPop()) {
+      context.pop();
+    } else {
+      context.go('/chats');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final detail = _controller.detail;
+    return Scaffold(
+      body: SafeArea(
+        bottom: false,
+        child: Column(
+          children: [
+            _Header(
+              name: detail == null
+                  ? 'Chat'
+                  : detail.counterpartName(_controller.myId),
+              onBack: _back,
+              onProfile: detail == null
+                  ? null
+                  : () => context.push(
+                      '/estudiantes/${detail.isBuyer(_controller.myId) ? detail.sellerId : detail.buyerId}',
+                    ),
+            ),
+            Expanded(child: _body(detail)),
+            if (detail != null) SafeArea(top: false, child: _composerBar()),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _body(ConversationDetail? detail) {
+    if (detail == null) {
+      if (_controller.loading) {
+        return const Center(child: CircularProgressIndicator());
+      }
+      return Center(
+        child: StateMessage(
+          icon: Icons.cloud_off_outlined,
+          title: 'No pudimos abrir la conversación',
+          message: _controller.error ?? 'Inténtalo de nuevo.',
+          actionLabel: 'Reintentar',
+          onAction: _controller.load,
+        ),
+      );
+    }
+    final me = _controller.myId;
+    final messages = detail.messages;
+    return ListView(
+      controller: _scroll,
+      padding: const EdgeInsets.fromLTRB(20, 4, 20, 16),
+      children: [
+        ListingHeader(
+          title: detail.title,
+          price: detail.price,
+          campus: detail.campus,
+          imageUrl: _imageUrl,
+          onTap: () => context.push('/aviso/${detail.listingId}'),
+        ),
+        const CampusNotice(),
+        if (messages.isEmpty)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 24),
+            child: Center(
+              child: Text(
+                'Aún no hay mensajes. Saluda para empezar.',
+                style: TextStyle(color: upcxMuted),
+              ),
+            ),
+          ),
+        for (var i = 0; i < messages.length; i++) ...[
+          if (i == 0 ||
+              dayTitle(messages[i - 1].createdAt) !=
+                  dayTitle(messages[i].createdAt))
+            DayDivider(label: dayTitle(messages[i].createdAt)),
+          MessageBubble(message: messages[i], mine: messages[i].senderId == me),
+        ],
+        const SizedBox(height: 8),
+        _dealPanel(detail),
+        const SizedBox(height: 12),
+        _actions(detail),
+      ],
+    );
+  }
+
+  Widget _dealPanel(ConversationDetail detail) {
+    final deal = detail.deal;
+    final me = _controller.myId;
+    final name = detail.counterpartName(me);
+    if (deal == null) {
+      return const InfoPanel(
+        icon: Icons.event_outlined,
+        title: 'Coordinen su encuentro',
+        body: 'Elijan lugar, fecha y hora para la entrega.',
+      );
+    }
+    if (deal.isCancelled) {
+      return const InfoPanel(
+        icon: Icons.event_busy_outlined,
+        title: 'Acuerdo cancelado',
+        body: 'Este encuentro ya no está vigente.',
+        tone: upcxMuted,
+        background: upcxSand,
+      );
+    }
+    if (deal.isCompleted) {
+      return InfoPanel(
+        icon: Icons.check_circle_outline,
+        title: 'Entrega completada',
+        body: dealSummary(deal),
+      );
+    }
+    if (deal.awaitsAcceptanceFrom(buyer: detail.isBuyer(me))) {
+      return InfoPanel(
+        icon: Icons.event_available_outlined,
+        title: '$name propone un encuentro',
+        body: dealSummary(deal),
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: FilledButton(
+                  onPressed: _controller.acting
+                      ? null
+                      : () => _act('/deal/accept'),
+                  child: const Text('Aceptar'),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: OutlinedButton(
+                  onPressed: _controller.acting
+                      ? null
+                      : () => _open('/acuerdo'),
+                  child: const Text('Proponer otro'),
+                ),
+              ),
+            ],
+          ),
+        ],
+      );
+    }
+    if (deal.isProposed) {
+      return InfoPanel(
+        icon: Icons.schedule,
+        title: 'Propuesta enviada',
+        body: '${dealSummary(deal)}\nEsperando que $name acepte.',
+        tone: upcxGranateDeep,
+        background: upcxRose,
+      );
+    }
+    final mine = deal.confirmedBy(buyer: detail.isBuyer(me));
+    final theirs = deal.confirmedBy(buyer: !detail.isBuyer(me));
+    return InfoPanel(
+      icon: Icons.event_available,
+      title: 'Encuentro acordado',
+      body: dealSummary(deal),
+      children: [
+        Text(
+          'Confirmaciones: ${mine ? 'tú ✓' : 'tú pendiente'} · '
+          '${theirs ? '$name ✓' : '$name pendiente'}',
+          style: const TextStyle(color: upcxMuted, fontSize: 13),
+        ),
+      ],
+    );
+  }
+
+  Widget _actions(ConversationDetail detail) {
+    final deal = detail.deal;
+    final canAgree = deal == null || deal.isProposed || deal.isAgreed;
+    final agreeLabel = deal == null
+        ? 'Acordar encuentro'
+        : deal.isAgreed
+        ? 'Reprogramar'
+        : deal.isProposed
+        ? 'Editar propuesta'
+        : 'Acordar encuentro';
+    return Column(
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: canAgree ? () => _open('/acuerdo') : null,
+                icon: const Icon(Icons.event_outlined, size: 20),
+                label: Text(agreeLabel),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: deal == null ? null : () => _open('/cierre'),
+                icon: const Icon(Icons.check, size: 20),
+                label: const Text('Gestionar cierre'),
+              ),
+            ),
+          ],
+        ),
+        TextButton.icon(
+          onPressed: deal == null ? null : () => _open('/comprobante'),
+          icon: const Icon(Icons.receipt_long_outlined),
+          label: const Text('Adjuntar evidencia de pago'),
+        ),
+      ],
+    );
+  }
+
+  Widget _composerBar() => Container(
+    color: upcxCream,
+    padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (_sendError != null)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Text(
+              '$_sendError Tu mensaje sigue escrito; intenta enviarlo otra vez.',
+              style: const TextStyle(color: upcxGranateDeep, fontSize: 13),
+            ),
+          ),
+        Row(
+          children: [
+            Material(
+              color: Colors.white,
+              shape: const CircleBorder(),
+              child: IconButton(
+                tooltip: 'Adjuntar evidencia de pago',
+                onPressed: _controller.detail?.deal == null
+                    ? null
+                    : () => _open('/comprobante'),
+                icon: const Icon(Icons.attach_file),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: TextField(
+                controller: _composer,
+                minLines: 1,
+                maxLines: 4,
+                maxLength: 2000,
+                textCapitalization: TextCapitalization.sentences,
+                onChanged: (_) => setState(() {}),
+                decoration: const InputDecoration(
+                  hintText: 'Escribe un mensaje...',
+                  counterText: '',
+                ),
+              ),
+            ),
+            const SizedBox(width: 10),
+            _SendButton(
+              enabled: _composer.text.trim().isNotEmpty && !_controller.sending,
+              sending: _controller.sending,
+              onPressed: _send,
+            ),
+          ],
+        ),
+      ],
+    ),
+  );
+}
+
+class _Header extends StatelessWidget {
+  const _Header({
+    required this.name,
+    required this.onBack,
+    required this.onProfile,
+  });
+
+  final String name;
+  final VoidCallback onBack;
+  final VoidCallback? onProfile;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(8, 8, 16, 8),
+    child: Row(
+      children: [
+        IconButton(
+          tooltip: 'Volver',
+          onPressed: onBack,
+          icon: const Icon(Icons.arrow_back),
+        ),
+        const SizedBox(width: 4),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: displayStyle(size: 20),
+              ),
+              const Text(
+                'Correo UPC verificado',
+                style: TextStyle(color: upcxMuted, fontSize: 13),
+              ),
+            ],
+          ),
+        ),
+        if (onProfile != null)
+          IconButton(
+            tooltip: 'Ver perfil',
+            onPressed: onProfile,
+            icon: const Icon(Icons.person_outline),
+          ),
+      ],
+    ),
+  );
+}
+
+class _SendButton extends StatelessWidget {
+  const _SendButton({
+    required this.enabled,
+    required this.sending,
+    required this.onPressed,
+  });
+
+  final bool enabled;
+  final bool sending;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: 52,
+    height: 52,
+    child: FilledButton(
+      style: FilledButton.styleFrom(
+        minimumSize: const Size(52, 52),
+        padding: EdgeInsets.zero,
+        shape: const CircleBorder(),
+      ),
+      onPressed: enabled ? onPressed : null,
+      child: sending
+          ? const SizedBox(
+              width: 20,
+              height: 20,
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                color: Colors.white,
+              ),
+            )
+          : const Icon(Icons.send, size: 20),
+    ),
+  );
+}

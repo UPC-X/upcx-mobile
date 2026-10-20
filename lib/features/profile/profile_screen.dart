@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/models/models.dart';
@@ -65,6 +66,12 @@ class ProfileScreen extends StatelessWidget {
             ),
             const SizedBox(height: 24),
           ],
+          OutlinedButton.icon(
+            onPressed: () => context.push('/mis-avisos'),
+            icon: const Icon(Icons.inventory_2_outlined),
+            label: const Text('Mis avisos'),
+          ),
+          const SizedBox(height: 12),
           OutlinedButton(
             onPressed: () => _confirmSignOut(context),
             child: const Text('Cerrar sesión'),
