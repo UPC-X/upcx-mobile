@@ -79,12 +79,28 @@ class ConversationController extends ChangeNotifier {
     }
   }
 
+  /// Text of the last send that failed, and the messages the thread held
+  /// before that attempt.
+  String? _unsentText;
+  Set<String> _idsBeforeAttempt = const {};
+
   /// Returns an error message, or null once the server stored the message.
-  /// The caller keeps the text on error, so retrying does not lose it.
+  /// The caller keeps the text on error, so retrying does not lose it. A retry
+  /// first checks the thread: the server may have stored the message and only
+  /// the response was lost, and sending it again would duplicate it.
   Future<String?> send(String text) async {
     sending = true;
     notifyListeners();
     try {
+      if (_unsentText != text) {
+        _idsBeforeAttempt = {
+          for (final message in detail?.messages ?? const <ChatMessage>[])
+            message.id,
+        };
+      } else if (await _storedSinceLastAttempt(text)) {
+        _unsentText = null;
+        return null;
+      }
       final data = await api.call(
         '$_base/messages',
         method: 'POST',
@@ -93,13 +109,26 @@ class ConversationController extends ChangeNotifier {
       detail = ConversationDetail.fromJson(
         Map<String, dynamic>.from(data as Map),
       );
+      _unsentText = null;
       return null;
     } catch (e) {
+      _unsentText = text;
       return userMessage(e);
     } finally {
       sending = false;
       notifyListeners();
     }
+  }
+
+  /// True when the thread now holds the text as a new message from the viewer.
+  Future<bool> _storedSinceLastAttempt(String text) async {
+    await _fetch();
+    return (detail?.messages ?? const <ChatMessage>[]).any(
+      (message) =>
+          message.senderId == myId &&
+          message.content.trim() == text.trim() &&
+          !_idsBeforeAttempt.contains(message.id),
+    );
   }
 
   /// Runs a deal or review action; returns an error message or null.

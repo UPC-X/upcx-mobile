@@ -140,4 +140,76 @@ void main() {
     expect(error, isNull);
     expect(controller.detail!.deal!.isAgreed, isTrue);
   });
+
+  test(
+    'a retry after a lost response does not store the message twice',
+    () async {
+      final stored = <Map<String, dynamic>>[];
+      var posts = 0;
+      final controller = ConversationController(
+        api: UpcxApi(
+          baseUrl: 'http://api.test',
+          client: MockClient((request) async {
+            if (request.method == 'POST') {
+              posts++;
+              stored.add(
+                messageJson('m$posts', sender: 'buyer-1', content: 'Hola'),
+              );
+              // The server stored the message, but its response never arrived.
+              return http.Response('{"message":"Sin respuesta"}', 504);
+            }
+            return jsonResponse(conversationJson(messages: stored));
+          }),
+        ),
+        conversationId: 'conv-1',
+        myId: 'buyer-1',
+      );
+      await controller.load();
+
+      expect(await controller.send('Hola'), 'Sin respuesta');
+      expect(await controller.send('Hola'), isNull);
+
+      expect(posts, 1);
+      expect(controller.detail!.messages.map((message) => message.content), [
+        'Hola',
+      ]);
+    },
+  );
+
+  test(
+    'a retry after a failure that stored nothing sends the message',
+    () async {
+      final stored = <Map<String, dynamic>>[];
+      var posts = 0;
+      var offline = true;
+      final controller = ConversationController(
+        api: UpcxApi(
+          baseUrl: 'http://api.test',
+          client: MockClient((request) async {
+            if (request.method == 'POST') {
+              posts++;
+              if (offline) {
+                return http.Response('{"message":"Sin conexión"}', 503);
+              }
+              stored.add(
+                messageJson('m$posts', sender: 'buyer-1', content: 'Hola'),
+              );
+              return jsonResponse(conversationJson(messages: stored));
+            }
+            return jsonResponse(conversationJson(messages: stored));
+          }),
+        ),
+        conversationId: 'conv-1',
+        myId: 'buyer-1',
+      );
+      await controller.load();
+
+      expect(await controller.send('Hola'), 'Sin conexión');
+      offline = false;
+      expect(await controller.send('Hola'), isNull);
+
+      expect(posts, 2);
+      expect(stored, hasLength(1));
+    },
+  );
 }
