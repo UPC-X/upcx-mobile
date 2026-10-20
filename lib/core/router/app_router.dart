@@ -18,6 +18,7 @@ import '../../features/profile/profile_screen.dart';
 import '../../features/profile/public_profile_screen.dart';
 import '../../features/publish/my_listings_screen.dart';
 import '../../features/publish/publish_screen.dart';
+import '../../features/publish/reserve_screen.dart';
 import '../../features/saved/saved_screen.dart';
 import '../session/session_controller.dart';
 import '../widgets/upcx_widgets.dart';
@@ -56,6 +57,11 @@ GoRouter buildRouter(SessionController session) => GoRouter(
       path: '/aviso/:id/editar',
       builder: (context, state) =>
           EditListingScreen(id: state.pathParameters['id']!),
+    ),
+    GoRoute(
+      path: '/aviso/:id/reservar',
+      builder: (context, state) =>
+          ReserveScreen(listingId: state.pathParameters['id']!),
     ),
     GoRoute(
       path: '/estudiantes/:id',

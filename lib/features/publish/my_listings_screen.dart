@@ -273,6 +273,16 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
                     unawaited(_load());
                   },
                 ),
+                if (listing.isAvailable)
+                  _compact(
+                    busy: busy,
+                    label: 'Reservar',
+                    icon: Icons.lock_outline,
+                    onPressed: () async {
+                      await context.push('/aviso/${listing.id}/reservar');
+                      unawaited(_load());
+                    },
+                  ),
                 _compact(
                   busy: busy,
                   label: listing.isPaused ? 'Reactivar' : 'Pausar',
