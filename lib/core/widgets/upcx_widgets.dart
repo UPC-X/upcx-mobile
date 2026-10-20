@@ -131,10 +131,11 @@ class UpcxBottomBar extends StatelessWidget {
       onTap: () => onTap(2),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
+        mainAxisSize: MainAxisSize.min,
         children: [
           Container(
-            width: 56,
-            height: 56,
+            width: 52,
+            height: 52,
             decoration: BoxDecoration(
               color: upcxGranate,
               shape: BoxShape.circle,
@@ -146,7 +147,7 @@ class UpcxBottomBar extends StatelessWidget {
                 ),
               ],
             ),
-            child: const Icon(Icons.add, color: Colors.white, size: 30),
+            child: const Icon(Icons.add, color: Colors.white, size: 28),
           ),
           const SizedBox(height: 4),
           const Text(
