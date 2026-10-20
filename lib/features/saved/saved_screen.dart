@@ -1,0 +1,220 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+import 'package:provider/provider.dart';
+
+import '../../core/api/upcx_api.dart';
+import '../../core/format.dart';
+import '../../core/models/models.dart';
+import '../../core/session/saved_controller.dart';
+import '../../core/theme/upcx_theme.dart';
+import '../../core/widgets/upcx_widgets.dart';
+
+class SavedScreen extends StatefulWidget {
+  const SavedScreen({super.key});
+
+  @override
+  State<SavedScreen> createState() => _SavedScreenState();
+}
+
+class _SavedScreenState extends State<SavedScreen> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        unawaited(context.read<SavedController>().ensureLoaded());
+      }
+    });
+  }
+
+  Future<void> _remove(Listing listing) async {
+    final saved = context.read<SavedController>();
+    final messenger = ScaffoldMessenger.of(context);
+    final index = saved.items.indexWhere((item) => item.id == listing.id);
+    final error = await saved.remove(listing);
+    if (error != null) {
+      messenger.showSnackBar(SnackBar(content: Text(error)));
+      return;
+    }
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: const Text('Quitado de guardados'),
+          action: SnackBarAction(
+            label: 'Deshacer',
+            onPressed: () => unawaited(_undo(saved, messenger, listing, index)),
+          ),
+        ),
+      );
+  }
+
+  Future<void> _undo(
+    SavedController saved,
+    ScaffoldMessengerState messenger,
+    Listing listing,
+    int index,
+  ) async {
+    final error = await saved.save(listing, index: index < 0 ? 0 : index);
+    if (error != null) {
+      messenger.showSnackBar(SnackBar(content: Text(error)));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final saved = context.watch<SavedController>();
+    final count = saved.items.length;
+    return SafeArea(
+      bottom: false,
+      child: RefreshIndicator(
+        onRefresh: saved.load,
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+          children: [
+            Text('Guardados', style: displayStyle(size: 28)),
+            const SizedBox(height: 4),
+            Text(
+              count == 0
+                  ? 'Tus avisos favoritos'
+                  : count == 1
+                  ? '1 aviso guardado'
+                  : '$count avisos guardados',
+              style: const TextStyle(color: upcxMuted),
+            ),
+            const SizedBox(height: 20),
+            ..._content(context, saved),
+          ],
+        ),
+      ),
+    );
+  }
+
+  List<Widget> _content(BuildContext context, SavedController saved) {
+    if (saved.loading && saved.items.isEmpty) {
+      return [
+        for (var i = 0; i < 3; i++)
+          const Padding(
+            padding: EdgeInsets.only(bottom: 12),
+            child: SizedBox(height: 112, child: SkeletonBlock()),
+          ),
+      ];
+    }
+    if (saved.error != null && saved.items.isEmpty) {
+      return [
+        StateMessage(
+          icon: Icons.cloud_off_outlined,
+          title: 'No pudimos cargar tus guardados',
+          message: saved.error!,
+          actionLabel: 'Reintentar',
+          onAction: saved.load,
+        ),
+      ];
+    }
+    if (saved.items.isEmpty) {
+      return [
+        StateMessage(
+          icon: Icons.favorite_border,
+          title: 'Aún no tienes avisos guardados',
+          message: 'Toca el corazón en un aviso para verlo aquí.',
+          actionLabel: 'Explorar avisos',
+          onAction: () => context.go('/inicio'),
+        ),
+      ];
+    }
+    return [
+      for (final listing in saved.items)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: _SavedRow(
+            listing: listing,
+            onOpen: () => context.push('/aviso/${listing.id}'),
+            onRemove: () => _remove(listing),
+          ),
+        ),
+    ];
+  }
+}
+
+class _SavedRow extends StatelessWidget {
+  const _SavedRow({
+    required this.listing,
+    required this.onOpen,
+    required this.onRemove,
+  });
+
+  final Listing listing;
+  final VoidCallback onOpen;
+  final VoidCallback onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    final api = context.read<UpcxApi>();
+    return Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(20),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onOpen,
+        child: Padding(
+          padding: const EdgeInsets.all(10),
+          child: Row(
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(14),
+                child: SizedBox(
+                  width: 92,
+                  height: 92,
+                  child: ListingPhoto(url: api.image(listing.imageId)),
+                ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      listing.title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      formatPrice(listing.price),
+                      style: displayStyle(size: 18),
+                    ),
+                    const SizedBox(height: 6),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 6,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        StatusChip(status: listing.status),
+                        Text(
+                          listing.campus,
+                          style: const TextStyle(
+                            color: upcxMuted,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              IconButton(
+                tooltip: 'Quitar de guardados',
+                onPressed: onRemove,
+                icon: const Icon(Icons.favorite, color: upcxGranate),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

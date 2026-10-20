@@ -1,0 +1,68 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import 'core/api/token_store.dart';
+import 'core/api/upcx_api.dart';
+import 'core/router/app_router.dart';
+import 'core/session/saved_controller.dart';
+import 'core/session/session_controller.dart';
+import 'core/theme/upcx_theme.dart';
+
+class UpcxApp extends StatefulWidget {
+  const UpcxApp({super.key, required this.api, required this.tokens});
+
+  final UpcxApi api;
+  final TokenStore tokens;
+
+  @override
+  State<UpcxApp> createState() => _UpcxAppState();
+}
+
+class _UpcxAppState extends State<UpcxApp> {
+  late final session = SessionController(
+    api: widget.api,
+    tokens: widget.tokens,
+  );
+  late final saved = SavedController(widget.api);
+  late final router = buildRouter(session);
+
+  @override
+  void initState() {
+    super.initState();
+    session.addListener(_onSessionChanged);
+    unawaited(session.restore());
+  }
+
+  void _onSessionChanged() {
+    if (session.status != SessionStatus.signedIn) {
+      saved.clear();
+    }
+  }
+
+  @override
+  void dispose() {
+    session.removeListener(_onSessionChanged);
+    router.dispose();
+    saved.dispose();
+    session.dispose();
+    widget.api.close();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => MultiProvider(
+    providers: [
+      Provider<UpcxApi>.value(value: widget.api),
+      ChangeNotifierProvider<SessionController>.value(value: session),
+      ChangeNotifierProvider<SavedController>.value(value: saved),
+    ],
+    child: MaterialApp.router(
+      title: 'UPC-X',
+      debugShowCheckedModeBanner: false,
+      theme: buildUpcxTheme(),
+      routerConfig: router,
+    ),
+  );
+}

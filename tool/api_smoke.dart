@@ -2,7 +2,7 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:upcx_mobile/api.dart';
+import 'package:upcx_mobile/core/api/upcx_api.dart';
 
 Future<void> main() async {
   final file = Platform.environment['UPCX_TEST_HANDOFF'];
