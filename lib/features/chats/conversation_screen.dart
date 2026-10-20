@@ -281,7 +281,7 @@ class _ConversationScreenState extends State<ConversationScreen>
         body: dealSummary(deal),
       );
     }
-    if (deal.isProposed && deal.proposerId != me) {
+    if (deal.awaitsAcceptanceFrom(buyer: detail.isBuyer(me))) {
       return InfoPanel(
         icon: Icons.event_available_outlined,
         title: '$name propone un encuentro',

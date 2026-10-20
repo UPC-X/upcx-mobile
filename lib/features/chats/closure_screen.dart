@@ -169,7 +169,7 @@ class _ClosureScreenState extends State<ClosureScreen> {
     final me = _controller.myId;
     final buyer = detail.isBuyer(me);
     final name = detail.counterpartName(me);
-    final proposedByOther = deal.isProposed && deal.proposerId != me;
+    final proposedByOther = deal.awaitsAcceptanceFrom(buyer: buyer);
     final canConfirm = deal.isAgreed && !deal.confirmedBy(buyer: buyer);
     final reviewed = detail.hasReviewBy(me);
     return ListView(

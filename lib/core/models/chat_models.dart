@@ -73,6 +73,12 @@ class Deal {
   bool acceptedBy({required bool buyer}) =>
       buyer ? buyerAccepted : sellerAccepted;
 
+  /// Whether [buyer] still has to accept the terms on the table. A revision
+  /// keeps [proposerId] as the original author, so the party that made the last
+  /// change is the one whose acceptance is already set.
+  bool awaitsAcceptanceFrom({required bool buyer}) =>
+      isProposed && !acceptedBy(buyer: buyer);
+
   bool confirmedBy({required bool buyer}) =>
       buyer ? buyerConfirmed : sellerConfirmed;
 }
