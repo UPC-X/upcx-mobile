@@ -1,0 +1,101 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../../core/models/models.dart';
+import '../../core/session/session_controller.dart';
+import '../../core/theme/upcx_theme.dart';
+import '../../core/widgets/upcx_widgets.dart';
+
+class ProfileScreen extends StatelessWidget {
+  const ProfileScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final me = context.select<SessionController, Profile?>(
+      (session) => session.me,
+    );
+    final details = me == null
+        ? ''
+        : [
+            me.campus,
+            me.career,
+            me.cycle,
+          ].whereType<String>().where((part) => part.isNotEmpty).join(' · ');
+    return SafeArea(
+      bottom: false,
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+        children: [
+          Text('Perfil', style: displayStyle(size: 28)),
+          const SizedBox(height: 20),
+          if (me != null) ...[
+            Container(
+              padding: const EdgeInsets.all(20),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(24),
+              ),
+              child: Column(
+                children: [
+                  InitialsAvatar(name: me.name, radius: 40),
+                  const SizedBox(height: 14),
+                  Text(
+                    me.name,
+                    textAlign: TextAlign.center,
+                    style: displayStyle(size: 22),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    me.email,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(color: upcxMuted),
+                  ),
+                  if (details.isNotEmpty) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      details,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(color: upcxMuted),
+                    ),
+                  ],
+                  const SizedBox(height: 14),
+                  const VerifiedPill(),
+                ],
+              ),
+            ),
+            const SizedBox(height: 24),
+          ],
+          OutlinedButton(
+            onPressed: () => _confirmSignOut(context),
+            child: const Text('Cerrar sesión'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _confirmSignOut(BuildContext context) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('¿Cerrar sesión?'),
+        content: const Text(
+          'Para volver a entrar necesitarás un nuevo código enviado a tu correo.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Cerrar sesión'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true && context.mounted) {
+      await context.read<SessionController>().signOut();
+    }
+  }
+}

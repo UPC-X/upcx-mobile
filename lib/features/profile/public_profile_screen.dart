@@ -1,0 +1,229 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../../core/api/upcx_api.dart';
+import '../../core/models/models.dart';
+import '../../core/theme/upcx_theme.dart';
+import '../../core/widgets/upcx_widgets.dart';
+
+const _starColor = Color(0xffb7791f);
+
+class PublicProfileScreen extends StatefulWidget {
+  const PublicProfileScreen({super.key, required this.id});
+
+  final String id;
+
+  @override
+  State<PublicProfileScreen> createState() => _PublicProfileScreenState();
+}
+
+class _PublicProfileScreenState extends State<PublicProfileScreen> {
+  late Future<PublicProfile> _profile;
+
+  @override
+  void initState() {
+    super.initState();
+    _profile = _fetch();
+  }
+
+  Future<PublicProfile> _fetch() async {
+    final data = await context.read<UpcxApi>().call('/students/${widget.id}');
+    return PublicProfile.fromJson(Map<String, dynamic>.from(data as Map));
+  }
+
+  void _retry() {
+    setState(() {
+      _profile = _fetch();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Perfil del estudiante')),
+    body: FutureBuilder<PublicProfile>(
+      future: _profile,
+      builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return Center(
+            child: StateMessage(
+              icon: Icons.person_off_outlined,
+              title: 'No pudimos abrir este perfil',
+              message: userMessage(snapshot.error!),
+              actionLabel: 'Reintentar',
+              onAction: _retry,
+            ),
+          );
+        }
+        final profile = snapshot.data;
+        if (profile == null) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        return _ProfileBody(profile: profile);
+      },
+    ),
+  );
+}
+
+class _ProfileBody extends StatelessWidget {
+  const _ProfileBody({required this.profile});
+
+  final PublicProfile profile;
+
+  @override
+  Widget build(BuildContext context) {
+    final academic = [
+      profile.campus,
+      profile.career,
+      profile.cycle,
+    ].whereType<String>().where((part) => part.isNotEmpty).join(' · ');
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+      children: [
+        Container(
+          padding: const EdgeInsets.all(20),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(24),
+          ),
+          child: Column(
+            children: [
+              InitialsAvatar(name: profile.name, radius: 44),
+              const SizedBox(height: 16),
+              Text(
+                profile.name,
+                textAlign: TextAlign.center,
+                style: displayStyle(size: 24),
+              ),
+              if (academic.isNotEmpty) ...[
+                const SizedBox(height: 6),
+                Text(
+                  academic,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: upcxMuted),
+                ),
+              ],
+              const SizedBox(height: 14),
+              const VerifiedPill(),
+            ],
+          ),
+        ),
+        const SizedBox(height: 14),
+        Row(
+          children: [
+            Expanded(
+              child: _StatCard(
+                icon: Icons.star_rounded,
+                iconColor: _starColor,
+                value: profile.reviewCount == 0
+                    ? 'Nuevo'
+                    : profile.rating.toStringAsFixed(1),
+                label: profile.reviewCount == 0
+                    ? 'Sin reseñas aún'
+                    : '${profile.reviewCount} reseñas',
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: _StatCard(
+                icon: Icons.sell_outlined,
+                iconColor: upcxGranate,
+                value: '${profile.salesCount}',
+                label: profile.salesCount == 1
+                    ? 'venta completada'
+                    : 'ventas completadas',
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 28),
+        Text('Reseñas', style: Theme.of(context).textTheme.titleLarge),
+        const SizedBox(height: 12),
+        if (profile.reviews.isEmpty)
+          const Text(
+            'Aún no tiene reseñas.',
+            style: TextStyle(color: upcxMuted),
+          )
+        else
+          for (final review in profile.reviews)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: _ReviewCard(review: review),
+            ),
+      ],
+    );
+  }
+}
+
+class _StatCard extends StatelessWidget {
+  const _StatCard({
+    required this.icon,
+    required this.iconColor,
+    required this.value,
+    required this.label,
+  });
+
+  final IconData icon;
+  final Color iconColor;
+  final String value;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.all(16),
+    decoration: BoxDecoration(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(18),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(icon, color: iconColor),
+        const SizedBox(height: 10),
+        Text(value, style: displayStyle(size: 22)),
+        const SizedBox(height: 2),
+        Text(label, style: const TextStyle(color: upcxMuted, fontSize: 13)),
+      ],
+    ),
+  );
+}
+
+class _ReviewCard extends StatelessWidget {
+  const _ReviewCard({required this.review});
+
+  final PublicReview review;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.all(16),
+    decoration: BoxDecoration(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(18),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            for (var i = 1; i <= 5; i++)
+              Icon(
+                i <= review.rating
+                    ? Icons.star_rounded
+                    : Icons.star_outline_rounded,
+                size: 18,
+                color: _starColor,
+              ),
+            const Spacer(),
+            Text(
+              review.reviewerName,
+              style: const TextStyle(color: upcxMuted, fontSize: 13),
+            ),
+          ],
+        ),
+        if (review.comment.isNotEmpty) ...[
+          const SizedBox(height: 10),
+          Text(review.comment, style: const TextStyle(height: 1.4)),
+        ],
+      ],
+    ),
+  );
+}
