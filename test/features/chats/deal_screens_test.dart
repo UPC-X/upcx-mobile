@@ -10,6 +10,7 @@ import 'package:upcx_mobile/core/api/token_store.dart';
 import 'package:upcx_mobile/core/api/upcx_api.dart';
 import 'package:upcx_mobile/core/models/models.dart';
 import 'package:upcx_mobile/core/session/session_controller.dart';
+import 'package:upcx_mobile/core/session/summary_controller.dart';
 import 'package:upcx_mobile/features/chats/closure_screen.dart';
 import 'package:upcx_mobile/features/chats/conversation_screen.dart';
 import 'package:upcx_mobile/features/chats/deal_screen.dart';
@@ -43,11 +44,22 @@ Future<List<List<Object?>>> _show(
       if (request.url.path == '/api/meta') {
         return jsonResponse(metaJson);
       }
+      if (request.url.path == '/api/me/summary') {
+        return jsonResponse({
+          'unread_notifications': 0,
+          'unread_conversations': 0,
+          'unread_messages': 0,
+        });
+      }
+      if (request.method == 'GET' && request.url.path.endsWith('/messages')) {
+        return jsonResponse([]);
+      }
       return respond(request);
     }),
   );
   final session = SessionController(api: api, tokens: MemoryTokenStore())
     ..me = Profile.fromJson({...profileJson, 'id': me});
+  final summary = SummaryController(api);
   final router = GoRouter(
     initialLocation: '/chats/conv-1/pantalla',
     routes: [
@@ -64,6 +76,7 @@ Future<List<List<Object?>>> _show(
     await tester.pumpWidget(const SizedBox.shrink());
     router.dispose();
     session.dispose();
+    summary.dispose();
     api.close();
   });
   await tester.pumpWidget(
@@ -71,6 +84,7 @@ Future<List<List<Object?>>> _show(
       providers: [
         Provider<UpcxApi>.value(value: api),
         ChangeNotifierProvider<SessionController>.value(value: session),
+        ChangeNotifierProvider<SummaryController>.value(value: summary),
       ],
       child: MaterialApp.router(routerConfig: router),
     ),

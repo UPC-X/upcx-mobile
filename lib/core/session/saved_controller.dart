@@ -8,14 +8,22 @@ class SavedController extends ChangeNotifier {
 
   final UpcxApi api;
   final List<Listing> _items = [];
-  final Set<String> _ids = {};
+  final Map<String, bool> _states = {};
+  static const pageSize = 20;
+  int total = 0;
+  int _offset = 0;
+  int _generation = 0;
+  int _sessionGeneration = 0;
   bool loading = false;
+  bool loadingMore = false;
   bool loaded = false;
   String? error;
 
   List<Listing> get items => List.unmodifiable(_items);
 
-  bool isSaved(String id) => _ids.contains(id);
+  bool isSaved(String id, {bool fallback = false}) => _states[id] ?? fallback;
+
+  bool get hasMore => _offset < total;
 
   /// Loads the favorites once; later calls reuse what is already in memory.
   Future<void> ensureLoaded() {
@@ -25,46 +33,80 @@ class SavedController extends ChangeNotifier {
     return load();
   }
 
-  Future<void> load() async {
-    loading = true;
+  Future<void> load() => _fetch(reset: true);
+
+  Future<void> loadMore() => loading || loadingMore || !hasMore
+      ? Future.value()
+      : _fetch(reset: false);
+
+  Future<void> _fetch({required bool reset}) async {
+    final generation = ++_generation;
+    final offset = reset ? 0 : _offset;
+    loading = reset;
+    loadingMore = !reset;
     error = null;
     notifyListeners();
     try {
-      final data = await api.call('/me/favorites') as List;
+      final response = await api.send(
+        '/me/favorites',
+        query: {'limit': '$pageSize', 'offset': '$offset'},
+      );
+      if (generation != _generation) return;
       final listings = [
-        for (final item in data)
+        for (final item in response.data as List)
           Listing.fromJson(Map<String, dynamic>.from(item as Map)),
       ];
-      _items
-        ..clear()
-        ..addAll(listings);
-      _ids
-        ..clear()
-        ..addAll(listings.map((item) => item.id));
+      total =
+          int.tryParse(response.header('X-Total-Count') ?? '') ??
+          offset + listings.length;
+      _offset = offset + listings.length;
+      if (reset) {
+        for (final item in _items) {
+          _states.remove(item.id);
+        }
+        _items.clear();
+      }
+      for (final item in listings) {
+        _states[item.id] = true;
+        if (!_items.any((row) => row.id == item.id)) _items.add(item);
+      }
       loaded = true;
     } catch (e) {
-      error = userMessage(e);
+      if (generation == _generation) error = userMessage(e);
     } finally {
-      loading = false;
-      notifyListeners();
+      if (generation == _generation) {
+        loading = false;
+        loadingMore = false;
+        notifyListeners();
+      }
     }
   }
 
   /// Returns an error message, or null when the listing was saved.
   Future<String?> save(Listing listing, {int index = 0}) async {
-    if (_ids.contains(listing.id)) {
+    if (isSaved(listing.id)) {
       return null;
     }
+    final generation = _sessionGeneration;
     final at = index > _items.length ? _items.length : index;
     _items.insert(at, listing);
-    _ids.add(listing.id);
+    _states[listing.id] = true;
+    if (loaded) {
+      total++;
+      _offset++;
+    }
     notifyListeners();
     try {
       await api.call('/me/favorites/${listing.id}', method: 'PUT');
       return null;
     } catch (e) {
+      if (generation != _sessionGeneration) return userMessage(e);
       _items.removeWhere((item) => item.id == listing.id);
-      _ids.remove(listing.id);
+      _states[listing.id] = false;
+      if (loaded) {
+        total--;
+        _offset--;
+      }
       notifyListeners();
       return userMessage(e);
     }
@@ -72,19 +114,24 @@ class SavedController extends ChangeNotifier {
 
   /// Returns an error message, or null when the listing was removed.
   Future<String?> remove(Listing listing) async {
+    final generation = _sessionGeneration;
     final index = _items.indexWhere((item) => item.id == listing.id);
-    if (index < 0) {
-      return null;
-    }
-    _items.removeAt(index);
-    _ids.remove(listing.id);
+    if (index >= 0) _items.removeAt(index);
+    _states[listing.id] = false;
+    if (loaded && total > 0) total--;
+    if (index >= 0 && loaded) _offset--;
     notifyListeners();
     try {
       await api.call('/me/favorites/${listing.id}', method: 'DELETE');
       return null;
     } catch (e) {
-      _items.insert(index, listing);
-      _ids.add(listing.id);
+      if (generation != _sessionGeneration) return userMessage(e);
+      if (index >= 0) {
+        _items.insert(index, listing);
+        if (loaded) _offset++;
+      }
+      _states[listing.id] = true;
+      if (loaded) total++;
       notifyListeners();
       return userMessage(e);
     }
@@ -92,7 +139,13 @@ class SavedController extends ChangeNotifier {
 
   void clear() {
     _items.clear();
-    _ids.clear();
+    _states.clear();
+    _generation++;
+    _sessionGeneration++;
+    _offset = 0;
+    total = 0;
+    loading = false;
+    loadingMore = false;
     loaded = false;
     error = null;
     notifyListeners();

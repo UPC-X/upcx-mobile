@@ -115,7 +115,7 @@ String? nextStepText(ConversationDetail detail) {
 
 /// "Cancelado por ti", with the name [nameOf] gives each participant.
 String dealEventLabel(DealEvent event, String Function(String id) nameOf) {
-  final name = nameOf(event.actorId);
+  final name = event.actorId == null ? 'UPC-X' : nameOf(event.actorId!);
   return switch (event.type) {
     'proposed' => 'Propuesto por $name',
     'revised' => 'Reprogramado por $name',
@@ -123,6 +123,7 @@ String dealEventLabel(DealEvent event, String Function(String id) nameOf) {
     'confirmed' => 'Entrega confirmada por $name',
     'cancelled' => 'Cancelado por $name',
     'no_show_reported' => 'Inasistencia declarada por $name',
+    'expired' => 'Cancelado automáticamente por vencimiento',
     _ => '${event.type} · $name',
   };
 }

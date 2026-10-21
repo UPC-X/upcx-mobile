@@ -8,6 +8,7 @@ import '../../core/api/upcx_api.dart';
 import '../../core/format.dart';
 import '../../core/models/chat_models.dart';
 import '../../core/session/session_controller.dart';
+import '../../core/session/summary_controller.dart';
 import '../../core/theme/upcx_theme.dart';
 import '../../core/widgets/upcx_widgets.dart';
 import 'chat_widgets.dart';
@@ -45,6 +46,7 @@ class _ClosureScreenState extends State<ClosureScreen> {
       api: context.read<UpcxApi>(),
       conversationId: widget.conversationId,
       myId: context.read<SessionController>().me?.id ?? '',
+      onMarkedRead: context.read<SummaryController?>()?.refreshAfterChange,
     )..addListener(_onChanged);
     _controller.load();
     _clock = Timer.periodic(const Duration(seconds: 30), (_) => _onChanged());

@@ -43,7 +43,7 @@ UPCX_TEST_HANDOFF=/ruta/privada.json dart run tool/api_smoke.dart
 
 ## Coordinación y cierre
 
-Requiere el contrato 0.4.0 de `upcx-api`. La API decide las reglas; la app las muestra y envía lo que cada paso necesita.
+Requiere el contrato 0.5.0 de `upcx-api`. La API decide las reglas; la app las muestra y envía lo que cada paso necesita.
 
 - A lo sumo un acuerdo abierto por conversación. Tras una cancelación (motivo opcional, hasta 300 caracteres) o una inasistencia se puede proponer otro en el mismo chat, hasta tres no concretados. El precio puede ser 0.
 - Cada paso envía el `dealId` que muestra la pantalla, y aceptar envía también su `revision`. Si la pantalla quedó desactualizada, la API responde 409 con un `code` y la app vuelve a leer el hilo.
@@ -53,6 +53,14 @@ Requiere el contrato 0.4.0 de `upcx-api`. La API decide las reglas; la app las m
 - Comprobantes: imagen con vista previa y medio, importe y referencia (1 a 4 caracteres) opcionales. La contraparte confirma la recepción o reporta una discrepancia con nota opcional; el autor la corrige con un comprobante nuevo. UPC-X no verifica pagos.
 - Reseñas: una por participante y acuerdo completado, de 1 a 5 estrellas y comentario opcional de hasta 1000 caracteres.
 
+## Notificaciones y contadores
+
+La campana de Inicio y Perfil abre las notificaciones de encuentros, comprobantes y reseñas. Se pueden filtrar sin leer, marcar una o todas y abrir el acuerdo original, aunque sea anterior. Los mensajes permanecen en Chats y no generan otra notificación.
+
+Las insignias usan `/me/summary`, con conteos exactos independientes de las páginas visibles. El resumen se actualiza cada 30 segundos mientras la app está en primer plano y al leer mensajes o notificaciones. Un chat abierto consulta cada 5 segundos solo mensajes posteriores al último recibido y las condiciones sin volver a bajar los mensajes. Cada envío lleva un `clientId` que se conserva al reintentar una respuesta perdida.
+
+Guardados, Chats y Mis avisos cargan páginas con `X-Total-Count`; los corazones usan `is_favorite` del aviso. Mis avisos filtra por estado; «Volver a publicar» crea otro aviso con los datos y las fotos existentes. El perfil público muestra la cantidad de avisos activos del servidor.
+
 ## Sesión y distribución
 
 El token bearer se guarda con `flutter_secure_storage`, respaldado por el almacén seguro de Android; cerrar sesión lo revoca en la API. `API_URL` se define al compilar. El tráfico HTTP solo está permitido en el manifiesto de depuración; producción exige HTTPS.
@@ -61,4 +69,4 @@ El APK de depuración es para revisión local. Una distribución de producción 
 
 ## Pendientes
 
-Pendientes del producto: notificaciones, reportes y soporte, e idioma adicional. La interfaz y su accesibilidad deben validarse en el dispositivo físico.
+Pendientes del producto: reportes y soporte, e idioma adicional. La interfaz y su accesibilidad deben validarse en el dispositivo físico.

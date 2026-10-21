@@ -22,7 +22,12 @@ class MyListingsScreen extends StatefulWidget {
 class _MyListingsScreenState extends State<MyListingsScreen> {
   late final ListingRepository _repo;
   final List<Listing> _items = [];
-  bool _loading = true;
+  bool _loading = false;
+  bool _loadingMore = false;
+  int _total = 0;
+  int _offset = 0;
+  int _generation = 0;
+  String? _status;
   String? _error;
   String? _busyId;
 
@@ -33,24 +38,38 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
     unawaited(_load());
   }
 
-  Future<void> _load() async {
+  Future<void> _load({bool more = false}) async {
+    if (more && (_loading || _loadingMore)) return;
+    final generation = ++_generation;
+    final offset = more ? _offset : 0;
+    setState(() {
+      _loading = !more;
+      _loadingMore = more;
+      _error = null;
+    });
     try {
-      final items = await _repo.mine();
-      if (mounted) {
+      final page = await _repo.mine(offset: offset, status: _status);
+      if (mounted && generation == _generation) {
         setState(() {
-          _items
-            ..clear()
-            ..addAll(items);
+          if (!more) _items.clear();
+          _items.addAll(
+            page.items.where((item) => !_items.any((row) => row.id == item.id)),
+          );
+          _offset = offset + page.items.length;
+          _total = page.total;
           _error = null;
         });
       }
     } catch (e) {
-      if (mounted) {
+      if (mounted && generation == _generation) {
         setState(() => _error = userMessage(e));
       }
     } finally {
-      if (mounted) {
-        setState(() => _loading = false);
+      if (mounted && generation == _generation) {
+        setState(() {
+          _loading = false;
+          _loadingMore = false;
+        });
       }
     }
   }
@@ -68,7 +87,13 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
         setState(() {
           final index = _items.indexWhere((item) => item.id == listing.id);
           if (index >= 0) {
-            _items[index] = updated;
+            if (_status != null && updated.status != _status) {
+              _items.removeAt(index);
+              _total--;
+              _offset--;
+            } else {
+              _items[index] = updated;
+            }
           }
         });
       }
@@ -140,7 +165,48 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
                 style: TextStyle(color: upcxMuted),
               ),
               const SizedBox(height: 20),
+              DropdownButtonFormField<String>(
+                initialValue: _status ?? 'all',
+                decoration: const InputDecoration(labelText: 'Estado'),
+                items: const [
+                  DropdownMenuItem(value: 'all', child: Text('Todos')),
+                  DropdownMenuItem(
+                    value: 'available',
+                    child: Text('Disponibles'),
+                  ),
+                  DropdownMenuItem(
+                    value: 'reserved',
+                    child: Text('Reservados'),
+                  ),
+                  DropdownMenuItem(value: 'paused', child: Text('Pausados')),
+                  DropdownMenuItem(value: 'sold', child: Text('Vendidos')),
+                  DropdownMenuItem(
+                    value: 'withdrawn',
+                    child: Text('Retirados'),
+                  ),
+                ],
+                onChanged: (value) {
+                  _status = value == 'all' ? null : value;
+                  _items.clear();
+                  unawaited(_load());
+                },
+              ),
+              const SizedBox(height: 12),
+              Text(
+                countLabel(_total, 'aviso', 'avisos'),
+                style: const TextStyle(color: upcxMuted),
+              ),
+              const SizedBox(height: 12),
               ..._content(api),
+              if (_offset < _total)
+                TextButton(
+                  onPressed: _loading || _loadingMore
+                      ? null
+                      : () => _load(more: true),
+                  child: Text(_loadingMore ? 'Cargando…' : 'Cargar más'),
+                ),
+              if (_error != null && _items.isNotEmpty)
+                Text(_error!, style: const TextStyle(color: upcxGranate)),
             ],
           ),
         ),
@@ -170,6 +236,15 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
       ];
     }
     if (_items.isEmpty) {
+      if (_status != null) {
+        return const [
+          StateMessage(
+            icon: Icons.filter_list,
+            title: 'Sin avisos en este estado',
+            message: 'Elige otro estado para ver tus avisos.',
+          ),
+        ];
+      }
       return [
         StateMessage(
           icon: Icons.inventory_2_outlined,
@@ -307,7 +382,7 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
                     onPressed: () async {
                       final ok = await _confirm(
                         title: '¿Marcar como vendido?',
-                        message: 'Un aviso vendido ya no se puede volver a publicar.',
+                        message: 'El aviso dejará de aceptar contactos. Podrás crear otro con sus datos y fotos.',
                         action: 'Marcar vendido',
                       );
                       if (ok && mounted) {
@@ -327,7 +402,7 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
                   onPressed: () async {
                     final ok = await _confirm(
                       title: '¿Retirar este aviso?',
-                      message: 'Dejará de verse en el catálogo y no podrás reactivarlo desde la app.',
+                      message: 'Dejará de verse en el catálogo. Podrás crear otro aviso con sus datos y fotos.',
                       action: 'Retirar',
                     );
                     if (ok && mounted) {
@@ -340,6 +415,18 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
                   },
                 ),
               ],
+            ),
+          ],
+          if (listing.isSold || listing.isWithdrawn) ...[
+            const SizedBox(height: 12),
+            _compact(
+              busy: busy,
+              label: 'Volver a publicar',
+              icon: Icons.copy_outlined,
+              onPressed: () async {
+                await context.push('/aviso/${listing.id}/republicar');
+                if (mounted) unawaited(_load());
+              },
             ),
           ],
         ],

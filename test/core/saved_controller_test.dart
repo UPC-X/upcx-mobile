@@ -60,4 +60,50 @@ void main() {
     expect(await saved.save(removed, index: 1), isNull);
     expect(saved.items.map((item) => item.id), ['l1', 'l2', 'l3']);
   });
+
+  test(
+    'a catalog favorite can be removed without downloading favorites',
+    () async {
+      final calls = <String>[];
+      final api = UpcxApi(
+        baseUrl: 'http://api.test',
+        client: MockClient((request) async {
+          calls.add('${request.method} ${request.url.path}');
+          return http.Response('', 204);
+        }),
+      );
+      final saved = SavedController(api);
+      final listing = Listing.fromJson(
+        listingJson('l1')..['is_favorite'] = true,
+      );
+
+      expect(saved.isSaved(listing.id, fallback: listing.isFavorite), isTrue);
+      expect(await saved.remove(listing), isNull);
+      expect(calls, ['DELETE /api/me/favorites/l1']);
+      expect(saved.isSaved(listing.id, fallback: listing.isFavorite), isFalse);
+      expect(saved.loaded, isFalse);
+    },
+  );
+
+  test('favorites use the exact total and page offsets', () async {
+    final offsets = <String?>[];
+    final api = UpcxApi(
+      baseUrl: 'http://api.test',
+      client: MockClient((request) async {
+        offsets.add(request.url.queryParameters['offset']);
+        return http.Response(
+          jsonEncode([listingJson('l${offsets.length}')]),
+          200,
+          headers: {'X-Total-Count': '130'},
+        );
+      }),
+    );
+    final saved = SavedController(api);
+    await saved.load();
+    expect(saved.total, 130);
+    expect(saved.hasMore, isTrue);
+    await saved.loadMore();
+    expect(offsets, ['0', '1']);
+    expect(saved.items, hasLength(2));
+  });
 }

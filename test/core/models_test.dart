@@ -9,6 +9,7 @@ void main() {
       ..['type'] = 'service'
       ..['condition'] = null
       ..['status'] = 'reserved';
+    json['is_favorite'] = true;
 
     final listing = Listing.fromJson(json);
 
@@ -17,6 +18,7 @@ void main() {
     expect(listing.typeLabel, 'Servicio');
     expect(listing.isReserved, isTrue);
     expect(listing.isAvailable, isFalse);
+    expect(listing.isFavorite, isTrue);
     expect(listing.createdAt.toUtc(), DateTime.utc(2026, 10, 19, 10));
   });
 
@@ -56,12 +58,14 @@ void main() {
       'rating': 0,
       'review_count': 0,
       'sales_count': 2,
+      'active_listings_count': 135,
       'reviews': <Map<String, dynamic>>[],
     });
 
     expect(profile.rating, 0);
     expect(profile.reviews, isEmpty);
     expect(profile.salesCount, 2);
+    expect(profile.activeListingsCount, 135);
     expect(profile.noShowDeclarations, 0);
   });
 

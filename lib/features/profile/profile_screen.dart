@@ -6,6 +6,7 @@ import '../../core/models/models.dart';
 import '../../core/session/session_controller.dart';
 import '../../core/theme/upcx_theme.dart';
 import '../../core/widgets/upcx_widgets.dart';
+import '../notifications/notifications_screen.dart';
 
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key});
@@ -27,7 +28,12 @@ class ProfileScreen extends StatelessWidget {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
         children: [
-          Text('Perfil', style: displayStyle(size: 28)),
+          Row(
+            children: [
+              Expanded(child: Text('Perfil', style: displayStyle(size: 28))),
+              const NotificationsButton(),
+            ],
+          ),
           const SizedBox(height: 20),
           if (me != null) ...[
             Container(
@@ -66,6 +72,12 @@ class ProfileScreen extends StatelessWidget {
             ),
             const SizedBox(height: 24),
           ],
+          OutlinedButton.icon(
+            onPressed: () => context.push('/notificaciones'),
+            icon: const Icon(Icons.notifications_outlined),
+            label: const Text('Notificaciones'),
+          ),
+          const SizedBox(height: 12),
           OutlinedButton.icon(
             onPressed: () => context.push('/mis-avisos'),
             icon: const Icon(Icons.inventory_2_outlined),

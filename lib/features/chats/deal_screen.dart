@@ -7,6 +7,7 @@ import '../../core/format.dart';
 import '../../core/models/chat_models.dart';
 import '../../core/models/models.dart';
 import '../../core/session/session_controller.dart';
+import '../../core/session/summary_controller.dart';
 import '../../core/theme/upcx_theme.dart';
 import '../../core/widgets/upcx_widgets.dart';
 import '../publish/listing_repository.dart';
@@ -42,6 +43,7 @@ class _DealScreenState extends State<DealScreen> {
       api: api,
       conversationId: widget.conversationId,
       myId: context.read<SessionController>().me?.id ?? '',
+      onMarkedRead: context.read<SummaryController?>()?.refreshAfterChange,
     )..addListener(_onChanged);
     _meta = ListingRepository(api).meta();
     _controller.load();

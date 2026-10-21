@@ -30,6 +30,7 @@ void main() {
       'http://api.test/api/listings?q=libro&limit=20',
     );
     expect(seen.headers['X-UPCX-Client'], 'mobile');
+    expect(seen.headers['Accept-Language'], 'es-419');
     expect(seen.headers['Authorization'], 'Bearer abc');
     expect(response.header('x-total-count'), '7');
   });
