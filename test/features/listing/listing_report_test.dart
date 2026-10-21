@@ -46,19 +46,21 @@ void main() {
               ChangeNotifierProvider<SessionController>.value(value: session),
               ChangeNotifierProvider<SavedController>.value(value: saved),
             ],
-            child: MaterialApp(home: ListingDetailScreen(key: ValueKey(id), id: id)),
+            child: MaterialApp(
+              home: ListingDetailScreen(key: ValueKey(id), id: id),
+            ),
           ),
         );
         await tester.pumpAndSettle();
       }
 
-    tester.view.physicalSize = const Size(800, 1400);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-    await pump('listing');
-    await tester.ensureVisible(find.text('Reportar aviso'));
-    await tester.tap(find.text('Reportar aviso'));
+      tester.view.physicalSize = const Size(800, 1400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await pump('listing');
+      await tester.ensureVisible(find.text('Reportar aviso'));
+      await tester.tap(find.text('Reportar aviso'));
       await tester.pumpAndSettle();
       await tester.enterText(
         find.widgetWithText(TextField, 'Detalle (opcional)'),
