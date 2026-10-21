@@ -84,6 +84,12 @@ class ProfileScreen extends StatelessWidget {
             label: const Text('Mis avisos'),
           ),
           const SizedBox(height: 12),
+          OutlinedButton.icon(
+            onPressed: () => context.push('/soporte'),
+            icon: const Icon(Icons.support_agent_outlined),
+            label: const Text('Soporte'),
+          ),
+          const SizedBox(height: 12),
           OutlinedButton(
             onPressed: () => _confirmSignOut(context),
             child: const Text('Cerrar sesión'),

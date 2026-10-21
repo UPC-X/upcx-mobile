@@ -43,7 +43,7 @@ UPCX_TEST_HANDOFF=/ruta/privada.json dart run tool/api_smoke.dart
 
 ## Coordinación y cierre
 
-Requiere el contrato 0.5.0 de `upcx-api`. La API decide las reglas; la app las muestra y envía lo que cada paso necesita.
+Requiere el contrato 0.6.0 de `upcx-api`. La API decide las reglas; la app las muestra y envía lo que cada paso necesita.
 
 - A lo sumo un acuerdo abierto por conversación. Tras una cancelación (motivo opcional, hasta 300 caracteres) o una inasistencia se puede proponer otro en el mismo chat, hasta tres no concretados. El precio puede ser 0.
 - Cada paso envía el `dealId` que muestra la pantalla, y aceptar envía también su `revision`. Si la pantalla quedó desactualizada, la API responde 409 con un `code` y la app vuelve a leer el hilo.
@@ -67,6 +67,10 @@ El token bearer se guarda con `flutter_secure_storage`, respaldado por el almac�
 
 El APK de depuración es para revisión local. Una distribución de producción requiere la clave de firma del titular, que no forma parte del repositorio. No se ha publicado en Google Play.
 
+## Reportes y soporte
+
+En el detalle de un aviso ajeno, «Reportar aviso» envía el motivo y un detalle opcional. El aviso sigue disponible. Si es propio y está en revisión, el detalle lo indica; los demás no ven esa marca. Perfil abre Soporte: la consulta se registra y la pantalla muestra el número de recepción.
+
 ## Pendientes
 
-Pendientes del producto: reportes y soporte, e idioma adicional. La interfaz y su accesibilidad deben validarse en el dispositivo físico.
+Pendiente del producto: idioma adicional. La interfaz y su accesibilidad deben validarse en el dispositivo físico.

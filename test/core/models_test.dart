@@ -33,6 +33,17 @@ void main() {
     expect(listing.type, 'product');
     expect(listing.continuous, isFalse);
     expect(listing.sellerName, '');
+    expect(listing.underReview, isNull);
+  });
+
+  test('Listing keeps the review flag only when the payload includes it', () {
+    final hidden = Listing.fromJson(listingJson('l3'));
+    final flagged = Listing.fromJson(
+      listingJson('l4')..['under_review'] = true,
+    );
+
+    expect(hidden.underReview, isNull);
+    expect(flagged.underReview, isTrue);
   });
 
   test('Profile keeps academic fields nullable', () {
