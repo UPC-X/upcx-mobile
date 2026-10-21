@@ -83,9 +83,17 @@ String dealStatusTitle(String status) => switch (status) {
 String dealOutcome(Deal deal) => switch (deal.status) {
   'completed' => 'Completado',
   'no_show' => 'No se concretó',
+  'cancelled' when deal.lastEvent('expired') != null =>
+    'Venció sin confirmaciones',
   'cancelled' => 'Cancelado',
   _ => 'En curso',
 };
+
+/// Why UPC-X cancelled [deal] on its own, or null when a participant closed it.
+String? expiryText(Deal deal) => deal.lastEvent('expired') == null
+    ? null
+    : 'UPC-X canceló este encuentro porque nadie confirmó la entrega en los '
+          'siete días posteriores a la fecha acordada.';
 
 /// What the participants can do once the current deal closed, or null after a
 /// single item was delivered.

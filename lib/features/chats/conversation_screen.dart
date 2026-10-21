@@ -285,7 +285,7 @@ class _ConversationScreenState extends State<ConversationScreen>
               ? dealSummary(deal)
               : deal.isNoShow
               ? 'El encuentro no se concretó.'
-              : 'Este encuentro ya no está vigente.',
+              : expiryText(deal) ?? 'Este encuentro ya no está vigente.',
           if (reason != null && reason.isNotEmpty) 'Motivo: $reason',
           ?next,
         ].join('\n'),

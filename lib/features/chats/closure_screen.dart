@@ -257,6 +257,7 @@ class _ClosureScreenState extends State<ClosureScreen> {
           title: dealStatusTitle(deal.status),
           body: [
             dealSummary(deal),
+            ?expiryText(deal),
             if (reason != null && reason.isNotEmpty) 'Motivo: $reason',
           ].join('\n'),
           tone: deal.isUnsuccessful ? upcxMuted : upcxTeal,

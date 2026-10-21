@@ -43,11 +43,12 @@ UPCX_TEST_HANDOFF=/ruta/privada.json dart run tool/api_smoke.dart
 
 ## Coordinación y cierre
 
-Requiere el contrato 0.6.0 de `upcx-api`. La API decide las reglas; la app las muestra y envía lo que cada paso necesita.
+Requiere el contrato 0.7.1 de `upcx-api`. La API decide las reglas; la app las muestra y envía lo que cada paso necesita.
 
 - A lo sumo un acuerdo abierto por conversación. Tras una cancelación (motivo opcional, hasta 300 caracteres) o una inasistencia se puede proponer otro en el mismo chat, hasta tres no concretados. El precio puede ser 0.
 - Cada paso envía el `dealId` que muestra la pantalla, y aceptar envía también su `revision`. Si la pantalla quedó desactualizada, la API responde 409 con un `code` y la app vuelve a leer el hilo.
 - La inasistencia se declara desde 15 minutos después del encuentro y sin confirmaciones de entrega.
+- Si nadie confirma la entrega en los siete días posteriores al encuentro, la API cancela el acuerdo. La app atribuye el paso `expired` a UPC-X y explica el cierre en el chat y en «Gestionar cierre».
 - Una oferta continua no reserva el aviso ni se marca como vendida: tras completar una compra, el mismo comprador puede coordinar otra.
 - «Gestionar cierre» muestra los pasos del acuerdo y los acuerdos anteriores. `?acuerdo=<id>` en `/chats/:id/cierre` o `/chats/:id/comprobante` abre un acuerdo anterior para reseñarlo o leer sus comprobantes.
 - Comprobantes: imagen con vista previa y medio, importe y referencia (1 a 4 caracteres) opcionales. La contraparte confirma la recepción o reporta una discrepancia con nota opcional; el autor la corrige con un comprobante nuevo. UPC-X no verifica pagos.
