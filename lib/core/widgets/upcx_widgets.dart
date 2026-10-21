@@ -364,7 +364,7 @@ class StarRating extends StatelessWidget {
       Text(
         count == 0
             ? 'Sin reseñas aún'
-            : '${rating.toStringAsFixed(1)} · $count reseñas',
+            : '${rating.toStringAsFixed(1)} · ${countLabel(count, 'reseña', 'reseñas')}',
         style: const TextStyle(color: upcxMuted),
       ),
     ],

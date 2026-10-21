@@ -103,7 +103,7 @@ class _DetailView extends StatelessWidget {
   Widget build(BuildContext context) {
     final api = context.read<UpcxApi>();
     final isSaved = context.select<SavedController, bool>(
-      (saved) => saved.isSaved(listing.id),
+      (saved) => saved.isSaved(listing.id, fallback: listing.isFavorite),
     );
     final isMine = context.select<SessionController, bool>(
       (session) => session.me?.id == listing.sellerId,
@@ -169,6 +169,9 @@ class _Content extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isMine = context.select<SessionController, bool>(
+      (session) => session.me?.id == listing.sellerId,
+    );
     final notice = switch (listing.status) {
       'reserved' => 'Este aviso tiene un acuerdo en curso.',
       'sold' => 'Este aviso ya fue vendido.',
@@ -219,6 +222,12 @@ class _Content extends StatelessWidget {
           const SizedBox(height: 16),
           _Notice(message: notice),
         ],
+        if (listing.underReview == true) ...[
+          const SizedBox(height: 16),
+          const _Notice(
+            message: 'Este aviso está en revisión. Sigue visible y disponible.',
+          ),
+        ],
         const SizedBox(height: 24),
         Text('Descripción', style: Theme.of(context).textTheme.titleMedium),
         const SizedBox(height: 8),
@@ -227,6 +236,16 @@ class _Content extends StatelessWidget {
         _SellerCard(listing: listing),
         const SizedBox(height: 16),
         const _TipBox(),
+        if (!isMine && !listing.isWithdrawn) ...[
+          const SizedBox(height: 8),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton(
+              onPressed: () => _report(context, listing),
+              child: const Text('Reportar aviso'),
+            ),
+          ),
+        ],
       ],
     );
   }
@@ -370,6 +389,118 @@ class _TipBox extends StatelessWidget {
         ),
       ],
     ),
+  );
+}
+
+const reportReasons = <String, String>{
+  'prohibited_item': 'Artículo prohibido',
+  'misleading': 'Información engañosa',
+  'suspected_fraud': 'Posible fraude',
+  'offensive': 'Contenido ofensivo',
+  'other': 'Otro',
+};
+
+Future<void> _report(BuildContext context, Listing listing) async {
+  final sent = await showDialog<String>(
+    context: context,
+    builder: (dialogContext) => _ReportDialog(listing: listing),
+  );
+  if (sent != null && context.mounted) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('Recibimos el reporte $sent. El aviso sigue disponible.'),
+      ),
+    );
+  }
+}
+
+class _ReportDialog extends StatefulWidget {
+  const _ReportDialog({required this.listing});
+
+  final Listing listing;
+
+  @override
+  State<_ReportDialog> createState() => _ReportDialogState();
+}
+
+class _ReportDialogState extends State<_ReportDialog> {
+  final _detail = TextEditingController();
+  var _reason = 'misleading';
+  var _sending = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _detail.dispose();
+    super.dispose();
+  }
+
+  Future<void> _send() async {
+    setState(() {
+      _sending = true;
+      _error = null;
+    });
+    try {
+      final data = await context.read<UpcxApi>().call(
+        '/listings/${widget.listing.id}/reports',
+        method: 'POST',
+        body: {
+          'reason': _reason,
+          if (_detail.text.trim().isNotEmpty) 'detail': _detail.text.trim(),
+        },
+      );
+      if (mounted) Navigator.of(context).pop((data as Map)['id'] as String);
+    } catch (caught) {
+      if (mounted) {
+        setState(() {
+          _sending = false;
+          _error = userMessage(caught);
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: const Text('Reportar este aviso'),
+    content: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        DropdownButtonFormField<String>(
+          initialValue: _reason,
+          decoration: const InputDecoration(labelText: 'Motivo'),
+          items: [
+            for (final entry in reportReasons.entries)
+              DropdownMenuItem(value: entry.key, child: Text(entry.value)),
+          ],
+          onChanged: _sending
+              ? null
+              : (value) => setState(() => _reason = value ?? _reason),
+        ),
+        const SizedBox(height: 12),
+        TextField(
+          controller: _detail,
+          maxLength: 1000,
+          minLines: 2,
+          maxLines: 4,
+          decoration: const InputDecoration(labelText: 'Detalle (opcional)'),
+        ),
+        if (_error != null) ...[
+          const SizedBox(height: 8),
+          Text(_error!, style: const TextStyle(color: upcxGranate)),
+        ],
+      ],
+    ),
+    actions: [
+      TextButton(
+        onPressed: _sending ? null : () => Navigator.of(context).pop(),
+        child: const Text('Cancelar'),
+      ),
+      FilledButton(
+        onPressed: _sending ? null : _send,
+        child: Text(_sending ? 'Enviando…' : 'Enviar reporte'),
+      ),
+    ],
   );
 }
 

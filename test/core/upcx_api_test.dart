@@ -30,6 +30,7 @@ void main() {
       'http://api.test/api/listings?q=libro&limit=20',
     );
     expect(seen.headers['X-UPCX-Client'], 'mobile');
+    expect(seen.headers['Accept-Language'], 'es-419');
     expect(seen.headers['Authorization'], 'Bearer abc');
     expect(response.header('x-total-count'), '7');
   });
@@ -38,8 +39,13 @@ void main() {
     final api = UpcxApi(
       baseUrl: 'http://api.test',
       client: MockClient(
-        (request) async =>
-            http.Response(jsonEncode({'message': 'Código incorrecto.'}), 400),
+        (request) async => http.Response(
+          jsonEncode({
+            'message': 'Código incorrecto.',
+            'code': 'challenge.invalid',
+          }),
+          400,
+        ),
       ),
     );
 
@@ -52,7 +58,8 @@ void main() {
       throwsA(
         isA<ApiException>()
             .having((e) => e.message, 'message', 'Código incorrecto.')
-            .having((e) => e.status, 'status', 400),
+            .having((e) => e.status, 'status', 400)
+            .having((e) => e.code, 'code', 'challenge.invalid'),
       ),
     );
   });

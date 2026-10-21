@@ -66,7 +66,7 @@ class _SavedScreenState extends State<SavedScreen> {
   @override
   Widget build(BuildContext context) {
     final saved = context.watch<SavedController>();
-    final count = saved.items.length;
+    final count = saved.total;
     return SafeArea(
       bottom: false,
       child: RefreshIndicator(
@@ -87,6 +87,15 @@ class _SavedScreenState extends State<SavedScreen> {
             ),
             const SizedBox(height: 20),
             ..._content(context, saved),
+            if (saved.hasMore)
+              TextButton(
+                onPressed: saved.loadingMore || saved.loading
+                    ? null
+                    : saved.loadMore,
+                child: Text(saved.loadingMore ? 'Cargando…' : 'Cargar más'),
+              ),
+            if (saved.error != null && saved.items.isNotEmpty)
+              Text(saved.error!, style: const TextStyle(color: upcxGranate)),
           ],
         ),
       ),

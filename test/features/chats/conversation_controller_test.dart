@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -20,6 +21,7 @@ void main() {
           if (request.method == 'POST') {
             return jsonResponse({'message': 'Leído'});
           }
+          if (request.url.path.endsWith('/messages')) return jsonResponse([]);
           return jsonResponse(conversationJson(messages: [messageJson('m1')]));
         }),
       ),
@@ -145,6 +147,7 @@ void main() {
     'a retry after a lost response does not store the message twice',
     () async {
       final stored = <Map<String, dynamic>>[];
+      final clientIds = <String>[];
       var posts = 0;
       final controller = ConversationController(
         api: UpcxApi(
@@ -152,11 +155,18 @@ void main() {
           client: MockClient((request) async {
             if (request.method == 'POST') {
               posts++;
-              stored.add(
-                messageJson('m$posts', sender: 'buyer-1', content: 'Hola'),
-              );
-              // The server stored the message, but its response never arrived.
-              return http.Response('{"message":"Sin respuesta"}', 504);
+              final clientId =
+                  (jsonDecode(request.body) as Map)['clientId'] as String;
+              clientIds.add(clientId);
+              if (posts == 1) {
+                stored.add(
+                  messageJson('m1', sender: 'buyer-1', content: 'Hola')
+                    ..['client_id'] = clientId,
+                );
+                // The server stored it, but the response never arrived.
+                return http.Response('{"message":"Sin respuesta"}', 504);
+              }
+              return jsonResponse(conversationJson(messages: stored));
             }
             return jsonResponse(conversationJson(messages: stored));
           }),
@@ -169,7 +179,16 @@ void main() {
       expect(await controller.send('Hola'), 'Sin respuesta');
       expect(await controller.send('Hola'), isNull);
 
-      expect(posts, 1);
+      expect(posts, 2);
+      expect(clientIds.toSet(), hasLength(1));
+      expect(
+        clientIds.first,
+        matches(
+          RegExp(
+            r'^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$',
+          ),
+        ),
+      );
       expect(controller.detail!.messages.map((message) => message.content), [
         'Hola',
       ]);
@@ -210,6 +229,260 @@ void main() {
 
       expect(posts, 2);
       expect(stored, hasLength(1));
+    },
+  );
+
+  test('a refused step reloads the thread to show what changed', () async {
+    final calls = <String>[];
+    late Map<String, dynamic> sent;
+    var revision = 1;
+    final controller = ConversationController(
+      api: UpcxApi(
+        baseUrl: 'http://api.test',
+        client: MockClient((request) async {
+          calls.add('${request.method} ${request.url.path}');
+          if (request.url.path.endsWith('/messages')) return jsonResponse([]);
+          if (request.url.path.endsWith('/deal/accept')) {
+            sent = jsonDecode(request.body) as Map<String, dynamic>;
+            revision = 2;
+            return jsonResponse({
+              'message': 'Las condiciones cambiaron.',
+              'code': 'deal.terms_changed',
+            }, 409);
+          }
+          return jsonResponse(
+            conversationJson(
+              deal: dealJson(status: 'proposed', revision: revision),
+            ),
+          );
+        }),
+      ),
+      conversationId: 'conv-1',
+      myId: 'seller-1',
+    );
+    await controller.load();
+
+    final error = await controller.act(
+      '/deal/accept',
+      body: {'dealId': 'deal-1', 'revision': 1},
+    );
+
+    expect(error, 'Las condiciones cambiaron.');
+    expect(sent, {'dealId': 'deal-1', 'revision': 1});
+    expect(controller.detail!.deal!.revision, 2);
+    expect(calls, [
+      'GET /api/conversations/conv-1',
+      'POST /api/conversations/conv-1/deal/accept',
+      'GET /api/conversations/conv-1',
+      'GET /api/conversations/conv-1/messages',
+    ]);
+    expect(controller.acting, isFalse);
+  });
+
+  test('an access error leaves the thread as it was', () async {
+    var reads = 0;
+    final controller = ConversationController(
+      api: UpcxApi(
+        baseUrl: 'http://api.test',
+        client: MockClient((request) async {
+          if (request.method == 'POST') {
+            return jsonResponse({
+              'message': 'No tienes acceso.',
+              'code': 'access.not_yours',
+            }, 403);
+          }
+          reads++;
+          return jsonResponse(conversationJson(deal: dealJson()));
+        }),
+      ),
+      conversationId: 'conv-1',
+      myId: 'buyer-1',
+    );
+    await controller.load();
+
+    expect(
+      await controller.act('/deal/cancel', body: {'dealId': 'deal-1'}),
+      'No tienes acceso.',
+    );
+    expect(reads, 1);
+  });
+
+  test('a receipt goes with its deal, the declared details and the receipt '
+      'it corrects', () async {
+    final folder = await Directory.systemTemp.createTemp('upcx-test');
+    addTearDown(() => folder.delete(recursive: true));
+    final image = File('${folder.path}/pago.png')
+      ..writeAsStringSync('imagen ficticia');
+    late String body;
+    final controller = ConversationController(
+      api: UpcxApi(
+        baseUrl: 'http://api.test',
+        client: MockClient((request) async {
+          final receipts = request.url.path.endsWith('/payment-evidences');
+          if (receipts && request.method == 'POST') {
+            body = request.body;
+            return jsonResponse(
+              evidenceJson('e2', method: 'yape', replacesId: 'e1'),
+            );
+          }
+          if (receipts) {
+            return jsonResponse([evidenceJson('e1', status: 'disputed')]);
+          }
+          return jsonResponse(conversationJson(deal: dealJson()));
+        }),
+      ),
+      conversationId: 'conv-1',
+      myId: 'buyer-1',
+    );
+    await controller.load();
+    await controller.loadEvidences();
+
+    final error = await controller.attachEvidence(
+      image.path,
+      fields: {'method': 'yape', 'replacesId': 'e1'},
+    );
+
+    expect(error, isNull);
+    expect(body, contains('name="dealId"\r\n\r\ndeal-1\r\n'));
+    expect(body, contains('name="method"\r\n\r\nyape\r\n'));
+    expect(body, contains('name="replacesId"\r\n\r\ne1\r\n'));
+    expect(controller.evidences.map((receipt) => receipt.id), ['e2', 'e1']);
+    expect(controller.evidences.last.replacedBy, 'e2');
+  });
+
+  test('the other participant disputes a receipt with a note', () async {
+    late String path;
+    late Map<String, dynamic> sent;
+    final controller = ConversationController(
+      api: UpcxApi(
+        baseUrl: 'http://api.test',
+        client: MockClient((request) async {
+          if (request.method == 'POST') {
+            path = request.url.path;
+            sent = jsonDecode(request.body) as Map<String, dynamic>;
+            return jsonResponse(
+              evidenceJson('e1', status: 'disputed', note: 'Falta S/ 2'),
+            );
+          }
+          if (request.url.path.endsWith('/payment-evidences')) {
+            return jsonResponse([evidenceJson('e1')]);
+          }
+          return jsonResponse(conversationJson(deal: dealJson()));
+        }),
+      ),
+      conversationId: 'conv-1',
+      myId: 'seller-1',
+    );
+    await controller.load();
+    await controller.loadEvidences();
+
+    final error = await controller.answerEvidence(
+      controller.evidences.single,
+      received: false,
+      note: '  Falta S/ 2 ',
+    );
+
+    expect(error, isNull);
+    expect(path, '/api/payment-evidences/e1/disputed');
+    expect(sent, {'note': 'Falta S/ 2'});
+    expect(controller.evidences.single.isDisputed, isTrue);
+  });
+
+  test(
+    'an answer that arrives late reloads the receipts, newest first',
+    () async {
+      var answered = false;
+      final controller = ConversationController(
+        api: UpcxApi(
+          baseUrl: 'http://api.test',
+          client: MockClient((request) async {
+            if (request.method == 'POST') {
+              answered = true;
+              return jsonResponse({
+                'message': 'La evidencia ya fue respondida.',
+                'code': 'evidence.already_reviewed',
+              }, 409);
+            }
+            if (request.url.path.endsWith('/payment-evidences')) {
+              return jsonResponse([
+                evidenceJson('e1', createdAt: '2026-10-21T12:00:00Z'),
+                evidenceJson(
+                  'e2',
+                  status: answered ? 'received' : 'sent',
+                  createdAt: '2026-10-21T12:30:00Z',
+                ),
+              ]);
+            }
+            if (request.url.path.endsWith('/messages')) return jsonResponse([]);
+            return jsonResponse(conversationJson(deal: dealJson()));
+          }),
+        ),
+        conversationId: 'conv-1',
+        myId: 'seller-1',
+      );
+      await controller.load();
+      await controller.loadEvidences();
+      expect(controller.evidences.map((receipt) => receipt.id), ['e2', 'e1']);
+
+      final error = await controller.answerEvidence(
+        controller.evidences.first,
+        received: true,
+      );
+
+      expect(error, 'La evidencia ya fue respondida.');
+      expect(controller.evidences.first.isReceived, isTrue);
+    },
+  );
+
+  test(
+    'refresh preserves the thread and drains only messages after its cursor',
+    () async {
+      final queries = <Map<String, String>>[];
+      var initial = true;
+      final controller = ConversationController(
+        api: UpcxApi(
+          baseUrl: 'http://api.test',
+          client: MockClient((request) async {
+            if (request.url.path.endsWith('/read')) {
+              return jsonResponse({'message': 'Leído'});
+            }
+            if (request.url.path.endsWith('/messages')) {
+              queries.add(request.url.queryParameters);
+              return jsonResponse(
+                request.url.queryParameters['after'] == 'm000'
+                    ? [
+                        for (var i = 1; i <= 100; i++)
+                          messageJson('m${i.toString().padLeft(3, '0')}'),
+                      ]
+                    : [messageJson('m101')],
+              );
+            }
+            if (initial) {
+              initial = false;
+              return jsonResponse(
+                conversationJson(messages: [messageJson('m000')]),
+              );
+            }
+            expect(request.url.queryParameters, {'include_messages': 'false'});
+            return jsonResponse(
+              conversationJson(deal: dealJson(status: 'agreed')),
+            );
+          }),
+        ),
+        conversationId: 'conv-1',
+        myId: 'buyer-1',
+      );
+      await controller.load();
+      await controller.refresh();
+
+      expect(queries, [
+        {'after': 'm000', 'limit': '100'},
+        {'after': 'm100', 'limit': '100'},
+      ]);
+      expect(controller.detail!.messages, hasLength(102));
+      expect(controller.detail!.messages.first.id, 'm000');
+      expect(controller.detail!.messages.last.id, 'm101');
+      expect(controller.detail!.deal!.isAgreed, isTrue);
     },
   );
 }

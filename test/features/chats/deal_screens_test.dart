@@ -1,0 +1,496 @@
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:provider/provider.dart';
+import 'package:upcx_mobile/core/api/token_store.dart';
+import 'package:upcx_mobile/core/api/upcx_api.dart';
+import 'package:upcx_mobile/core/models/models.dart';
+import 'package:upcx_mobile/core/session/session_controller.dart';
+import 'package:upcx_mobile/core/session/summary_controller.dart';
+import 'package:upcx_mobile/features/chats/closure_screen.dart';
+import 'package:upcx_mobile/features/chats/conversation_screen.dart';
+import 'package:upcx_mobile/features/chats/deal_screen.dart';
+import 'package:upcx_mobile/features/chats/evidence_screen.dart';
+
+import '../../support/chat_fixtures.dart';
+import '../../support/fixtures.dart';
+
+/// Opens [screen] over the thread, signed in as [me], and returns every
+/// request that changes something, as "METHOD /path" and its JSON body.
+Future<List<List<Object?>>> _show(
+  WidgetTester tester,
+  Widget screen,
+  Future<http.Response> Function(http.Request request) respond, {
+  String me = 'buyer-1',
+}) async {
+  tester.view.physicalSize = const Size(900, 3200);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.resetPhysicalSize);
+  addTearDown(tester.view.resetDevicePixelRatio);
+  final sent = <List<Object?>>[];
+  final api = UpcxApi(
+    baseUrl: 'http://api.test',
+    client: MockClient((request) async {
+      if (request.method != 'GET') {
+        sent.add([
+          '${request.method} ${request.url.path}',
+          if (request.body.isNotEmpty) jsonDecode(request.body),
+        ]);
+      }
+      if (request.url.path == '/api/meta') {
+        return jsonResponse(metaJson);
+      }
+      if (request.url.path == '/api/me/summary') {
+        return jsonResponse({
+          'unread_notifications': 0,
+          'unread_conversations': 0,
+          'unread_messages': 0,
+        });
+      }
+      if (request.method == 'GET' && request.url.path.endsWith('/messages')) {
+        return jsonResponse([]);
+      }
+      return respond(request);
+    }),
+  );
+  final session = SessionController(api: api, tokens: MemoryTokenStore())
+    ..me = Profile.fromJson({...profileJson, 'id': me});
+  final summary = SummaryController(api);
+  final router = GoRouter(
+    initialLocation: '/chats/conv-1/pantalla',
+    routes: [
+      GoRoute(
+        path: '/chats/conv-1',
+        builder: (context, state) => const Scaffold(body: Text('Hilo')),
+        routes: [
+          GoRoute(path: 'pantalla', builder: (context, state) => screen),
+        ],
+      ),
+    ],
+  );
+  addTearDown(() async {
+    await tester.pumpWidget(const SizedBox.shrink());
+    router.dispose();
+    session.dispose();
+    summary.dispose();
+    api.close();
+  });
+  await tester.pumpWidget(
+    MultiProvider(
+      providers: [
+        Provider<UpcxApi>.value(value: api),
+        ChangeNotifierProvider<SessionController>.value(value: session),
+        ChangeNotifierProvider<SummaryController>.value(value: summary),
+      ],
+      child: MaterialApp.router(routerConfig: router),
+    ),
+  );
+  await tester.pumpAndSettle();
+  return sent;
+}
+
+Finder _inDialog(String text) =>
+    find.descendant(of: find.byType(AlertDialog), matching: find.text(text));
+
+String? _method(WidgetTester tester) => tester
+    .widget<DropdownButton<String?>>(find.byType(DropdownButton<String?>))
+    .value;
+
+final _cancelled = dealJson(
+  id: 'd2',
+  status: 'cancelled',
+  events: [
+    eventJson('proposed', dealId: 'd2'),
+    eventJson('cancelled', actor: 'seller-1', reason: 'Viajo', dealId: 'd2'),
+  ],
+);
+final _completed = dealJson(id: 'd1', status: 'completed');
+
+void main() {
+  for (final me in ['buyer-1', 'seller-1']) {
+    testWidgets('$me accepts revised terms through a single set of actions', (
+      tester,
+    ) async {
+      final pending = {
+        ...dealJson(
+          status: 'proposed',
+          proposer: me,
+          meetingAt: DateTime.now()
+              .add(const Duration(days: 1))
+              .toIso8601String(),
+          revision: 7,
+        ),
+        'buyer_accepted': me != 'buyer-1',
+        'seller_accepted': me != 'seller-1',
+      };
+      final sent = await _show(
+        tester,
+        const ConversationScreen(id: 'conv-1'),
+        (request) async => jsonResponse(conversationJson(deal: pending)),
+        me: me,
+      );
+
+      expect(find.text('Aceptar'), findsOneWidget);
+      expect(find.text('Proponer cambios'), findsOneWidget);
+      expect(find.text('Editar propuesta'), findsNothing);
+      expect(find.text('Gestionar cierre'), findsOneWidget);
+      await tester.tap(find.text('Aceptar'));
+      await tester.pumpAndSettle();
+      expect(sent, [
+        [
+          'POST /api/conversations/conv-1/deal/accept',
+          {'dealId': 'deal-1', 'revision': 7},
+        ],
+      ]);
+    });
+  }
+
+  testWidgets('the author can still edit a proposal awaiting the other party', (
+    tester,
+  ) async {
+    await _show(
+      tester,
+      const ConversationScreen(id: 'conv-1'),
+      (request) async =>
+          jsonResponse(conversationJson(deal: dealJson(status: 'proposed'))),
+    );
+    expect(find.text('Propuesta enviada'), findsOneWidget);
+    expect(find.text('Editar propuesta'), findsOneWidget);
+    expect(find.text('Aceptar'), findsNothing);
+    expect(find.text('Proponer cambios'), findsNothing);
+  });
+
+  testWidgets('after a cancellation another meeting is proposed as a new '
+      'deal', (tester) async {
+    final cancelled = dealJson(id: 'd1', status: 'cancelled');
+    var proposed = false;
+    final sent = await _show(
+      tester,
+      const DealScreen(conversationId: 'conv-1'),
+      (request) async {
+        if (request.method == 'POST') {
+          proposed = true;
+        }
+        final current = dealJson(
+          id: 'd2',
+          status: 'proposed',
+          sellerConfirmed: false,
+        );
+        return jsonResponse(
+          proposed
+              ? conversationJson(deal: current, history: [current, cancelled])
+              : conversationJson(deal: cancelled),
+        );
+      },
+    );
+
+    expect(find.text('Propón otro encuentro'), findsOneWidget);
+    expect(find.textContaining('Quedan 2 intentos'), findsOneWidget);
+    expect(find.widgetWithText(TextField, 'Biblioteca'), findsOneWidget);
+    await tester.tap(find.text('Enviar propuesta'));
+    await tester.pumpAndSettle();
+
+    expect(sent.single.first, 'POST /api/conversations/conv-1/deal');
+    final body = sent.single.last as Map<String, dynamic>;
+    expect(body, isNot(contains('dealId')));
+    expect(body, containsPair('price', 40));
+    expect(body, containsPair('meetingPoint', 'Biblioteca'));
+    expect(find.text('Hilo'), findsOneWidget);
+  });
+
+  testWidgets('an open proposal changes through its deal id', (tester) async {
+    final sent = await _show(
+      tester,
+      const DealScreen(conversationId: 'conv-1'),
+      (request) async => jsonResponse(
+        conversationJson(
+          deal: dealJson(
+            status: 'proposed',
+            meetingAt: '2099-01-10T15:00:00Z',
+            sellerConfirmed: false,
+            revision: request.method == 'PUT' ? 2 : 1,
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('Editar propuesta'), findsOneWidget);
+    await tester.enterText(find.widgetWithText(TextField, '40.00'), '35,5');
+    await tester.tap(find.text('Enviar cambios'));
+    await tester.pumpAndSettle();
+
+    expect(sent.single.first, 'PUT /api/conversations/conv-1/deal');
+    expect(sent.single.last, containsPair('dealId', 'deal-1'));
+    expect(sent.single.last, containsPair('price', 35.5));
+    expect(find.text('Hilo'), findsOneWidget);
+  });
+
+  testWidgets('a listing taken while proposing locks the form', (tester) async {
+    var taken = false;
+    final sent = await _show(
+      tester,
+      const DealScreen(conversationId: 'conv-1'),
+      (request) async {
+        if (request.method == 'POST') {
+          taken = true;
+          return jsonResponse({
+            'message': 'El aviso ya no está disponible.',
+            'code': 'listing.unavailable',
+          }, 409);
+        }
+        return jsonResponse(
+          conversationJson(listingStatus: taken ? 'reserved' : 'available'),
+        );
+      },
+    );
+
+    expect(find.text('Acordar encuentro'), findsOneWidget);
+    await tester.tap(find.widgetWithText(ActionChip, 'Biblioteca'));
+    await tester.pump();
+    await tester.tap(find.text('Enviar propuesta'));
+    await tester.pumpAndSettle();
+
+    expect(sent.single.first, 'POST /api/conversations/conv-1/deal');
+    expect(find.text('Aviso no disponible'), findsOneWidget);
+    expect(find.text('Acuerdo cancelado'), findsNothing);
+    expect(find.text('Enviar propuesta'), findsNothing);
+  });
+
+  testWidgets('a cancelled deal shows its reason, its steps and the earlier '
+      'deals', (tester) async {
+    await _show(
+      tester,
+      const ClosureScreen(conversationId: 'conv-1'),
+      (request) async => jsonResponse(
+        conversationJson(deal: _cancelled, history: [_cancelled, _completed]),
+      ),
+    );
+
+    expect(find.text('Acuerdo cancelado'), findsOneWidget);
+    expect(find.textContaining('Motivo: Viajo'), findsWidgets);
+    expect(find.text('Pasos del acuerdo'), findsOneWidget);
+    expect(find.textContaining('Cancelado por Diego Mendoza'), findsOneWidget);
+    expect(find.textContaining('Propuesto por ti'), findsOneWidget);
+    expect(find.text('Acuerdos anteriores'), findsOneWidget);
+    expect(find.text('Reseñar esta entrega'), findsOneWidget);
+    expect(find.text('Cancelar acuerdo'), findsNothing);
+  });
+
+  testWidgets('an earlier purchase is reviewed with stars only', (
+    tester,
+  ) async {
+    var reviewed = false;
+    final sent = await _show(
+      tester,
+      const ClosureScreen(conversationId: 'conv-1', dealId: 'd1'),
+      (request) async {
+        if (request.method == 'POST') {
+          reviewed = true;
+        }
+        final earlier = dealJson(
+          id: 'd1',
+          status: 'completed',
+          reviews: [if (reviewed) reviewJson(dealId: 'd1', comment: null)],
+        );
+        return jsonResponse(
+          conversationJson(deal: _cancelled, history: [_cancelled, earlier]),
+        );
+      },
+    );
+
+    expect(find.text('Acuerdo anterior'), findsOneWidget);
+    expect(find.text('Acuerdos anteriores'), findsNothing);
+    await tester.tap(find.byTooltip('3 estrellas'));
+    await tester.pump();
+    await tester.tap(find.text('Enviar reseña'));
+    await tester.pumpAndSettle();
+
+    expect(sent, [
+      [
+        'POST /api/conversations/conv-1/reviews',
+        {'dealId': 'd1', 'rating': 3},
+      ],
+    ]);
+    expect(find.text('Reseña enviada'), findsOneWidget);
+  });
+
+  testWidgets('an agreed meeting nobody attended is reported as a no-show', (
+    tester,
+  ) async {
+    var reported = false;
+    final sent = await _show(
+      tester,
+      const ClosureScreen(conversationId: 'conv-1'),
+      (request) async {
+        if (request.method == 'POST') {
+          reported = true;
+        }
+        return jsonResponse(
+          conversationJson(
+            deal: dealJson(
+              status: reported ? 'no_show' : 'agreed',
+              meetingAt: '2026-01-10T15:00:00Z',
+              sellerConfirmed: false,
+            ),
+            listingStatus: reported ? 'available' : 'reserved',
+          ),
+        );
+      },
+    );
+
+    await tester.tap(find.text('Declarar inasistencia'));
+    await tester.pumpAndSettle();
+    await tester.tap(_inDialog('Declarar inasistencia'));
+    await tester.pumpAndSettle();
+
+    expect(sent, [
+      [
+        'POST /api/conversations/conv-1/deal/no-show',
+        {'dealId': 'deal-1'},
+      ],
+    ]);
+    expect(find.text('Inasistencia declarada'), findsOneWidget);
+  });
+
+  testWidgets('a cancellation sends its reason; the no-show waits for the '
+      'meeting', (tester) async {
+    final sent = await _show(
+      tester,
+      const ClosureScreen(conversationId: 'conv-1'),
+      (request) async => jsonResponse(
+        conversationJson(
+          deal: dealJson(
+            meetingAt: '2099-01-10T15:00:00Z',
+            sellerConfirmed: false,
+          ),
+          listingStatus: 'reserved',
+        ),
+      ),
+    );
+
+    expect(find.text('Declarar inasistencia'), findsNothing);
+    expect(
+      find.textContaining('podrás declarar la inasistencia desde'),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Cancelar acuerdo'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).last, '  Viajo  ');
+    await tester.tap(_inDialog('Cancelar acuerdo'));
+    await tester.pumpAndSettle();
+
+    expect(sent, [
+      [
+        'POST /api/conversations/conv-1/deal/cancel',
+        {'dealId': 'deal-1', 'reason': 'Viajo'},
+      ],
+    ]);
+  });
+
+  testWidgets('the seller disputes a receipt with a note', (tester) async {
+    final sent = await _show(
+      tester,
+      const EvidenceScreen(conversationId: 'conv-1'),
+      (request) async {
+        if (request.method == 'POST') {
+          return jsonResponse(
+            evidenceJson('e1', status: 'disputed', note: 'Falta S/ 2'),
+          );
+        }
+        if (request.url.path.endsWith('/payment-evidences')) {
+          return jsonResponse([
+            evidenceJson('e1', method: 'yape', amount: 22.5, reference: '7788'),
+          ]);
+        }
+        return jsonResponse(
+          conversationJson(deal: dealJson(), listingStatus: 'reserved'),
+        );
+      },
+      me: 'seller-1',
+    );
+
+    expect(find.text('Pendiente de respuesta'), findsOneWidget);
+    expect(find.text('Yape · S/ 22.50 · Ref. 7788'), findsOneWidget);
+    expect(find.text('Seleccionar imagen'), findsOneWidget);
+    await tester.tap(find.text('Reportar discrepancia'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).last, 'Falta S/ 2');
+    await tester.tap(_inDialog('Reportar discrepancia'));
+    await tester.pumpAndSettle();
+
+    expect(sent, [
+      [
+        'POST /api/payment-evidences/e1/disputed',
+        {'note': 'Falta S/ 2'},
+      ],
+    ]);
+    expect(find.text('Con discrepancia'), findsOneWidget);
+    expect(find.text('Nota: Falta S/ 2'), findsOneWidget);
+    expect(find.text('Confirmar recepción'), findsNothing);
+  });
+
+  testWidgets('the buyer corrects a disputed receipt starting from what it '
+      'declared', (tester) async {
+    await _show(tester, const EvidenceScreen(conversationId: 'conv-1'), (
+      request,
+    ) async {
+      if (request.url.path.endsWith('/payment-evidences')) {
+        return jsonResponse([
+          evidenceJson(
+            'e1',
+            status: 'disputed',
+            method: 'yape',
+            amount: 22.5,
+            reference: '7788',
+          ),
+        ]);
+      }
+      return jsonResponse(
+        conversationJson(deal: dealJson(), listingStatus: 'reserved'),
+      );
+    });
+
+    await tester.tap(find.text('Corregir evidencia'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Corrigiendo una evidencia'), findsOneWidget);
+    expect(_method(tester), 'yape');
+    expect(find.widgetWithText(TextField, '22.50'), findsOneWidget);
+    expect(find.widgetWithText(TextField, '7788'), findsOneWidget);
+    expect(find.text('Corregir evidencia'), findsNothing);
+
+    await tester.tap(find.text('No corregir'));
+    await tester.pumpAndSettle();
+    expect(_method(tester), isNull);
+    expect(find.text('Corrigiendo una evidencia'), findsNothing);
+    expect(find.widgetWithText(TextField, '22.50'), findsNothing);
+  });
+
+  testWidgets('the receipts of an earlier deal are read-only', (tester) async {
+    await _show(
+      tester,
+      const EvidenceScreen(conversationId: 'conv-1', dealId: 'd1'),
+      (request) async {
+        if (request.url.path.endsWith('/payment-evidences')) {
+          return jsonResponse([
+            evidenceJson('e1', dealId: 'd1', status: 'received'),
+            evidenceJson('e2', dealId: 'd2'),
+          ]);
+        }
+        return jsonResponse(
+          conversationJson(deal: _cancelled, history: [_cancelled, _completed]),
+        );
+      },
+    );
+
+    expect(find.text('Acuerdo anterior'), findsOneWidget);
+    expect(find.text('Solo lectura'), findsOneWidget);
+    expect(find.text('Recepción confirmada'), findsOneWidget);
+    expect(find.text('Pendiente de respuesta'), findsNothing);
+    expect(find.text('Seleccionar imagen'), findsNothing);
+  });
+}

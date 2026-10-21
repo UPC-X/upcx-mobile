@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:provider/provider.dart';
 
 import 'core/api/token_store.dart';
@@ -8,6 +9,7 @@ import 'core/api/upcx_api.dart';
 import 'core/router/app_router.dart';
 import 'core/session/saved_controller.dart';
 import 'core/session/session_controller.dart';
+import 'core/session/summary_controller.dart';
 import 'core/theme/upcx_theme.dart';
 import 'features/chats/inbox_controller.dart';
 
@@ -27,7 +29,8 @@ class _UpcxAppState extends State<UpcxApp> {
     tokens: widget.tokens,
   );
   late final saved = SavedController(widget.api);
-  late final inbox = InboxController(widget.api);
+  late final summary = SummaryController(widget.api);
+  late final inbox = InboxController(widget.api, summary: summary);
   late final router = buildRouter(session);
 
   @override
@@ -41,6 +44,7 @@ class _UpcxAppState extends State<UpcxApp> {
     if (session.status != SessionStatus.signedIn) {
       saved.clear();
       inbox.clear();
+      summary.clear();
     }
   }
 
@@ -50,6 +54,7 @@ class _UpcxAppState extends State<UpcxApp> {
     router.dispose();
     saved.dispose();
     inbox.dispose();
+    summary.dispose();
     session.dispose();
     widget.api.close();
     super.dispose();
@@ -62,10 +67,14 @@ class _UpcxAppState extends State<UpcxApp> {
       ChangeNotifierProvider<SessionController>.value(value: session),
       ChangeNotifierProvider<SavedController>.value(value: saved),
       ChangeNotifierProvider<InboxController>.value(value: inbox),
+      ChangeNotifierProvider<SummaryController>.value(value: summary),
     ],
     child: MaterialApp.router(
       title: 'UPC-X',
       debugShowCheckedModeBanner: false,
+      locale: const Locale('es', '419'),
+      supportedLocales: const [Locale('es', '419')],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
       theme: buildUpcxTheme(),
       routerConfig: router,
     ),

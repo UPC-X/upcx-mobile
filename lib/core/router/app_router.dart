@@ -14,13 +14,16 @@ import '../../features/chats/evidence_screen.dart';
 import '../../features/chats/inbox_controller.dart';
 import '../../features/chats/inbox_screen.dart';
 import '../../features/listing/listing_detail_screen.dart';
+import '../../features/notifications/notifications_screen.dart';
 import '../../features/profile/profile_screen.dart';
 import '../../features/profile/public_profile_screen.dart';
 import '../../features/publish/my_listings_screen.dart';
 import '../../features/publish/publish_screen.dart';
 import '../../features/publish/reserve_screen.dart';
 import '../../features/saved/saved_screen.dart';
+import '../../features/support/support_screen.dart';
 import '../session/session_controller.dart';
+import '../session/summary_controller.dart';
 import '../widgets/upcx_widgets.dart';
 
 GoRouter buildRouter(SessionController session) => GoRouter(
@@ -59,6 +62,11 @@ GoRouter buildRouter(SessionController session) => GoRouter(
           EditListingScreen(id: state.pathParameters['id']!),
     ),
     GoRoute(
+      path: '/aviso/:id/republicar',
+      builder: (context, state) =>
+          EditListingScreen(id: state.pathParameters['id']!, republish: true),
+    ),
+    GoRoute(
       path: '/aviso/:id/reservar',
       builder: (context, state) =>
           ReserveScreen(listingId: state.pathParameters['id']!),
@@ -67,6 +75,14 @@ GoRouter buildRouter(SessionController session) => GoRouter(
       path: '/estudiantes/:id',
       builder: (context, state) =>
           PublicProfileScreen(id: state.pathParameters['id']!),
+    ),
+    GoRoute(
+      path: '/notificaciones',
+      builder: (context, state) => const NotificationsScreen(),
+    ),
+    GoRoute(
+      path: '/soporte',
+      builder: (context, state) => const SupportScreen(),
     ),
     GoRoute(
       path: '/mis-avisos',
@@ -84,13 +100,17 @@ GoRouter buildRouter(SessionController session) => GoRouter(
         ),
         GoRoute(
           path: 'cierre',
-          builder: (context, state) =>
-              ClosureScreen(conversationId: state.pathParameters['id']!),
+          builder: (context, state) => ClosureScreen(
+            conversationId: state.pathParameters['id']!,
+            dealId: state.uri.queryParameters['acuerdo'],
+          ),
         ),
         GoRoute(
           path: 'comprobante',
-          builder: (context, state) =>
-              EvidenceScreen(conversationId: state.pathParameters['id']!),
+          builder: (context, state) => EvidenceScreen(
+            conversationId: state.pathParameters['id']!,
+            dealId: state.uri.queryParameters['acuerdo'],
+          ),
         ),
       ],
     ),
@@ -152,35 +172,57 @@ class _MainShell extends StatefulWidget {
   State<_MainShell> createState() => _MainShellState();
 }
 
-class _MainShellState extends State<_MainShell> {
+class _MainShellState extends State<_MainShell> with WidgetsBindingObserver {
   Timer? _poll;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) {
         return;
       }
-      final inbox = context.read<InboxController>();
-      unawaited(inbox.ensureLoaded());
-      _poll = Timer.periodic(
-        const Duration(seconds: 30),
-        (_) => unawaited(inbox.refresh()),
-      );
+      _refresh();
+      _startPolling();
     });
+  }
+
+  void _startPolling() {
+    _poll?.cancel();
+    _poll = Timer.periodic(const Duration(seconds: 30), (_) => _refresh());
+  }
+
+  void _refresh() {
+    if (!mounted) return;
+    unawaited(context.read<SummaryController>().refresh());
+    if (widget.shell.currentIndex == 3 &&
+        ModalRoute.of(context)?.isCurrent == true) {
+      unawaited(context.read<InboxController>().refresh());
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _refresh();
+      _startPolling();
+    } else {
+      _poll?.cancel();
+    }
   }
 
   @override
   void dispose() {
     _poll?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final unread = context.select<InboxController, int>(
-      (inbox) => inbox.unreadConversations,
+    final unread = context.select<SummaryController, int>(
+      (summary) => summary.value.unreadConversations,
     );
     final shell = widget.shell;
     return Scaffold(
@@ -188,8 +230,10 @@ class _MainShellState extends State<_MainShell> {
       bottomNavigationBar: UpcxBottomBar(
         currentIndex: shell.currentIndex,
         chatBadge: unread,
-        onTap: (index) =>
-            shell.goBranch(index, initialLocation: index == shell.currentIndex),
+        onTap: (index) {
+          shell.goBranch(index, initialLocation: index == shell.currentIndex);
+          _refresh();
+        },
       ),
     );
   }

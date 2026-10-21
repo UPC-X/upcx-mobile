@@ -12,6 +12,7 @@ import '../../core/session/session_controller.dart';
 import '../../core/theme/upcx_theme.dart';
 import '../../core/widgets/upcx_widgets.dart';
 import '../saved/saved_actions.dart';
+import '../notifications/notifications_screen.dart';
 import 'catalog_controller.dart';
 import 'catalog_filters.dart';
 import 'catalog_filters_sheet.dart';
@@ -102,9 +103,16 @@ class _CatalogViewState extends State<_CatalogView> {
               padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
               sliver: SliverList.list(
                 children: [
-                  Text(
-                    name == null ? 'Hola' : 'Hola, ${firstName(name)}',
-                    style: displayStyle(size: 28),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          name == null ? 'Hola' : 'Hola, ${firstName(name)}',
+                          style: displayStyle(size: 28),
+                        ),
+                      ),
+                      const NotificationsButton(),
+                    ],
                   ),
                   const SizedBox(height: 4),
                   const Text(
@@ -126,7 +134,7 @@ class _CatalogViewState extends State<_CatalogView> {
                       ),
                       if (!(catalog.loading && empty))
                         Text(
-                          '${catalog.total} resultados',
+                          countLabel(catalog.total, 'resultado', 'resultados'),
                           style: const TextStyle(color: upcxMuted),
                         ),
                     ],
@@ -177,6 +185,7 @@ class _CatalogViewState extends State<_CatalogView> {
           onSubmitted: (text) =>
               catalog.applyFilters(catalog.filters.withQuery(text.trim())),
           decoration: const InputDecoration(
+            labelText: 'Buscar en avisos',
             hintText: 'Buscar en avisos',
             prefixIcon: Icon(Icons.search),
           ),
@@ -284,7 +293,7 @@ class _CatalogViewState extends State<_CatalogView> {
             final listing = catalog.items[index];
             return ListingCard(
               listing: listing,
-              saved: saved.isSaved(listing.id),
+              saved: saved.isSaved(listing.id, fallback: listing.isFavorite),
               onOpen: () => context.push('/aviso/${listing.id}'),
               onToggleSaved: () => toggleSaved(context, listing),
             );
@@ -317,43 +326,46 @@ class _FilterButton extends StatelessWidget {
   final VoidCallback onPressed;
 
   @override
-  Widget build(BuildContext context) => Stack(
-    clipBehavior: Clip.none,
-    children: [
-      Material(
-        color: Colors.white,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-          side: const BorderSide(color: upcxLine),
-        ),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(16),
-          onTap: onPressed,
-          child: const SizedBox(
-            width: 56,
-            height: 56,
-            child: Icon(Icons.tune, color: upcxInk),
+  Widget build(BuildContext context) => Tooltip(
+    message: 'Filtrar avisos',
+    child: Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Material(
+          color: Colors.white,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+            side: const BorderSide(color: upcxLine),
           ),
-        ),
-      ),
-      if (count > 0)
-        Positioned(
-          right: -4,
-          top: -4,
-          child: CircleAvatar(
-            radius: 11,
-            backgroundColor: upcxGranate,
-            child: Text(
-              '$count',
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 11,
-                fontWeight: FontWeight.w700,
-              ),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(16),
+            onTap: onPressed,
+            child: const SizedBox(
+              width: 56,
+              height: 56,
+              child: Icon(Icons.tune, color: upcxInk),
             ),
           ),
         ),
-    ],
+        if (count > 0)
+          Positioned(
+            right: -4,
+            top: -4,
+            child: CircleAvatar(
+              radius: 11,
+              backgroundColor: upcxGranate,
+              child: Text(
+                '$count',
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ),
+      ],
+    ),
   );
 }
 

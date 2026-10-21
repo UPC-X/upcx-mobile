@@ -243,3 +243,75 @@ class CampusNotice extends StatelessWidget {
     ),
   );
 }
+
+/// A confirmation with an optional text, such as the reason of a cancellation.
+/// Pops the trimmed text when confirmed, or null when dismissed.
+class TextPromptDialog extends StatefulWidget {
+  const TextPromptDialog({
+    super.key,
+    required this.title,
+    required this.message,
+    required this.label,
+    required this.helper,
+    required this.maxLength,
+    required this.confirmLabel,
+    this.cancelLabel = 'Volver',
+  });
+
+  final String title;
+  final String message;
+  final String label;
+  final String helper;
+  final int maxLength;
+  final String confirmLabel;
+  final String cancelLabel;
+
+  @override
+  State<TextPromptDialog> createState() => _TextPromptDialogState();
+}
+
+class _TextPromptDialogState extends State<TextPromptDialog> {
+  final _text = TextEditingController();
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: Text(widget.title),
+    content: SingleChildScrollView(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(widget.message),
+          const SizedBox(height: 16),
+          TextField(
+            controller: _text,
+            maxLines: 3,
+            maxLength: widget.maxLength,
+            textCapitalization: TextCapitalization.sentences,
+            decoration: InputDecoration(
+              labelText: widget.label,
+              helperText: widget.helper,
+              helperMaxLines: 2,
+            ),
+          ),
+        ],
+      ),
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.of(context).pop(),
+        child: Text(widget.cancelLabel),
+      ),
+      FilledButton(
+        onPressed: () => Navigator.of(context).pop(_text.text.trim()),
+        child: Text(widget.confirmLabel),
+      ),
+    ],
+  );
+}

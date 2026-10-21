@@ -3,10 +3,13 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 
 class ApiException implements Exception {
-  ApiException(this.message, this.status);
+  ApiException(this.message, this.status, [this.code]);
 
   final String message;
   final int status;
+
+  /// Stable error code of the API, such as `deal.terms_changed`.
+  final String? code;
 
   @override
   String toString() => message;
@@ -49,6 +52,7 @@ class UpcxApi {
 
   Map<String, String> get headers => {
     'X-UPCX-Client': 'mobile',
+    'Accept-Language': 'es-419',
     if (token != null) 'Authorization': 'Bearer $token',
   };
 
@@ -81,6 +85,7 @@ class UpcxApi {
       throw ApiException(
         _message(data, response.statusCode, 'Solicitud rechazada.'),
         response.statusCode,
+        _code(data),
       );
     }
     return ApiResponse(data, response.headers);
@@ -92,13 +97,19 @@ class UpcxApi {
     Map<String, dynamic>? body,
   }) async => (await send(path, method: method, body: body)).data;
 
-  /// Sends [filePath] as the multipart field `file` to `/api$path`.
-  Future<Map<String, dynamic>> uploadFile(String path, String filePath) async {
+  /// Sends [filePath] as the multipart field `file` to `/api$path`, with the
+  /// text [fields] next to it.
+  Future<Map<String, dynamic>> uploadFile(
+    String path,
+    String filePath, {
+    Map<String, String> fields = const {},
+  }) async {
     final request = http.MultipartRequest(
       'POST',
       Uri.parse('$baseUrl/api$path'),
     );
     request.headers.addAll(headers);
+    request.fields.addAll(fields);
     request.files.add(await http.MultipartFile.fromPath('file', filePath));
     final response = await http.Response.fromStream(
       await client.send(request).timeout(const Duration(seconds: 30)),
@@ -111,6 +122,7 @@ class UpcxApi {
       throw ApiException(
         _message(data, response.statusCode, 'No se pudo subir el archivo.'),
         response.statusCode,
+        _code(data),
       );
     }
     return Map<String, dynamic>.from(data as Map);
@@ -136,6 +148,9 @@ class UpcxApi {
       return null;
     }
   }
+
+  static String? _code(dynamic data) =>
+      data is Map && data['code'] is String ? data['code'] as String : null;
 
   static String _message(dynamic data, int status, String fallback) {
     if (data is Map && data['message'] is String) {
