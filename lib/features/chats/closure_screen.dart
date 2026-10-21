@@ -373,7 +373,7 @@ class _ClosureScreenState extends State<ClosureScreen> {
         children: [
           for (var star = 1; star <= 5; star++)
             IconButton(
-              tooltip: '$star estrellas',
+              tooltip: countLabel(star, 'estrella', 'estrellas'),
               onPressed: () => setState(() => _rating = star),
               icon: Icon(
                 star <= _rating ? Icons.star : Icons.star_border,

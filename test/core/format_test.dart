@@ -26,6 +26,10 @@ void main() {
       'Hace 4 d',
     );
     expect(
+      relativeTime(now.subtract(const Duration(days: 31)), now: now),
+      'Hace 1 mes',
+    );
+    expect(
       relativeTime(now.subtract(const Duration(days: 70)), now: now),
       'Hace 2 meses',
     );

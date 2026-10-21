@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:provider/provider.dart';
 
 import 'core/api/token_store.dart';
@@ -66,6 +67,9 @@ class _UpcxAppState extends State<UpcxApp> {
     child: MaterialApp.router(
       title: 'UPC-X',
       debugShowCheckedModeBanner: false,
+      locale: const Locale('es', '419'),
+      supportedLocales: const [Locale('es', '419')],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
       theme: buildUpcxTheme(),
       routerConfig: router,
     ),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/api/upcx_api.dart';
+import '../../core/format.dart';
 import '../../core/models/models.dart';
 import '../../core/theme/upcx_theme.dart';
 import '../../core/widgets/upcx_widgets.dart';
@@ -119,7 +120,7 @@ class _ProfileBody extends StatelessWidget {
                     : profile.rating.toStringAsFixed(1),
                 label: profile.reviewCount == 0
                     ? 'Sin reseñas aún'
-                    : '${profile.reviewCount} reseñas',
+                    : countLabel(profile.reviewCount, 'reseña', 'reseñas'),
               ),
             ),
             const SizedBox(width: 12),

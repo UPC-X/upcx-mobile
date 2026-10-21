@@ -361,6 +361,9 @@ class _ConversationScreenState extends State<ConversationScreen>
   Widget _actions(ConversationDetail detail) {
     final deal = detail.deal;
     final open = deal != null && deal.isOpen;
+    final awaitingAcceptance =
+        deal?.awaitsAcceptanceFrom(buyer: detail.isBuyer(_controller.myId)) ??
+        false;
     final canAgree = open ? detail.canReschedule : detail.canPropose;
     final agreeLabel = deal == null
         ? 'Acordar encuentro'
@@ -373,14 +376,16 @@ class _ConversationScreenState extends State<ConversationScreen>
       children: [
         Row(
           children: [
-            Expanded(
-              child: OutlinedButton.icon(
-                onPressed: canAgree ? () => _open('/acuerdo') : null,
-                icon: const Icon(Icons.event_outlined, size: 20),
-                label: Text(agreeLabel),
+            if (!awaitingAcceptance) ...[
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: canAgree ? () => _open('/acuerdo') : null,
+                  icon: const Icon(Icons.event_outlined, size: 20),
+                  label: Text(agreeLabel),
+                ),
               ),
-            ),
-            const SizedBox(width: 12),
+              const SizedBox(width: 12),
+            ],
             Expanded(
               child: OutlinedButton.icon(
                 onPressed: deal == null ? null : () => _open('/cierre'),

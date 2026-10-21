@@ -11,6 +11,7 @@ import 'package:upcx_mobile/core/api/upcx_api.dart';
 import 'package:upcx_mobile/core/models/models.dart';
 import 'package:upcx_mobile/core/session/session_controller.dart';
 import 'package:upcx_mobile/features/chats/closure_screen.dart';
+import 'package:upcx_mobile/features/chats/conversation_screen.dart';
 import 'package:upcx_mobile/features/chats/deal_screen.dart';
 import 'package:upcx_mobile/features/chats/evidence_screen.dart';
 
@@ -59,6 +60,12 @@ Future<List<List<Object?>>> _show(
       ),
     ],
   );
+  addTearDown(() async {
+    await tester.pumpWidget(const SizedBox.shrink());
+    router.dispose();
+    session.dispose();
+    api.close();
+  });
   await tester.pumpWidget(
     MultiProvider(
       providers: [
@@ -90,6 +97,59 @@ final _cancelled = dealJson(
 final _completed = dealJson(id: 'd1', status: 'completed');
 
 void main() {
+  for (final me in ['buyer-1', 'seller-1']) {
+    testWidgets('$me accepts revised terms through a single set of actions', (
+      tester,
+    ) async {
+      final pending = {
+        ...dealJson(
+          status: 'proposed',
+          proposer: me,
+          meetingAt: DateTime.now()
+              .add(const Duration(days: 1))
+              .toIso8601String(),
+          revision: 7,
+        ),
+        'buyer_accepted': me != 'buyer-1',
+        'seller_accepted': me != 'seller-1',
+      };
+      final sent = await _show(
+        tester,
+        const ConversationScreen(id: 'conv-1'),
+        (request) async => jsonResponse(conversationJson(deal: pending)),
+        me: me,
+      );
+
+      expect(find.text('Aceptar'), findsOneWidget);
+      expect(find.text('Proponer cambios'), findsOneWidget);
+      expect(find.text('Editar propuesta'), findsNothing);
+      expect(find.text('Gestionar cierre'), findsOneWidget);
+      await tester.tap(find.text('Aceptar'));
+      await tester.pumpAndSettle();
+      expect(sent, [
+        [
+          'POST /api/conversations/conv-1/deal/accept',
+          {'dealId': 'deal-1', 'revision': 7},
+        ],
+      ]);
+    });
+  }
+
+  testWidgets('the author can still edit a proposal awaiting the other party', (
+    tester,
+  ) async {
+    await _show(
+      tester,
+      const ConversationScreen(id: 'conv-1'),
+      (request) async =>
+          jsonResponse(conversationJson(deal: dealJson(status: 'proposed'))),
+    );
+    expect(find.text('Propuesta enviada'), findsOneWidget);
+    expect(find.text('Editar propuesta'), findsOneWidget);
+    expect(find.text('Aceptar'), findsNothing);
+    expect(find.text('Proponer cambios'), findsNothing);
+  });
+
   testWidgets('after a cancellation another meeting is proposed as a new '
       'deal', (tester) async {
     final cancelled = dealJson(id: 'd1', status: 'cancelled');

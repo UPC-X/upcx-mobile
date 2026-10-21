@@ -373,7 +373,7 @@ class _EvidenceScreenState extends State<EvidenceScreen> {
               aspectRatio: 4 / 3,
               child: Image.file(
                 File(picked.path),
-                fit: BoxFit.cover,
+                fit: BoxFit.contain,
                 semanticLabel: 'Vista previa de la imagen seleccionada',
               ),
             ),
@@ -421,6 +421,7 @@ class _EvidenceScreenState extends State<EvidenceScreen> {
           decoration: InputDecoration(
             labelText: 'Referencia',
             helperText: 'Los últimos 1 a 4 caracteres del número de operación.',
+            helperMaxLines: 2,
             errorText: _referenceError,
           ),
         ),
@@ -531,7 +532,7 @@ class _EvidenceCard extends StatelessWidget {
               child: Image.network(
                 url,
                 headers: headers,
-                fit: BoxFit.cover,
+                fit: BoxFit.contain,
                 loadingBuilder: (context, child, progress) => progress == null
                     ? child
                     : const ColoredBox(color: upcxSand),

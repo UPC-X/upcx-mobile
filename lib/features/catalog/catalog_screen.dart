@@ -126,7 +126,7 @@ class _CatalogViewState extends State<_CatalogView> {
                       ),
                       if (!(catalog.loading && empty))
                         Text(
-                          '${catalog.total} resultados',
+                          countLabel(catalog.total, 'resultado', 'resultados'),
                           style: const TextStyle(color: upcxMuted),
                         ),
                     ],
@@ -177,6 +177,7 @@ class _CatalogViewState extends State<_CatalogView> {
           onSubmitted: (text) =>
               catalog.applyFilters(catalog.filters.withQuery(text.trim())),
           decoration: const InputDecoration(
+            labelText: 'Buscar en avisos',
             hintText: 'Buscar en avisos',
             prefixIcon: Icon(Icons.search),
           ),
@@ -317,43 +318,46 @@ class _FilterButton extends StatelessWidget {
   final VoidCallback onPressed;
 
   @override
-  Widget build(BuildContext context) => Stack(
-    clipBehavior: Clip.none,
-    children: [
-      Material(
-        color: Colors.white,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-          side: const BorderSide(color: upcxLine),
-        ),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(16),
-          onTap: onPressed,
-          child: const SizedBox(
-            width: 56,
-            height: 56,
-            child: Icon(Icons.tune, color: upcxInk),
+  Widget build(BuildContext context) => Tooltip(
+    message: 'Filtrar avisos',
+    child: Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Material(
+          color: Colors.white,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+            side: const BorderSide(color: upcxLine),
           ),
-        ),
-      ),
-      if (count > 0)
-        Positioned(
-          right: -4,
-          top: -4,
-          child: CircleAvatar(
-            radius: 11,
-            backgroundColor: upcxGranate,
-            child: Text(
-              '$count',
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 11,
-                fontWeight: FontWeight.w700,
-              ),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(16),
+            onTap: onPressed,
+            child: const SizedBox(
+              width: 56,
+              height: 56,
+              child: Icon(Icons.tune, color: upcxInk),
             ),
           ),
         ),
-    ],
+        if (count > 0)
+          Positioned(
+            right: -4,
+            top: -4,
+            child: CircleAvatar(
+              radius: 11,
+              backgroundColor: upcxGranate,
+              child: Text(
+                '$count',
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ),
+      ],
+    ),
   );
 }
 
