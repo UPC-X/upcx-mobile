@@ -22,6 +22,7 @@ class Listing {
     required this.status,
     required this.createdAt,
     this.isFavorite = false,
+    this.underReview,
   });
 
   factory Listing.fromJson(Map<String, dynamic> json) => Listing(
@@ -44,6 +45,7 @@ class Listing {
     status: json['status'] as String,
     createdAt: DateTime.parse(json['created_at'] as String),
     isFavorite: json['is_favorite'] as bool? ?? false,
+    underReview: json['under_review'] as bool?,
   );
 
   final String id;
@@ -64,6 +66,9 @@ class Listing {
   final String status;
   final DateTime createdAt;
   final bool isFavorite;
+
+  /// Present only for the listing owner. Others never receive this flag.
+  final bool? underReview;
 
   bool get isAvailable => status == 'available';
   bool get isReserved => status == 'reserved';

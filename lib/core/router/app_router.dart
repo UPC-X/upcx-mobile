@@ -21,6 +21,7 @@ import '../../features/publish/my_listings_screen.dart';
 import '../../features/publish/publish_screen.dart';
 import '../../features/publish/reserve_screen.dart';
 import '../../features/saved/saved_screen.dart';
+import '../../features/support/support_screen.dart';
 import '../session/session_controller.dart';
 import '../session/summary_controller.dart';
 import '../widgets/upcx_widgets.dart';
@@ -78,6 +79,10 @@ GoRouter buildRouter(SessionController session) => GoRouter(
     GoRoute(
       path: '/notificaciones',
       builder: (context, state) => const NotificationsScreen(),
+    ),
+    GoRoute(
+      path: '/soporte',
+      builder: (context, state) => const SupportScreen(),
     ),
     GoRoute(
       path: '/mis-avisos',
