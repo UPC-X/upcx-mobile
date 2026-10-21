@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/foundation.dart';
 
 import '../../core/api/upcx_api.dart';
@@ -9,11 +11,13 @@ class ConversationController extends ChangeNotifier {
     required this.api,
     required this.conversationId,
     required this.myId,
+    this.onMarkedRead,
   });
 
   final UpcxApi api;
   final String conversationId;
   final String myId;
+  final Future<void> Function()? onMarkedRead;
   ConversationDetail? detail;
   List<PaymentEvidence> evidences = const [];
   bool loading = false;
@@ -21,10 +25,23 @@ class ConversationController extends ChangeNotifier {
   bool acting = false;
   String? error;
   String? _markedRead;
+  Future<void>? _fetching;
+  bool _disposed = false;
 
   String get _base => '/conversations/$conversationId';
 
   bool get isBuyer => detail?.isBuyer(myId) ?? false;
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
+  }
+
+  @override
+  void notifyListeners() {
+    if (!_disposed) super.notifyListeners();
+  }
 
   Future<void> load() async {
     loading = true;
@@ -54,9 +71,38 @@ class ConversationController extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> _fetch() async {
-    final data = await api.call(_base) as Map;
-    detail = ConversationDetail.fromJson(Map<String, dynamic>.from(data));
+  Future<void> _fetch() => _fetching ??= _performFetch().whenComplete(() {
+    _fetching = null;
+  });
+
+  Future<void> _performFetch() async {
+    final previous = detail;
+    final response = await api.send(
+      _base,
+      query: {if (previous != null) 'include_messages': 'false'},
+    );
+    var next = ConversationDetail.fromJson(
+      Map<String, dynamic>.from(response.data as Map),
+    );
+    if (previous != null) {
+      final messages = [...previous.messages];
+      String? after = messages.isEmpty ? null : messages.last.id;
+      while (true) {
+        final page = await api.send(
+          '$_base/messages',
+          query: {'after': ?after, 'limit': '100'},
+        );
+        final rows = [
+          for (final item in page.data as List)
+            ChatMessage.fromJson(Map<String, dynamic>.from(item as Map)),
+        ];
+        messages.addAll(rows);
+        if (rows.length < 100) break;
+        after = rows.last.id;
+      }
+      next = next.withMessages(_mergeMessages(messages));
+    }
+    detail = next;
     error = null;
     await _markReadIfNeeded();
   }
@@ -67,52 +113,46 @@ class ConversationController extends ChangeNotifier {
     if (messages.isEmpty) {
       return;
     }
-    final last = messages.last;
-    if (last.senderId == myId || last.id == _markedRead) {
+    final incoming = messages.where((message) => message.senderId != myId);
+    if (incoming.isEmpty || incoming.last.id == _markedRead) {
       return;
     }
+    final last = incoming.last;
     _markedRead = last.id;
     try {
       await api.call('$_base/read', method: 'POST');
+      await onMarkedRead?.call();
     } catch (_) {
       _markedRead = null;
     }
   }
 
-  /// Text of the last send that failed, and the messages the thread held
-  /// before that attempt.
-  String? _unsentText;
-  Set<String> _idsBeforeAttempt = const {};
+  String? _pendingText;
+  String? _pendingClientId;
 
   /// Returns an error message, or null once the server stored the message.
-  /// The caller keeps the text on error, so retrying does not lose it. A retry
-  /// first checks the thread: the server may have stored the message and only
-  /// the response was lost, and sending it again would duplicate it.
+  /// A retry sends the same clientId. The server can recognize a stored
+  /// message even when its first response never reached the phone.
   Future<String?> send(String text) async {
+    if (sending) return null;
     sending = true;
     notifyListeners();
     try {
-      if (_unsentText != text) {
-        _idsBeforeAttempt = {
-          for (final message in detail?.messages ?? const <ChatMessage>[])
-            message.id,
-        };
-      } else if (await _storedSinceLastAttempt(text)) {
-        _unsentText = null;
-        return null;
+      await _fetching;
+      if (_pendingText != text || _pendingClientId == null) {
+        _pendingText = text;
+        _pendingClientId = _uuid();
       }
       final data = await api.call(
         '$_base/messages',
         method: 'POST',
-        body: {'content': text},
+        body: {'content': text, 'clientId': _pendingClientId},
       );
-      detail = ConversationDetail.fromJson(
-        Map<String, dynamic>.from(data as Map),
-      );
-      _unsentText = null;
+      _acceptDetail(data as Map);
+      _pendingText = null;
+      _pendingClientId = null;
       return null;
     } catch (e) {
-      _unsentText = text;
       return userMessage(e);
     } finally {
       sending = false;
@@ -120,14 +160,32 @@ class ConversationController extends ChangeNotifier {
     }
   }
 
-  /// True when the thread now holds the text as a new message from the viewer.
-  Future<bool> _storedSinceLastAttempt(String text) async {
-    await _fetch();
-    return (detail?.messages ?? const <ChatMessage>[]).any(
-      (message) =>
-          message.senderId == myId &&
-          message.content.trim() == text.trim() &&
-          !_idsBeforeAttempt.contains(message.id),
+  static String _uuid() {
+    final random = Random.secure();
+    final bytes = List.generate(16, (_) => random.nextInt(256));
+    bytes[6] = (bytes[6] & 0x0f) | 0x40;
+    bytes[8] = (bytes[8] & 0x3f) | 0x80;
+    final hex = bytes
+        .map((byte) => byte.toRadixString(16).padLeft(2, '0'))
+        .join();
+    return '${hex.substring(0, 8)}-${hex.substring(8, 12)}-'
+        '${hex.substring(12, 16)}-${hex.substring(16, 20)}-${hex.substring(20)}';
+  }
+
+  static List<ChatMessage> _mergeMessages(Iterable<ChatMessage> messages) {
+    final rows = {for (final message in messages) message.id: message}.values
+        .toList();
+    rows.sort((a, b) {
+      final byTime = a.createdAt.compareTo(b.createdAt);
+      return byTime == 0 ? a.id.compareTo(b.id) : byTime;
+    });
+    return rows;
+  }
+
+  void _acceptDetail(Map data) {
+    final next = ConversationDetail.fromJson(Map<String, dynamic>.from(data));
+    detail = next.withMessages(
+      _mergeMessages([...?detail?.messages, ...next.messages]),
     );
   }
 
@@ -141,10 +199,9 @@ class ConversationController extends ChangeNotifier {
     acting = true;
     notifyListeners();
     try {
+      await _fetching;
       final data = await api.call('$_base$path', method: method, body: body);
-      detail = ConversationDetail.fromJson(
-        Map<String, dynamic>.from(data as Map),
-      );
+      _acceptDetail(data as Map);
       return null;
     } catch (e) {
       await _reloadAfter(e);

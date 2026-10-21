@@ -12,6 +12,7 @@ import '../../core/session/session_controller.dart';
 import '../../core/theme/upcx_theme.dart';
 import '../../core/widgets/upcx_widgets.dart';
 import '../saved/saved_actions.dart';
+import '../notifications/notifications_screen.dart';
 import 'catalog_controller.dart';
 import 'catalog_filters.dart';
 import 'catalog_filters_sheet.dart';
@@ -102,9 +103,16 @@ class _CatalogViewState extends State<_CatalogView> {
               padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
               sliver: SliverList.list(
                 children: [
-                  Text(
-                    name == null ? 'Hola' : 'Hola, ${firstName(name)}',
-                    style: displayStyle(size: 28),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          name == null ? 'Hola' : 'Hola, ${firstName(name)}',
+                          style: displayStyle(size: 28),
+                        ),
+                      ),
+                      const NotificationsButton(),
+                    ],
                   ),
                   const SizedBox(height: 4),
                   const Text(
@@ -285,7 +293,7 @@ class _CatalogViewState extends State<_CatalogView> {
             final listing = catalog.items[index];
             return ListingCard(
               listing: listing,
-              saved: saved.isSaved(listing.id),
+              saved: saved.isSaved(listing.id, fallback: listing.isFavorite),
               onOpen: () => context.push('/aviso/${listing.id}'),
               onToggleSaved: () => toggleSaved(context, listing),
             );

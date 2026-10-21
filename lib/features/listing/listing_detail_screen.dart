@@ -103,7 +103,7 @@ class _DetailView extends StatelessWidget {
   Widget build(BuildContext context) {
     final api = context.read<UpcxApi>();
     final isSaved = context.select<SavedController, bool>(
-      (saved) => saved.isSaved(listing.id),
+      (saved) => saved.isSaved(listing.id, fallback: listing.isFavorite),
     );
     final isMine = context.select<SessionController, bool>(
       (session) => session.me?.id == listing.sellerId,

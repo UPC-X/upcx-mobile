@@ -8,7 +8,7 @@ import '../../core/session/saved_controller.dart';
 Future<void> toggleSaved(BuildContext context, Listing listing) async {
   final saved = context.read<SavedController>();
   final messenger = ScaffoldMessenger.of(context);
-  final error = saved.isSaved(listing.id)
+  final error = saved.isSaved(listing.id, fallback: listing.isFavorite)
       ? await saved.remove(listing)
       : await saved.save(listing);
   if (error != null) {

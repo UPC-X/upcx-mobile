@@ -21,6 +21,7 @@ class Listing {
     required this.imageIds,
     required this.status,
     required this.createdAt,
+    this.isFavorite = false,
   });
 
   factory Listing.fromJson(Map<String, dynamic> json) => Listing(
@@ -42,6 +43,7 @@ class Listing {
     ],
     status: json['status'] as String,
     createdAt: DateTime.parse(json['created_at'] as String),
+    isFavorite: json['is_favorite'] as bool? ?? false,
   );
 
   final String id;
@@ -61,6 +63,7 @@ class Listing {
   final List<String> imageIds;
   final String status;
   final DateTime createdAt;
+  final bool isFavorite;
 
   bool get isAvailable => status == 'available';
   bool get isReserved => status == 'reserved';
@@ -167,6 +170,7 @@ class PublicProfile {
     required this.salesCount,
     required this.noShowDeclarations,
     required this.reviews,
+    this.activeListingsCount = 0,
     this.campus,
     this.career,
     this.cycle,
@@ -182,6 +186,7 @@ class PublicProfile {
     reviewCount: json['review_count'] as int,
     salesCount: json['sales_count'] as int? ?? 0,
     noShowDeclarations: json['no_show_declarations'] as int? ?? 0,
+    activeListingsCount: json['active_listings_count'] as int? ?? 0,
     reviews: [
       for (final review in json['reviews'] as List)
         PublicReview.fromJson(Map<String, dynamic>.from(review as Map)),
@@ -196,6 +201,7 @@ class PublicProfile {
   final double rating;
   final int reviewCount;
   final int salesCount;
+  final int activeListingsCount;
 
   /// No-shows that counterparts reported about this student.
   final int noShowDeclarations;

@@ -109,6 +109,15 @@ class _ProfileBody extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 14),
+        Text(
+          countLabel(
+            profile.activeListingsCount,
+            'aviso activo',
+            'avisos activos',
+          ),
+          style: const TextStyle(color: upcxMuted),
+        ),
+        const SizedBox(height: 12),
         Row(
           children: [
             Expanded(

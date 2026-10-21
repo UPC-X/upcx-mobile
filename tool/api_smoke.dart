@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:upcx_mobile/core/api/upcx_api.dart';
 import 'package:upcx_mobile/core/models/chat_models.dart';
 import 'package:upcx_mobile/core/models/models.dart';
+import 'package:upcx_mobile/core/models/notification_models.dart';
 
 Future<void> main() async {
   final file = Platform.environment['UPCX_TEST_HANDOFF'];
@@ -17,6 +18,14 @@ Future<void> main() async {
   final client = UpcxApi(
     baseUrl: Platform.environment['API_URL'] ?? 'http://127.0.0.1:8080',
   );
+  if (!{
+    '127.0.0.1',
+    'localhost',
+    '::1',
+  }.contains(Uri.parse(client.baseUrl).host)) {
+    client.close();
+    throw StateError('This smoke only runs against the local API.');
+  }
   try {
     final login = await client.call(
       '/auth/login',
@@ -65,15 +74,68 @@ Future<void> main() async {
         await client.call('/students/${completed.sellerId}') as Map,
       ),
     );
+    final summary = ActivitySummary.fromJson(
+      Map<String, dynamic>.from(await client.call('/me/summary') as Map),
+    );
+    if (summary.unreadMessages < summary.unreadConversations) {
+      throw StateError('Unread summary is inconsistent');
+    }
+    final notifications = await client.send(
+      '/me/notifications',
+      query: {'limit': '20', 'offset': '0'},
+    );
+    if (int.tryParse(notifications.header('X-Total-Count') ?? '') == null) {
+      throw StateError('Notifications do not provide an exact total');
+    }
+    for (final row in notifications.data as List) {
+      ActivityNotification.fromJson(Map<String, dynamic>.from(row as Map));
+    }
+    final cursor = completed.messages.isEmpty
+        ? null
+        : completed.messages.last.id;
+    const clientId = '00000000-0000-4000-8000-000000000503';
+    final body = {
+      'content': 'Confirmación desde el cliente Flutter.',
+      'clientId': clientId,
+    };
+    await client.call(
+      '/conversations/${completed.id}/messages',
+      method: 'POST',
+      body: body,
+    );
     final updated = await client.call(
       '/conversations/${completed.id}/messages',
       method: 'POST',
-      body: {'content': 'Confirmación desde el cliente Flutter.'},
+      body: body,
     );
     if (!(updated['messages'] as List).any(
       (m) => m['content'] == 'Confirmación desde el cliente Flutter.',
     )) {
       throw StateError('Message missing');
+    }
+    if ((updated['messages'] as List)
+            .where((m) => m['client_id'] == clientId)
+            .length !=
+        1) {
+      throw StateError(
+        'Idempotent message retry duplicated or lost its client id',
+      );
+    }
+    final incremental = await client.send(
+      '/conversations/${completed.id}/messages',
+      query: {'after': ?cursor, 'limit': '100'},
+    );
+    for (final row in incremental.data as List) {
+      ChatMessage.fromJson(Map<String, dynamic>.from(row as Map));
+    }
+    final metadata = await client.send(
+      '/conversations/${completed.id}',
+      query: {'include_messages': 'false'},
+    );
+    if (ConversationDetail.fromJson(
+      Map<String, dynamic>.from(metadata.data as Map),
+    ).messages.isNotEmpty) {
+      throw StateError('Metadata refresh downloaded old messages');
     }
     await client.call('/auth/logout', method: 'POST', body: {});
     try {
@@ -85,7 +147,7 @@ Future<void> main() async {
       }
     }
     stdout.writeln(
-      'PASS: Flutter HTTP client authenticated, parsed every thread, receipt and the seller profile with the app models, read the shared completed purchase, sent a message and revoked its session.',
+      'PASS: Flutter HTTP client authenticated, parsed threads, receipts, profiles, exact counters and notifications, checked incremental polling and an idempotent message retry, and revoked its session.',
     );
   } finally {
     client.close();

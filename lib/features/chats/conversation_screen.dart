@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import '../../core/api/upcx_api.dart';
 import '../../core/models/chat_models.dart';
 import '../../core/session/session_controller.dart';
+import '../../core/session/summary_controller.dart';
 import '../../core/theme/upcx_theme.dart';
 import '../../core/widgets/upcx_widgets.dart';
 import '../publish/listing_repository.dart';
@@ -48,6 +49,7 @@ class _ConversationScreenState extends State<ConversationScreen>
       api: _api,
       conversationId: widget.id,
       myId: context.read<SessionController>().me?.id ?? '',
+      onMarkedRead: context.read<SummaryController>().refreshAfterChange,
     )..addListener(_onChanged);
     unawaited(
       _controller.load().then((_) {
@@ -83,7 +85,11 @@ class _ConversationScreenState extends State<ConversationScreen>
 
   void _startPolling() {
     _poll?.cancel();
-    _poll = Timer.periodic(_pollEvery, (_) => unawaited(_controller.refresh()));
+    _poll = Timer.periodic(_pollEvery, (_) {
+      if (ModalRoute.of(context)?.isCurrent == true) {
+        unawaited(_controller.refresh());
+      }
+    });
   }
 
   void _stopPolling() {

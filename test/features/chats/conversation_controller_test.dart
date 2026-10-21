@@ -21,6 +21,7 @@ void main() {
           if (request.method == 'POST') {
             return jsonResponse({'message': 'Leído'});
           }
+          if (request.url.path.endsWith('/messages')) return jsonResponse([]);
           return jsonResponse(conversationJson(messages: [messageJson('m1')]));
         }),
       ),
@@ -146,6 +147,7 @@ void main() {
     'a retry after a lost response does not store the message twice',
     () async {
       final stored = <Map<String, dynamic>>[];
+      final clientIds = <String>[];
       var posts = 0;
       final controller = ConversationController(
         api: UpcxApi(
@@ -153,11 +155,18 @@ void main() {
           client: MockClient((request) async {
             if (request.method == 'POST') {
               posts++;
-              stored.add(
-                messageJson('m$posts', sender: 'buyer-1', content: 'Hola'),
-              );
-              // The server stored the message, but its response never arrived.
-              return http.Response('{"message":"Sin respuesta"}', 504);
+              final clientId =
+                  (jsonDecode(request.body) as Map)['clientId'] as String;
+              clientIds.add(clientId);
+              if (posts == 1) {
+                stored.add(
+                  messageJson('m1', sender: 'buyer-1', content: 'Hola')
+                    ..['client_id'] = clientId,
+                );
+                // The server stored it, but the response never arrived.
+                return http.Response('{"message":"Sin respuesta"}', 504);
+              }
+              return jsonResponse(conversationJson(messages: stored));
             }
             return jsonResponse(conversationJson(messages: stored));
           }),
@@ -170,7 +179,16 @@ void main() {
       expect(await controller.send('Hola'), 'Sin respuesta');
       expect(await controller.send('Hola'), isNull);
 
-      expect(posts, 1);
+      expect(posts, 2);
+      expect(clientIds.toSet(), hasLength(1));
+      expect(
+        clientIds.first,
+        matches(
+          RegExp(
+            r'^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$',
+          ),
+        ),
+      );
       expect(controller.detail!.messages.map((message) => message.content), [
         'Hola',
       ]);
@@ -223,6 +241,7 @@ void main() {
         baseUrl: 'http://api.test',
         client: MockClient((request) async {
           calls.add('${request.method} ${request.url.path}');
+          if (request.url.path.endsWith('/messages')) return jsonResponse([]);
           if (request.url.path.endsWith('/deal/accept')) {
             sent = jsonDecode(request.body) as Map<String, dynamic>;
             revision = 2;
@@ -255,6 +274,7 @@ void main() {
       'GET /api/conversations/conv-1',
       'POST /api/conversations/conv-1/deal/accept',
       'GET /api/conversations/conv-1',
+      'GET /api/conversations/conv-1/messages',
     ]);
     expect(controller.acting, isFalse);
   });
@@ -393,6 +413,7 @@ void main() {
                 ),
               ]);
             }
+            if (request.url.path.endsWith('/messages')) return jsonResponse([]);
             return jsonResponse(conversationJson(deal: dealJson()));
           }),
         ),
@@ -410,6 +431,58 @@ void main() {
 
       expect(error, 'La evidencia ya fue respondida.');
       expect(controller.evidences.first.isReceived, isTrue);
+    },
+  );
+
+  test(
+    'refresh preserves the thread and drains only messages after its cursor',
+    () async {
+      final queries = <Map<String, String>>[];
+      var initial = true;
+      final controller = ConversationController(
+        api: UpcxApi(
+          baseUrl: 'http://api.test',
+          client: MockClient((request) async {
+            if (request.url.path.endsWith('/read')) {
+              return jsonResponse({'message': 'Leído'});
+            }
+            if (request.url.path.endsWith('/messages')) {
+              queries.add(request.url.queryParameters);
+              return jsonResponse(
+                request.url.queryParameters['after'] == 'm000'
+                    ? [
+                        for (var i = 1; i <= 100; i++)
+                          messageJson('m${i.toString().padLeft(3, '0')}'),
+                      ]
+                    : [messageJson('m101')],
+              );
+            }
+            if (initial) {
+              initial = false;
+              return jsonResponse(
+                conversationJson(messages: [messageJson('m000')]),
+              );
+            }
+            expect(request.url.queryParameters, {'include_messages': 'false'});
+            return jsonResponse(
+              conversationJson(deal: dealJson(status: 'agreed')),
+            );
+          }),
+        ),
+        conversationId: 'conv-1',
+        myId: 'buyer-1',
+      );
+      await controller.load();
+      await controller.refresh();
+
+      expect(queries, [
+        {'after': 'm000', 'limit': '100'},
+        {'after': 'm100', 'limit': '100'},
+      ]);
+      expect(controller.detail!.messages, hasLength(102));
+      expect(controller.detail!.messages.first.id, 'm000');
+      expect(controller.detail!.messages.last.id, 'm101');
+      expect(controller.detail!.deal!.isAgreed, isTrue);
     },
   );
 }

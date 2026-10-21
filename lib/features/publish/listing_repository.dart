@@ -2,6 +2,12 @@ import '../../core/api/upcx_api.dart';
 import '../../core/models/models.dart';
 import 'publish_draft.dart';
 
+class ListingPage {
+  const ListingPage(this.items, this.total);
+  final List<Listing> items;
+  final int total;
+}
+
 /// Calls the listing endpoints used by the publish flow and "Mis avisos".
 class ListingRepository {
   ListingRepository(this.api);
@@ -31,12 +37,24 @@ class ListingRepository {
     return data['id'] as String;
   }
 
-  Future<List<Listing>> mine() async {
-    final data = await api.call('/me/listings') as List;
-    return [
-      for (final item in data)
+  Future<ListingPage> mine({
+    int limit = 20,
+    int offset = 0,
+    String? status,
+  }) async {
+    final response = await api.send(
+      '/me/listings',
+      query: {'limit': '$limit', 'offset': '$offset', 'status': ?status},
+    );
+    final items = [
+      for (final item in response.data as List)
         Listing.fromJson(Map<String, dynamic>.from(item as Map)),
     ];
+    return ListingPage(
+      items,
+      int.tryParse(response.header('X-Total-Count') ?? '') ??
+          offset + items.length,
+    );
   }
 
   Future<Listing> setStatus(String id, String status) async => Listing.fromJson(

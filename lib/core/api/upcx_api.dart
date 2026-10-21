@@ -52,6 +52,7 @@ class UpcxApi {
 
   Map<String, String> get headers => {
     'X-UPCX-Client': 'mobile',
+    'Accept-Language': 'es-419',
     if (token != null) 'Authorization': 'Bearer $token',
   };
 

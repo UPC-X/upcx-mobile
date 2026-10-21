@@ -22,9 +22,14 @@ typedef PickPhotos = Future<List<String>> Function(int limit);
 
 /// Opens an existing listing in the publish form (M-07c).
 class EditListingScreen extends StatefulWidget {
-  const EditListingScreen({super.key, required this.id});
+  const EditListingScreen({
+    super.key,
+    required this.id,
+    this.republish = false,
+  });
 
   final String id;
+  final bool republish;
 
   @override
   State<EditListingScreen> createState() => _EditListingScreenState();
@@ -68,7 +73,8 @@ class _EditListingScreenState extends State<EditListingScreen> {
           if (listing == null) {
             return const Center(child: CircularProgressIndicator());
           }
-          if (listing.isReserved || listing.isSold || listing.isWithdrawn) {
+          if (!widget.republish &&
+              (listing.isReserved || listing.isSold || listing.isWithdrawn)) {
             return Center(
               child: StateMessage(
                 icon: Icons.lock_outline,
@@ -79,7 +85,9 @@ class _EditListingScreenState extends State<EditListingScreen> {
               ),
             );
           }
-          return PublishScreen(editing: listing);
+          return widget.republish
+              ? PublishScreen(copyFrom: listing)
+              : PublishScreen(editing: listing);
         },
       ),
     ),
@@ -89,9 +97,15 @@ class _EditListingScreenState extends State<EditListingScreen> {
 /// The publish flow: details, photos, preview and confirmation. Without
 /// [editing] it creates a listing; with it, it updates that listing.
 class PublishScreen extends StatefulWidget {
-  const PublishScreen({super.key, this.editing, this.pickPhotos});
+  const PublishScreen({
+    super.key,
+    this.editing,
+    this.copyFrom,
+    this.pickPhotos,
+  });
 
   final Listing? editing;
+  final Listing? copyFrom;
   final PickPhotos? pickPhotos;
 
   @override
@@ -121,9 +135,9 @@ class _PublishScreenState extends State<PublishScreen> {
     _repo = ListingRepository(context.read<UpcxApi>());
     _meta = _repo.meta();
     _load(
-      widget.editing == null
+      widget.editing == null && widget.copyFrom == null
           ? PublishDraft()
-          : PublishDraft.fromListing(widget.editing!),
+          : PublishDraft.fromListing((widget.editing ?? widget.copyFrom)!),
     );
   }
 

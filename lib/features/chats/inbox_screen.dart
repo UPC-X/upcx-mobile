@@ -74,6 +74,15 @@ class _InboxScreenState extends State<InboxScreen> {
             ),
             const SizedBox(height: 12),
             ..._content(context, inbox, myId),
+            if (inbox.hasMore)
+              TextButton(
+                onPressed: inbox.loadingMore || inbox.loading
+                    ? null
+                    : inbox.loadMore,
+                child: Text(inbox.loadingMore ? 'Cargando…' : 'Cargar más'),
+              ),
+            if (inbox.error != null && inbox.items.isNotEmpty)
+              Text(inbox.error!, style: const TextStyle(color: upcxGranate)),
           ],
         ),
       ),
@@ -106,6 +115,15 @@ class _InboxScreenState extends State<InboxScreen> {
       ];
     }
     if (inbox.items.isEmpty) {
+      if (inbox.unreadOnly) {
+        return const [
+          StateMessage(
+            icon: Icons.done_all,
+            title: 'Todo leído',
+            message: 'No tienes mensajes pendientes.',
+          ),
+        ];
+      }
       return [
         StateMessage(
           icon: Icons.chat_bubble_outline,
@@ -125,10 +143,13 @@ class _InboxScreenState extends State<InboxScreen> {
                 title: 'Todo leído',
                 message: 'No tienes mensajes pendientes.',
               )
-            : const StateMessage(
+            : StateMessage(
                 icon: Icons.search_off,
                 title: 'Sin resultados',
-                message: 'Prueba con otro nombre o el título del aviso.',
+                message: inbox.hasMore
+                    ? 'No hay coincidencias en los chats cargados. '
+                          'Carga más o prueba otro nombre.'
+                    : 'Prueba con otro nombre o el título del aviso.',
               ),
       ];
     }

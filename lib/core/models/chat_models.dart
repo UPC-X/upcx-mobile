@@ -23,6 +23,7 @@ class ChatMessage {
     required this.senderId,
     required this.content,
     required this.createdAt,
+    this.clientId,
   });
 
   factory ChatMessage.fromJson(Map<String, dynamic> json) => ChatMessage(
@@ -30,12 +31,14 @@ class ChatMessage {
     senderId: json['sender_id'] as String,
     content: json['content'] as String,
     createdAt: _instant(json['created_at']),
+    clientId: json['client_id'] as String?,
   );
 
   final String id;
   final String senderId;
   final String content;
   final DateTime createdAt;
+  final String? clientId;
 }
 
 /// A step of a deal (DealEvent): proposed, revised, accepted, confirmed,
@@ -51,14 +54,14 @@ class DealEvent {
 
   factory DealEvent.fromJson(Map<String, dynamic> json) => DealEvent(
     id: json['id'] as String,
-    actorId: json['actor_id'] as String,
+    actorId: json['actor_id'] as String?,
     type: json['type'] as String,
     reason: json['reason'] as String?,
     createdAt: _instant(json['created_at']),
   );
 
   final String id;
-  final String actorId;
+  final String? actorId;
   final String type;
   final String? reason;
   final DateTime createdAt;
@@ -310,6 +313,25 @@ class ConversationDetail {
 
   /// Every deal of the thread, newest first.
   final List<Deal> dealHistory;
+
+  ConversationDetail withMessages(List<ChatMessage> value) =>
+      ConversationDetail(
+        id: id,
+        listingId: listingId,
+        buyerId: buyerId,
+        sellerId: sellerId,
+        title: title,
+        campus: campus,
+        price: price,
+        listingStatus: listingStatus,
+        continuous: continuous,
+        sellerName: sellerName,
+        buyerName: buyerName,
+        messages: value,
+        reviews: reviews,
+        dealHistory: dealHistory,
+        deal: deal,
+      );
 
   bool isBuyer(String myId) => myId == buyerId;
 
