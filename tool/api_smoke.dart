@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:upcx_mobile/core/api/upcx_api.dart';
+import 'package:upcx_mobile/core/models/chat_models.dart';
+import 'package:upcx_mobile/core/models/models.dart';
 
 Future<void> main() async {
   final file = Platform.environment['UPCX_TEST_HANDOFF'];
@@ -30,12 +32,22 @@ Future<void> main() async {
       throw StateError('Wrong account');
     }
     final threads = await client.call('/conversations') as List;
-    Map<String, dynamic>? completed;
+    ConversationDetail? completed;
     for (final t in threads) {
-      final detail = await client.call('/conversations/${t['id']}');
-      if (detail['deal']?['status'] == 'completed') {
-        completed = Map<String, dynamic>.from(detail);
-        break;
+      // Every thread and its receipts must parse with the models of the app.
+      final detail = ConversationDetail.fromJson(
+        Map<String, dynamic>.from(
+          await client.call('/conversations/${t['id']}') as Map,
+        ),
+      );
+      final receipts = await client.call(
+        '/conversations/${detail.id}/payment-evidences',
+      ) as List;
+      for (final receipt in receipts) {
+        PaymentEvidence.fromJson(Map<String, dynamic>.from(receipt as Map));
+      }
+      if (completed == null && (detail.deal?.isCompleted ?? false)) {
+        completed = detail;
       }
     }
     if (completed == null) {
@@ -43,8 +55,18 @@ Future<void> main() async {
         'Completed purchase was not visible to the Android client',
       );
     }
+    final deal = completed.deal!;
+    if (completed.dealHistory.first.id != deal.id ||
+        deal.events.where((event) => event.type == 'confirmed').length < 2) {
+      throw StateError('The completed deal lacks its history or its steps');
+    }
+    PublicProfile.fromJson(
+      Map<String, dynamic>.from(
+        await client.call('/students/${completed.sellerId}') as Map,
+      ),
+    );
     final updated = await client.call(
-      '/conversations/${completed['id']}/messages',
+      '/conversations/${completed.id}/messages',
       method: 'POST',
       body: {'content': 'Confirmación desde el cliente Flutter.'},
     );
@@ -63,7 +85,7 @@ Future<void> main() async {
       }
     }
     stdout.writeln(
-      'PASS: Flutter HTTP client authenticated, read the shared completed purchase, sent a message and revoked its session.',
+      'PASS: Flutter HTTP client authenticated, parsed every thread, receipt and the seller profile with the app models, read the shared completed purchase, sent a message and revoked its session.',
     );
   } finally {
     client.close();

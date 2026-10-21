@@ -12,6 +12,7 @@ import '../../core/widgets/upcx_widgets.dart';
 import '../publish/listing_repository.dart';
 import 'chat_widgets.dart';
 import 'conversation_controller.dart';
+import 'deal_rules.dart';
 
 const _pollEvery = Duration(seconds: 5);
 
@@ -149,9 +150,9 @@ class _ConversationScreenState extends State<ConversationScreen>
     });
   }
 
-  /// Runs a deal action inline; errors go to a snackbar.
-  Future<void> _act(String path) async {
-    final error = await _controller.act(path);
+  /// Runs a deal step inline; errors go to a snackbar.
+  Future<void> _act(String path, Map<String, dynamic> body) async {
+    final error = await _controller.act(path, body: body);
     if (mounted && error != null) {
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(error)));
@@ -265,45 +266,57 @@ class _ConversationScreenState extends State<ConversationScreen>
         body: 'Elijan lugar, fecha y hora para la entrega.',
       );
     }
-    if (deal.isCancelled) {
-      return const InfoPanel(
-        icon: Icons.event_busy_outlined,
-        title: 'Acuerdo cancelado',
-        body: 'Este encuentro ya no está vigente.',
-        tone: upcxMuted,
-        background: upcxSand,
-      );
-    }
-    if (deal.isCompleted) {
+    if (!deal.isOpen) {
+      final reason = deal.lastEvent('cancelled')?.reason;
+      final next = nextStepText(detail);
       return InfoPanel(
-        icon: Icons.check_circle_outline,
-        title: 'Entrega completada',
-        body: dealSummary(deal),
+        icon: deal.isCompleted
+            ? Icons.check_circle_outline
+            : Icons.event_busy_outlined,
+        title: dealStatusTitle(deal.status),
+        body: [
+          deal.isCompleted
+              ? dealSummary(deal)
+              : deal.isNoShow
+              ? 'El encuentro no se concretó.'
+              : 'Este encuentro ya no está vigente.',
+          if (reason != null && reason.isNotEmpty) 'Motivo: $reason',
+          ?next,
+        ].join('\n'),
+        tone: deal.isCompleted ? upcxTeal : upcxMuted,
+        background: deal.isCompleted ? upcxTealSoft : upcxSand,
       );
     }
     if (deal.awaitsAcceptanceFrom(buyer: detail.isBuyer(me))) {
+      final canAccept = detail.canAccept(me, DateTime.now());
+      final blocker = deal.meetingAt.isAfter(DateTime.now())
+          ? 'El aviso ya no está disponible para aceptar este encuentro.'
+          : 'La fecha del encuentro ya pasó. Reprográmalo o cancélalo.';
       return InfoPanel(
         icon: Icons.event_available_outlined,
         title: '$name propone un encuentro',
-        body: dealSummary(deal),
+        body: canAccept ? dealSummary(deal) : '${dealSummary(deal)}\n$blocker',
         children: [
           Row(
             children: [
               Expanded(
                 child: FilledButton(
-                  onPressed: _controller.acting
+                  onPressed: _controller.acting || !canAccept
                       ? null
-                      : () => _act('/deal/accept'),
+                      : () => _act('/deal/accept', {
+                          'dealId': deal.id,
+                          'revision': deal.revision,
+                        }),
                   child: const Text('Aceptar'),
                 ),
               ),
               const SizedBox(width: 12),
               Expanded(
                 child: OutlinedButton(
-                  onPressed: _controller.acting
+                  onPressed: _controller.acting || !detail.canReschedule
                       ? null
                       : () => _open('/acuerdo'),
-                  child: const Text('Proponer otro'),
+                  child: const Text('Proponer cambios'),
                 ),
               ),
             ],
@@ -327,6 +340,15 @@ class _ConversationScreenState extends State<ConversationScreen>
       title: 'Encuentro acordado',
       body: dealSummary(deal),
       children: [
+        if (detail.continuous || deal.holdsReservation) ...[
+          Text(
+            detail.continuous
+                ? 'Oferta continua: este acuerdo no reserva el aviso.'
+                : 'El aviso está reservado para este encuentro.',
+            style: const TextStyle(color: upcxMuted, fontSize: 13),
+          ),
+          const SizedBox(height: 4),
+        ],
         Text(
           'Confirmaciones: ${mine ? 'tú ✓' : 'tú pendiente'} · '
           '${theirs ? '$name ✓' : '$name pendiente'}',
@@ -338,14 +360,15 @@ class _ConversationScreenState extends State<ConversationScreen>
 
   Widget _actions(ConversationDetail detail) {
     final deal = detail.deal;
-    final canAgree = deal == null || deal.isProposed || deal.isAgreed;
+    final open = deal != null && deal.isOpen;
+    final canAgree = open ? detail.canReschedule : detail.canPropose;
     final agreeLabel = deal == null
         ? 'Acordar encuentro'
+        : !open
+        ? 'Proponer otro encuentro'
         : deal.isAgreed
         ? 'Reprogramar'
-        : deal.isProposed
-        ? 'Editar propuesta'
-        : 'Acordar encuentro';
+        : 'Editar propuesta';
     return Column(
       children: [
         Row(

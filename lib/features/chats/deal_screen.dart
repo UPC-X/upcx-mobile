@@ -12,8 +12,10 @@ import '../../core/widgets/upcx_widgets.dart';
 import '../publish/listing_repository.dart';
 import 'chat_widgets.dart';
 import 'conversation_controller.dart';
+import 'deal_rules.dart';
 
-/// Proposes a meeting, or edits and reschedules the open one (M-11).
+/// Proposes a meeting, or edits and reschedules the open one (M-11). Once a
+/// deal closes, the thread takes another proposal while attempts remain.
 class DealScreen extends StatefulWidget {
   const DealScreen({super.key, required this.conversationId});
 
@@ -55,7 +57,8 @@ class _DealScreenState extends State<DealScreen> {
     super.dispose();
   }
 
-  /// Fills the form once, from the open deal or from the listing price.
+  /// Fills the form once: a first proposal starts from the listing price, and
+  /// the next one from the place and price of the deal that closed.
   void _onChanged() {
     final detail = _controller.detail;
     if (detail != null && !_filled) {
@@ -63,7 +66,9 @@ class _DealScreenState extends State<DealScreen> {
       final deal = detail.deal;
       _point.text = deal?.meetingPoint ?? '';
       _price.text = (deal?.price ?? detail.price).toStringAsFixed(2);
-      _when = deal?.meetingAt.toLocal() ?? _tomorrowNoon();
+      _when = deal != null && deal.isOpen
+          ? deal.meetingAt.toLocal()
+          : _tomorrowNoon();
     }
     if (mounted) {
       setState(() {});
@@ -120,8 +125,10 @@ class _DealScreenState extends State<DealScreen> {
   }
 
   Future<void> _submit(ConversationDetail detail) async {
+    final current = detail.deal;
+    final dealId = current != null && current.isOpen ? current.id : null;
     final point = _point.text.trim();
-    final price = double.tryParse(_price.text.trim().replaceAll(',', '.'));
+    final price = parseDealPrice(_price.text);
     final when = _when;
     if (point.isEmpty) {
       return _fail('Escribe el lugar del encuentro.');
@@ -129,8 +136,8 @@ class _DealScreenState extends State<DealScreen> {
     if (point.length > 200) {
       return _fail('El lugar no puede superar 200 caracteres.');
     }
-    if (price == null || !price.isFinite || price < 0.01) {
-      return _fail('El precio debe ser de S/ 0.01 en adelante.');
+    if (price == null) {
+      return _fail(priceError);
     }
     if (when == null || !when.isAfter(DateTime.now())) {
       return _fail('Elige una fecha y una hora futuras.');
@@ -138,8 +145,9 @@ class _DealScreenState extends State<DealScreen> {
     setState(() => _error = null);
     final error = await _controller.act(
       '/deal',
-      method: detail.deal == null ? 'POST' : 'PUT',
+      method: dealId == null ? 'POST' : 'PUT',
       body: {
+        'dealId': ?dealId,
         'price': price,
         'campus': detail.campus,
         'meetingPoint': point,
@@ -208,13 +216,21 @@ class _DealScreenState extends State<DealScreen> {
       );
     }
     final deal = detail.deal;
-    final closed = deal != null && (deal.isCancelled || deal.isCompleted);
+    final open = deal != null && deal.isOpen;
+    final editable = open ? detail.canReschedule : detail.canPropose;
     final rescheduling = deal != null && deal.isAgreed;
+    final next = nextStepText(detail);
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
       children: [
         Text(
-          deal == null ? 'Acordar encuentro' : 'Reprogramar encuentro',
+          deal == null
+              ? 'Acordar encuentro'
+              : !open
+              ? 'Propón otro encuentro'
+              : deal.isAgreed
+              ? 'Reprogramar encuentro'
+              : 'Editar propuesta',
           style: displayStyle(size: 26),
         ),
         const SizedBox(height: 6),
@@ -223,17 +239,36 @@ class _DealScreenState extends State<DealScreen> {
           style: TextStyle(color: upcxMuted, height: 1.4),
         ),
         const SizedBox(height: 20),
-        if (closed)
+        if (!editable)
           InfoPanel(
             icon: Icons.lock_outline,
-            title: deal.isCancelled
-                ? 'Acuerdo cancelado'
-                : 'Entrega completada',
-            body: 'Este acuerdo ya no puede modificarse.',
+            title: open
+                ? 'No se puede reprogramar'
+                : deal == null
+                ? 'Aviso no disponible'
+                : dealStatusTitle(deal.status),
+            body: open
+                ? deal.anyConfirmed
+                      ? 'Ya hay una confirmación de entrega; el encuentro no '
+                            'puede cambiar.'
+                      : 'El aviso ya no está disponible para este acuerdo.'
+                : deal == null
+                ? 'El aviso ya no está disponible para coordinar un encuentro.'
+                : next ?? 'Este acuerdo ya no puede modificarse.',
             tone: upcxMuted,
             background: upcxSand,
           )
         else ...[
+          if (deal != null && !open && next != null) ...[
+            InfoPanel(
+              icon: Icons.history,
+              title: dealStatusTitle(deal.status),
+              body: next,
+              tone: upcxMuted,
+              background: upcxSand,
+            ),
+            const SizedBox(height: 20),
+          ],
           if (rescheduling) ...[
             const InfoPanel(
               icon: Icons.info_outline,
@@ -322,9 +357,9 @@ class _DealScreenState extends State<DealScreen> {
             child: Text(
               _controller.acting
                   ? 'Enviando...'
-                  : deal == null
-                  ? 'Enviar propuesta'
-                  : 'Enviar cambios',
+                  : open
+                  ? 'Enviar cambios'
+                  : 'Enviar propuesta',
             ),
           ),
         ],

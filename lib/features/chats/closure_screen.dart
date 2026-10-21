@@ -1,20 +1,27 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/api/upcx_api.dart';
+import '../../core/format.dart';
 import '../../core/models/chat_models.dart';
 import '../../core/session/session_controller.dart';
 import '../../core/theme/upcx_theme.dart';
 import '../../core/widgets/upcx_widgets.dart';
 import 'chat_widgets.dart';
 import 'conversation_controller.dart';
+import 'deal_rules.dart';
 
-/// Confirms the handover, cancels the deal and leaves the review (M-13).
+/// Confirms the handover, cancels the deal or reports a no-show, and leaves
+/// the review (M-13). [dealId] opens an earlier deal of the thread, to review
+/// a past purchase.
 class ClosureScreen extends StatefulWidget {
-  const ClosureScreen({super.key, required this.conversationId});
+  const ClosureScreen({super.key, required this.conversationId, this.dealId});
 
   final String conversationId;
+  final String? dealId;
 
   @override
   State<ClosureScreen> createState() => _ClosureScreenState();
@@ -26,6 +33,11 @@ class _ClosureScreenState extends State<ClosureScreen> {
   int _rating = 0;
   String? _error;
 
+  /// Time alone opens the no-show report and closes acceptance.
+  Timer? _clock;
+
+  String get _base => '/chats/${widget.conversationId}';
+
   @override
   void initState() {
     super.initState();
@@ -35,10 +47,12 @@ class _ClosureScreenState extends State<ClosureScreen> {
       myId: context.read<SessionController>().me?.id ?? '',
     )..addListener(_onChanged);
     _controller.load();
+    _clock = Timer.periodic(const Duration(seconds: 30), (_) => _onChanged());
   }
 
   @override
   void dispose() {
+    _clock?.cancel();
     _controller
       ..removeListener(_onChanged)
       ..dispose();
@@ -52,66 +66,96 @@ class _ClosureScreenState extends State<ClosureScreen> {
     }
   }
 
-  Future<void> _run(
-    String path, {
-    String method = 'POST',
-    Map<String, dynamic>? body,
-  }) async {
+  Future<void> _run(String path, Map<String, dynamic> body) async {
     setState(() => _error = null);
-    final error = await _controller.act(path, method: method, body: body);
+    final error = await _controller.act(path, body: body);
     if (mounted) {
       setState(() => _error = error);
     }
   }
 
-  Future<void> _confirmCancel() async {
+  Future<void> _confirmCancel(Deal deal) async {
+    final reason = await showDialog<String>(
+      context: context,
+      builder: (_) => const TextPromptDialog(
+        title: '¿Cancelar el acuerdo?',
+        message:
+            'Si este acuerdo reservó el aviso, su cancelación liberará la '
+            'reserva. Después podrán proponer otro encuentro en esta '
+            'conversación.',
+        label: 'Motivo (opcional)',
+        helper: 'La otra persona lo verá en los pasos del acuerdo.',
+        maxLength: reasonLimit,
+        confirmLabel: 'Cancelar acuerdo',
+      ),
+    );
+    if (reason != null) {
+      await _run('/deal/cancel', {
+        'dealId': deal.id,
+        if (reason.isNotEmpty) 'reason': reason,
+      });
+    }
+  }
+
+  Future<void> _confirmNoShow(Deal deal, String name) async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('¿Cancelar el acuerdo?'),
-        content: const Text(
-          'El encuentro quedará cancelado. Esta acción no se puede deshacer.',
+        title: const Text('¿Declarar inasistencia?'),
+        content: Text(
+          'Declaras que $name no llegó al encuentro. El acuerdo se cerrará, se '
+          'liberará la reserva y la declaración se mostrará en su perfil '
+          'público. Úsalo solo si esperaste en el punto acordado.',
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Volver'),
+            child: const Text('Conservar acuerdo'),
           ),
           FilledButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('Cancelar acuerdo'),
+            child: const Text('Declarar inasistencia'),
           ),
         ],
       ),
     );
     if (confirmed == true) {
-      await _run('/deal/cancel');
+      await _run('/deal/no-show', {'dealId': deal.id});
     }
   }
 
-  Future<void> _sendReview() async {
+  Future<void> _sendReview(Deal deal) async {
     final text = _comment.text.trim();
     if (_rating < 1) {
       return setState(
         () => _error = 'Elige una calificación de 1 a 5 estrellas.',
       );
     }
-    if (text.isEmpty) {
-      return setState(() => _error = 'Escribe un comentario para tu reseña.');
-    }
-    if (text.length > 1000) {
+    if (text.length > commentLimit) {
       return setState(
         () => _error = 'El comentario no puede superar 1000 caracteres.',
       );
     }
-    await _run('/reviews', body: {'rating': _rating, 'comment': text});
+    await _run('/reviews', {
+      'dealId': deal.id,
+      'rating': _rating,
+      if (text.isNotEmpty) 'comment': text,
+    });
+  }
+
+  /// Opens a child screen and reads the thread again when it closes, since a
+  /// past deal may have been reviewed there.
+  void _open(String path) {
+    unawaited(
+      context.push<void>('$_base$path').then((_) => _controller.refresh()),
+    );
   }
 
   void _close() {
     if (context.canPop()) {
       context.pop();
     } else {
-      context.go('/chats/${widget.conversationId}');
+      context.go(_base);
     }
   }
 
@@ -155,7 +199,7 @@ class _ClosureScreenState extends State<ClosureScreen> {
         ),
       );
     }
-    final deal = detail.deal;
+    final deal = detail.dealById(widget.dealId);
     if (deal == null) {
       return const Padding(
         padding: EdgeInsets.all(20),
@@ -169,27 +213,52 @@ class _ClosureScreenState extends State<ClosureScreen> {
     final me = _controller.myId;
     final buyer = detail.isBuyer(me);
     final name = detail.counterpartName(me);
-    final proposedByOther = deal.awaitsAcceptanceFrom(buyer: buyer);
-    final canConfirm = deal.isAgreed && !deal.confirmedBy(buyer: buyer);
-    final reviewed = detail.hasReviewBy(me);
+    final now = DateTime.now();
+    final previous = deal.id != detail.deal?.id;
+    final reason = deal.lastEvent('cancelled')?.reason;
+    final noShowFrom = deal.noShowFrom;
+    final acting = _controller.acting;
+    String nameOf(String id) => id == me
+        ? 'ti'
+        : id == detail.buyerId
+        ? detail.buyerName
+        : id == detail.sellerId
+        ? detail.sellerName
+        : 'un participante';
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
       children: [
+        if (previous) ...[
+          InfoPanel(
+            icon: Icons.history,
+            title: 'Acuerdo anterior',
+            body:
+                'Estás viendo el acuerdo del encuentro del '
+                '${formatDate(deal.meetingAt)}.',
+            tone: upcxMuted,
+            background: upcxSand,
+            children: [
+              OutlinedButton(
+                onPressed: _close,
+                child: const Text('Ver el acuerdo actual'),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+        ],
         InfoPanel(
           icon: deal.isCompleted
               ? Icons.check_circle_outline
-              : deal.isCancelled
+              : deal.isUnsuccessful
               ? Icons.event_busy_outlined
               : Icons.event_available_outlined,
-          title: switch (deal.status) {
-            'proposed' => 'Pendiente de aceptar',
-            'agreed' => 'Encuentro acordado',
-            'completed' => 'Entrega completada',
-            _ => 'Acuerdo cancelado',
-          },
-          body: dealSummary(deal),
-          tone: deal.isCancelled ? upcxMuted : upcxTeal,
-          background: deal.isCancelled ? upcxSand : upcxTealSoft,
+          title: dealStatusTitle(deal.status),
+          body: [
+            dealSummary(deal),
+            if (reason != null && reason.isNotEmpty) 'Motivo: $reason',
+          ].join('\n'),
+          tone: deal.isUnsuccessful ? upcxMuted : upcxTeal,
+          background: deal.isUnsuccessful ? upcxSand : upcxTealSoft,
         ),
         if (deal.isAgreed || deal.isCompleted) ...[
           const SizedBox(height: 16),
@@ -203,20 +272,41 @@ class _ClosureScreenState extends State<ClosureScreen> {
           ),
         ],
         const SizedBox(height: 24),
-        if (proposedByOther)
+        if (!previous && detail.canAccept(me, now))
           FilledButton(
-            onPressed: _controller.acting ? null : () => _run('/deal/accept'),
+            onPressed: acting
+                ? null
+                : () => _run('/deal/accept', {
+                    'dealId': deal.id,
+                    'revision': deal.revision,
+                  }),
             child: const Text('Aceptar encuentro'),
           ),
-        if (canConfirm)
+        if (!previous && deal.isAgreed && !deal.confirmedBy(buyer: buyer))
           FilledButton(
-            onPressed: _controller.acting ? null : () => _run('/deal/confirm'),
+            onPressed: acting
+                ? null
+                : () => _run('/deal/confirm', {'dealId': deal.id}),
             child: const Text('Confirmar entrega'),
           ),
-        if (deal.isOpen) ...[
+        if (!previous && noShowFrom != null) ...[
+          const SizedBox(height: 12),
+          if (deal.canReportNoShow(now))
+            OutlinedButton(
+              onPressed: acting ? null : () => _confirmNoShow(deal, name),
+              child: const Text('Declarar inasistencia'),
+            )
+          else
+            Text(
+              'Si $name no llega, podrás declarar la inasistencia desde el '
+              '${formatDate(noShowFrom)} a las ${formatClock(noShowFrom)}.',
+              style: const TextStyle(color: upcxMuted, height: 1.4),
+            ),
+        ],
+        if (!previous && deal.isOpen) ...[
           const SizedBox(height: 12),
           OutlinedButton(
-            onPressed: _controller.acting ? null : _confirmCancel,
+            onPressed: acting ? null : () => _confirmCancel(deal),
             style: OutlinedButton.styleFrom(
               foregroundColor: upcxGranateDeep,
               side: const BorderSide(color: upcxGranateDeep),
@@ -224,8 +314,8 @@ class _ClosureScreenState extends State<ClosureScreen> {
             child: const Text('Cancelar acuerdo'),
           ),
         ],
-        if (deal.isCompleted && !reviewed) _reviewForm(),
-        if (deal.isCompleted && reviewed)
+        if (deal.isCompleted && !deal.reviewedBy(me)) _reviewForm(deal),
+        if (deal.isCompleted && deal.reviewedBy(me))
           const InfoPanel(
             icon: Icons.star_outline,
             title: 'Reseña enviada',
@@ -238,11 +328,40 @@ class _ClosureScreenState extends State<ClosureScreen> {
             style: const TextStyle(color: upcxGranateDeep, height: 1.4),
           ),
         ],
+        if (deal.events.isNotEmpty) ...[
+          const SizedBox(height: 28),
+          const _SectionTitle('Pasos del acuerdo'),
+          for (final event in deal.events)
+            _StepRow(
+              label: dealEventLabel(event, nameOf),
+              when: event.createdAt,
+              reason: event.reason,
+            ),
+        ],
+        if (!previous && detail.previousDeals.isNotEmpty) ...[
+          const SizedBox(height: 28),
+          const _SectionTitle('Acuerdos anteriores'),
+          const Text(
+            'Cada acuerdo cerrado conserva sus pasos, evidencias y reseñas.',
+            style: TextStyle(color: upcxMuted, height: 1.4),
+          ),
+          const SizedBox(height: 12),
+          for (final past in detail.previousDeals)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: _PastDeal(
+                deal: past,
+                reviewable: past.isCompleted && !past.reviewedBy(me),
+                onCloseout: () => _open('/cierre?acuerdo=${past.id}'),
+                onEvidences: () => _open('/comprobante?acuerdo=${past.id}'),
+              ),
+            ),
+        ],
       ],
     );
   }
 
-  Widget _reviewForm() => Column(
+  Widget _reviewForm(Deal deal) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
       const Text(
@@ -268,18 +387,120 @@ class _ClosureScreenState extends State<ClosureScreen> {
       TextField(
         controller: _comment,
         maxLines: 4,
-        maxLength: 1000,
+        maxLength: commentLimit,
         decoration: const InputDecoration(
-          hintText: 'Cuenta cómo fue el encuentro',
+          hintText: 'Cuenta cómo fue el encuentro (opcional)',
         ),
       ),
       const SizedBox(height: 12),
       FilledButton(
-        onPressed: _controller.acting ? null : _sendReview,
+        onPressed: _controller.acting ? null : () => _sendReview(deal),
         child: const Text('Enviar reseña'),
       ),
     ],
   );
+}
+
+class _SectionTitle extends StatelessWidget {
+  const _SectionTitle(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 8),
+    child: Text(
+      text,
+      style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
+    ),
+  );
+}
+
+class _StepRow extends StatelessWidget {
+  const _StepRow({required this.label, required this.when, this.reason});
+
+  final String label;
+  final DateTime when;
+  final String? reason;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 4),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          '$label · ${formatDate(when)} ${formatClock(when)}',
+          style: const TextStyle(fontWeight: FontWeight.w600),
+        ),
+        if (reason != null && reason!.isNotEmpty)
+          Text(
+            'Motivo: $reason',
+            style: const TextStyle(color: upcxMuted, height: 1.4),
+          ),
+      ],
+    ),
+  );
+}
+
+/// A closed deal of the thread, with links to its closure and its receipts.
+class _PastDeal extends StatelessWidget {
+  const _PastDeal({
+    required this.deal,
+    required this.reviewable,
+    required this.onCloseout,
+    required this.onEvidences,
+  });
+
+  final Deal deal;
+  final bool reviewable;
+  final VoidCallback onCloseout;
+  final VoidCallback onEvidences;
+
+  @override
+  Widget build(BuildContext context) {
+    final reason = deal.lastEvent('cancelled')?.reason;
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            dealOutcome(deal),
+            style: const TextStyle(fontWeight: FontWeight.w800),
+          ),
+          const SizedBox(height: 4),
+          Text(dealSummary(deal), style: const TextStyle(height: 1.4)),
+          if (reason != null && reason.isNotEmpty)
+            Text(
+              'Motivo: $reason',
+              style: const TextStyle(color: upcxMuted, height: 1.4),
+            ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            children: [
+              TextButton(
+                onPressed: onCloseout,
+                child: Text(
+                  reviewable ? 'Reseñar esta entrega' : 'Ver entrega y reseñas',
+                ),
+              ),
+              TextButton(
+                onPressed: onEvidences,
+                child: const Text('Ver evidencias'),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class _CheckRow extends StatelessWidget {

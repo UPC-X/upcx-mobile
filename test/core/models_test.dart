@@ -62,6 +62,25 @@ void main() {
     expect(profile.rating, 0);
     expect(profile.reviews, isEmpty);
     expect(profile.salesCount, 2);
+    expect(profile.noShowDeclarations, 0);
+  });
+
+  test('PublicProfile counts the no-shows others reported and reviews '
+      'without a comment', () {
+    final profile = PublicProfile.fromJson(<String, dynamic>{
+      'id': 'user-2',
+      'name': 'Luis Quispe',
+      'rating': 4,
+      'review_count': 1,
+      'sales_count': 1,
+      'no_show_declarations': 2,
+      'reviews': [
+        {'rating': 4, 'comment': null, 'reviewer_name': 'Ana Quispe'},
+      ],
+    });
+
+    expect(profile.noShowDeclarations, 2);
+    expect(profile.reviews.single.comment, isEmpty);
   });
 
   test('Meta maps suggested meeting points by campus', () {

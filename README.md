@@ -41,6 +41,18 @@ flutter build apk --debug
 UPCX_TEST_HANDOFF=/ruta/privada.json dart run tool/api_smoke.dart
 ```
 
+## Coordinación y cierre
+
+Requiere el contrato 0.4.0 de `upcx-api`. La API decide las reglas; la app las muestra y envía lo que cada paso necesita.
+
+- A lo sumo un acuerdo abierto por conversación. Tras una cancelación (motivo opcional, hasta 300 caracteres) o una inasistencia se puede proponer otro en el mismo chat, hasta tres no concretados. El precio puede ser 0.
+- Cada paso envía el `dealId` que muestra la pantalla, y aceptar envía también su `revision`. Si la pantalla quedó desactualizada, la API responde 409 con un `code` y la app vuelve a leer el hilo.
+- La inasistencia se declara desde 15 minutos después del encuentro y sin confirmaciones de entrega.
+- Una oferta continua no reserva el aviso ni se marca como vendida: tras completar una compra, el mismo comprador puede coordinar otra.
+- «Gestionar cierre» muestra los pasos del acuerdo y los acuerdos anteriores. `?acuerdo=<id>` en `/chats/:id/cierre` o `/chats/:id/comprobante` abre un acuerdo anterior para reseñarlo o leer sus comprobantes.
+- Comprobantes: imagen con vista previa y medio, importe y referencia (1 a 4 caracteres) opcionales. La contraparte confirma la recepción o reporta una discrepancia con nota opcional; el autor la corrige con un comprobante nuevo. UPC-X no verifica pagos.
+- Reseñas: una por participante y acuerdo completado, de 1 a 5 estrellas y comentario opcional de hasta 1000 caracteres.
+
 ## Sesión y distribución
 
 El token bearer se guarda con `flutter_secure_storage`, respaldado por el almacén seguro de Android; cerrar sesión lo revoca en la API. `API_URL` se define al compilar. El tráfico HTTP solo está permitido en el manifiesto de depuración; producción exige HTTPS.
@@ -49,4 +61,4 @@ El APK de depuración es para revisión local. Una distribución de producción 
 
 ## Pendientes
 
-Pendientes del producto: evidencia opcional de pago, edición/retirada, ofertas continuas, favoritos, reportes/soporte e idioma adicional. Una conversación conserva un único acuerdo, también después de cancelar, según el modelo inicial. La interfaz y su accesibilidad deben validarse en el dispositivo físico.
+Pendientes del producto: notificaciones, reportes y soporte, e idioma adicional. La interfaz y su accesibilidad deben validarse en el dispositivo físico.

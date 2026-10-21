@@ -131,7 +131,8 @@ class ConversationController extends ChangeNotifier {
     );
   }
 
-  /// Runs a deal or review action; returns an error message or null.
+  /// Runs a deal or review step; returns an error message or null. A refused
+  /// step reloads the thread, so the screen shows what changed meanwhile.
   Future<String?> act(
     String path, {
     String method = 'POST',
@@ -146,6 +147,7 @@ class ConversationController extends ChangeNotifier {
       );
       return null;
     } catch (e) {
+      await _reloadAfter(e);
       return userMessage(e);
     } finally {
       acting = false;
@@ -153,24 +155,97 @@ class ConversationController extends ChangeNotifier {
     }
   }
 
+  /// After a refused step the deal may have changed on another device or by
+  /// the other participant. Access errors leave the screen as it is.
+  Future<void> _reloadAfter(Object error, {bool withEvidences = false}) async {
+    if (error is ApiException && const [401, 403, 404].contains(error.status)) {
+      return;
+    }
+    try {
+      await _fetch();
+      if (withEvidences) {
+        await loadEvidences();
+      }
+    } catch (_) {
+      // The screen keeps the last snapshot.
+    }
+  }
+
+  /// The receipts of every deal of the thread, newest first.
   Future<void> loadEvidences() async {
     final data = await api.call('$_base/payment-evidences') as List;
     evidences = [
-      for (final item in data)
+      for (final item in data.reversed)
         PaymentEvidence.fromJson(Map<String, dynamic>.from(item as Map)),
     ];
     notifyListeners();
   }
 
-  /// Returns an error message, or null when the proof was attached.
-  Future<String?> attachEvidence(String filePath) async {
+  /// Shares a receipt of the current deal; returns an error message, or null
+  /// once it is attached. [fields] carries the declared transfer details and,
+  /// to correct an own receipt, its `replacesId`.
+  Future<String?> attachEvidence(
+    String filePath, {
+    Map<String, String> fields = const {},
+  }) async {
+    final dealId = detail?.deal?.id;
+    if (dealId == null) {
+      return 'Esta conversación todavía no tiene un acuerdo.';
+    }
+    acting = true;
+    notifyListeners();
     try {
-      final data = await api.uploadFile('$_base/payment-evidences', filePath);
-      evidences = [PaymentEvidence.fromJson(data), ...evidences];
-      notifyListeners();
+      final data = await api.uploadFile(
+        '$_base/payment-evidences',
+        filePath,
+        fields: {'dealId': dealId, ...fields},
+      );
+      final receipt = PaymentEvidence.fromJson(data);
+      evidences = [
+        receipt,
+        for (final item in evidences)
+          item.id == receipt.replacesId ? item.replacedWith(receipt.id) : item,
+      ];
       return null;
     } catch (e) {
+      await _reloadAfter(e, withEvidences: true);
       return userMessage(e);
+    } finally {
+      acting = false;
+      notifyListeners();
+    }
+  }
+
+  /// The other participant declares the payment received, or disputes the
+  /// receipt with an optional [note]. Returns an error message or null.
+  Future<String?> answerEvidence(
+    PaymentEvidence receipt, {
+    required bool received,
+    String note = '',
+  }) async {
+    acting = true;
+    notifyListeners();
+    try {
+      final data = await api.call(
+        '/payment-evidences/${receipt.id}/${received ? 'received' : 'disputed'}',
+        method: 'POST',
+        body: received
+            ? null
+            : {if (note.trim().isNotEmpty) 'note': note.trim()},
+      );
+      final answered = PaymentEvidence.fromJson(
+        Map<String, dynamic>.from(data as Map),
+      );
+      evidences = [
+        for (final item in evidences) item.id == answered.id ? answered : item,
+      ];
+      return null;
+    } catch (e) {
+      await _reloadAfter(e, withEvidences: true);
+      return userMessage(e);
+    } finally {
+      acting = false;
+      notifyListeners();
     }
   }
 }

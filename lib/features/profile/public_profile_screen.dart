@@ -135,6 +135,14 @@ class _ProfileBody extends StatelessWidget {
             ),
           ],
         ),
+        if (profile.noShowDeclarations > 0) ...[
+          const SizedBox(height: 12),
+          Text(
+            'Inasistencias declaradas por sus contrapartes: '
+            '${profile.noShowDeclarations}',
+            style: const TextStyle(color: upcxMuted, height: 1.4),
+          ),
+        ],
         const SizedBox(height: 28),
         Text('Reseñas', style: Theme.of(context).textTheme.titleLarge),
         const SizedBox(height: 12),
