@@ -165,6 +165,7 @@ class PublicProfile {
     required this.rating,
     required this.reviewCount,
     required this.salesCount,
+    required this.noShowDeclarations,
     required this.reviews,
     this.campus,
     this.career,
@@ -180,6 +181,7 @@ class PublicProfile {
     rating: (json['rating'] as num).toDouble(),
     reviewCount: json['review_count'] as int,
     salesCount: json['sales_count'] as int? ?? 0,
+    noShowDeclarations: json['no_show_declarations'] as int? ?? 0,
     reviews: [
       for (final review in json['reviews'] as List)
         PublicReview.fromJson(Map<String, dynamic>.from(review as Map)),
@@ -194,5 +196,8 @@ class PublicProfile {
   final double rating;
   final int reviewCount;
   final int salesCount;
+
+  /// No-shows that counterparts reported about this student.
+  final int noShowDeclarations;
   final List<PublicReview> reviews;
 }

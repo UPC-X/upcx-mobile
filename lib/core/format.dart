@@ -1,5 +1,8 @@
 String formatPrice(num value) => 'S/ ${value.toStringAsFixed(2)}';
 
+String countLabel(int count, String singular, String plural) =>
+    '$count ${count == 1 ? singular : plural}';
+
 String relativeTime(DateTime when, {DateTime? now}) {
   final elapsed = (now ?? DateTime.now()).difference(when);
   if (elapsed.inMinutes < 1) {
@@ -14,7 +17,7 @@ String relativeTime(DateTime when, {DateTime? now}) {
   if (elapsed.inDays < 30) {
     return 'Hace ${elapsed.inDays} d';
   }
-  return 'Hace ${elapsed.inDays ~/ 30} meses';
+  return 'Hace ${countLabel(elapsed.inDays ~/ 30, 'mes', 'meses')}';
 }
 
 /// 18/09/2026, the way Peruvian students write dates.

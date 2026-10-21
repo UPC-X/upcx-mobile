@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -13,12 +14,15 @@ import '../../core/theme/upcx_theme.dart';
 import '../../core/widgets/upcx_widgets.dart';
 import 'chat_widgets.dart';
 import 'conversation_controller.dart';
+import 'deal_rules.dart';
 
-/// Attaches and lists the payment proofs of a deal (M-12).
+/// Shares and answers the payment receipts of a deal (M-12). [dealId] opens
+/// the receipts of an earlier deal of the thread.
 class EvidenceScreen extends StatefulWidget {
-  const EvidenceScreen({super.key, required this.conversationId});
+  const EvidenceScreen({super.key, required this.conversationId, this.dealId});
 
   final String conversationId;
+  final String? dealId;
 
   @override
   State<EvidenceScreen> createState() => _EvidenceScreenState();
@@ -28,7 +32,15 @@ class _EvidenceScreenState extends State<EvidenceScreen> {
   late final UpcxApi _api;
   late final ConversationController _controller;
   final _picker = ImagePicker();
-  bool _attaching = false;
+  final _amount = TextEditingController();
+  final _reference = TextEditingController();
+  XFile? _picked;
+  String? _method;
+
+  /// The own receipt the next upload corrects.
+  PaymentEvidence? _replacing;
+  String? _amountError;
+  String? _referenceError;
   String? _error;
 
   @override
@@ -48,6 +60,8 @@ class _EvidenceScreenState extends State<EvidenceScreen> {
     _controller
       ..removeListener(_onChanged)
       ..dispose();
+    _amount.dispose();
+    _reference.dispose();
     super.dispose();
   }
 
@@ -68,24 +82,154 @@ class _EvidenceScreenState extends State<EvidenceScreen> {
     }
   }
 
-  Future<void> _attach() async {
+  Future<void> _pick() async {
     final file = await _picker.pickImage(
       source: ImageSource.gallery,
       imageQuality: 85,
     );
-    if (file == null || !mounted) {
+    if (file != null && mounted) {
+      setState(() {
+        _picked = file;
+        _error = null;
+      });
+    }
+  }
+
+  void _clearForm() {
+    _picked = null;
+    _method = null;
+    _replacing = null;
+    _amount.clear();
+    _reference.clear();
+    _amountError = null;
+    _referenceError = null;
+  }
+
+  /// Starts from what the receipt declared, so only the wrong part changes.
+  void _startCorrection(PaymentEvidence receipt) => setState(() {
+    _clearForm();
+    _replacing = receipt;
+    _method = receipt.method;
+    _amount.text = receipt.amount?.toStringAsFixed(2) ?? '';
+    _reference.text = receipt.reference ?? '';
+    _error = null;
+  });
+
+  Future<void> _share() async {
+    final file = _picked;
+    setState(() {
+      _amountError = amountError(_amount.text);
+      _referenceError = referenceError(_reference.text);
+      _error = null;
+    });
+    if (file == null || _amountError != null || _referenceError != null) {
+      return;
+    }
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('¿Adjuntar esta evidencia?'),
+        content: const Text(
+          'La otra persona podrá ver esta imagen. Revisa que no incluya '
+          'información privada innecesaria.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Seguir revisando'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Compartir evidencia'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) {
+      return;
+    }
+    final error = await _controller.attachEvidence(
+      file.path,
+      fields: evidenceFields(
+        method: _method,
+        amount: _amount.text,
+        reference: _reference.text,
+        replacesId: _replacing?.id,
+      ),
+    );
+    if (!mounted) {
       return;
     }
     setState(() {
-      _attaching = true;
-      _error = null;
+      _error = error;
+      if (error == null) {
+        _clearForm();
+      }
     });
-    final error = await _controller.attachEvidence(file.path);
+    if (error == null) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Evidencia adjuntada')));
+    }
+  }
+
+  Future<void> _markReceived(PaymentEvidence receipt) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('¿Confirmar que recibiste el pago?'),
+        content: const Text(
+          'Confírmalo solo si el dinero ya llegó a tu cuenta. Es tu '
+          'declaración, no una verificación de UPC-X, y no se puede deshacer.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Volver'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Confirmar recepción'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true) {
+      await _answer(receipt, received: true);
+    }
+  }
+
+  Future<void> _dispute(PaymentEvidence receipt, String author) async {
+    final note = await showDialog<String>(
+      context: context,
+      builder: (_) => TextPromptDialog(
+        title: '¿Reportar una discrepancia?',
+        message:
+            'Indica qué no coincide para que $author pueda corregir la '
+            'evidencia.',
+        label: 'Qué no coincide (opcional)',
+        helper: 'Hasta 300 caracteres.',
+        maxLength: noteLimit,
+        confirmLabel: 'Reportar discrepancia',
+      ),
+    );
+    if (note != null) {
+      await _answer(receipt, received: false, note: note);
+    }
+  }
+
+  Future<void> _answer(
+    PaymentEvidence receipt, {
+    required bool received,
+    String note = '',
+  }) async {
+    setState(() => _error = null);
+    final error = await _controller.answerEvidence(
+      receipt,
+      received: received,
+      note: note,
+    );
     if (mounted) {
-      setState(() {
-        _attaching = false;
-        _error = error;
-      });
+      setState(() => _error = error);
     }
   }
 
@@ -100,7 +244,9 @@ class _EvidenceScreenState extends State<EvidenceScreen> {
   @override
   Widget build(BuildContext context) {
     final detail = _controller.detail;
-    final hasDeal = detail?.deal != null;
+    final deal = detail?.dealById(widget.dealId);
+    final previous = deal != null && deal.id != detail?.deal?.id;
+    final canUpload = !previous && (detail?.takesEvidence ?? false);
     return Scaffold(
       body: SafeArea(
         child: Column(
@@ -124,23 +270,49 @@ class _EvidenceScreenState extends State<EvidenceScreen> {
                 padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
                 children: [
                   const Text(
-                    'Sube una captura del pago para respaldar el encuentro. '
-                    'UPC-X no verifica pagos.',
+                    'El pago ocurre fuera de UPC-X. Adjuntar evidencia es '
+                    'opcional: una imagen compartida no confirma el pago.',
                     style: TextStyle(color: upcxMuted, height: 1.4),
                   ),
                   const SizedBox(height: 20),
-                  if (detail != null && !hasDeal)
+                  if (previous) ...[
+                    InfoPanel(
+                      icon: Icons.history,
+                      title: 'Acuerdo anterior',
+                      body:
+                          'Estás viendo las evidencias del acuerdo del '
+                          'encuentro del ${formatDate(deal.meetingAt)}.',
+                      tone: upcxMuted,
+                      background: upcxSand,
+                      children: [
+                        OutlinedButton(
+                          onPressed: _close,
+                          child: const Text('Ver el acuerdo actual'),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                  ],
+                  if (detail != null && deal == null)
                     const InfoPanel(
                       icon: Icons.event_outlined,
                       title: 'Primero acuerden un encuentro',
                       body: 'Los comprobantes se adjuntan a un acuerdo.',
-                    ),
-                  if (detail != null && !hasDeal) const SizedBox(height: 16),
-                  FilledButton.icon(
-                    onPressed: hasDeal && !_attaching ? _attach : null,
-                    icon: const Icon(Icons.add_photo_alternate_outlined),
-                    label: Text(_attaching ? 'Subiendo...' : 'Adjuntar imagen'),
-                  ),
+                    )
+                  else if (detail != null && !canUpload)
+                    const InfoPanel(
+                      icon: Icons.lock_outline,
+                      title: 'Solo lectura',
+                      body:
+                          'Puedes consultar las evidencias de este acuerdo. '
+                          'Para adjuntar una nueva, el acuerdo debe estar '
+                          'aceptado por ambos y, si el aviso es de unidad '
+                          'única, reservado para él.',
+                      tone: upcxMuted,
+                      background: upcxSand,
+                    )
+                  else if (canUpload)
+                    _form(),
                   if (_error != null) ...[
                     const SizedBox(height: 14),
                     Text(
@@ -152,7 +324,7 @@ class _EvidenceScreenState extends State<EvidenceScreen> {
                     ),
                   ],
                   const SizedBox(height: 24),
-                  ..._list(),
+                  ..._list(detail, deal, canUpload),
                 ],
               ),
             ),
@@ -162,9 +334,112 @@ class _EvidenceScreenState extends State<EvidenceScreen> {
     );
   }
 
-  List<Widget> _list() {
+  Widget _form() {
+    final picked = _picked;
+    final replacing = _replacing;
+    final busy = _controller.acting;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (replacing != null) ...[
+          InfoPanel(
+            icon: Icons.edit_outlined,
+            title: 'Corrigiendo una evidencia',
+            body:
+                'Estás corrigiendo la evidencia del '
+                '${formatDate(replacing.createdAt)}. La anterior se '
+                'conservará en el historial.',
+            tone: upcxGranateDeep,
+            background: upcxRose,
+            children: [
+              OutlinedButton(
+                onPressed: busy ? null : () => setState(_clearForm),
+                child: const Text('No corregir'),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+        ],
+        if (picked == null)
+          FilledButton.icon(
+            onPressed: busy ? null : _pick,
+            icon: const Icon(Icons.add_photo_alternate_outlined),
+            label: const Text('Seleccionar imagen'),
+          )
+        else ...[
+          ClipRRect(
+            borderRadius: BorderRadius.circular(14),
+            child: AspectRatio(
+              aspectRatio: 4 / 3,
+              child: Image.file(
+                File(picked.path),
+                fit: BoxFit.contain,
+                semanticLabel: 'Vista previa de la imagen seleccionada',
+              ),
+            ),
+          ),
+          TextButton(
+            onPressed: busy ? null : () => setState(() => _picked = null),
+            child: const Text('Quitar imagen'),
+          ),
+        ],
+        const SizedBox(height: 16),
+        const Text(
+          'Datos de la transferencia (opcional)',
+          style: TextStyle(fontWeight: FontWeight.w800),
+        ),
+        const SizedBox(height: 4),
+        const Text(
+          'Lo que declares acompaña la imagen; UPC-X no lo verifica.',
+          style: TextStyle(color: upcxMuted, height: 1.4),
+        ),
+        const SizedBox(height: 12),
+        DropdownButtonFormField<String?>(
+          initialValue: _method,
+          decoration: const InputDecoration(labelText: 'Medio de pago'),
+          items: [
+            const DropdownMenuItem(value: null, child: Text('Sin indicar')),
+            for (final entry in paymentMethods.entries)
+              DropdownMenuItem(value: entry.key, child: Text(entry.value)),
+          ],
+          onChanged: busy ? null : (value) => setState(() => _method = value),
+        ),
+        const SizedBox(height: 12),
+        TextField(
+          controller: _amount,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          decoration: InputDecoration(
+            labelText: 'Importe en soles',
+            prefixText: 'S/ ',
+            errorText: _amountError,
+          ),
+        ),
+        const SizedBox(height: 12),
+        TextField(
+          controller: _reference,
+          maxLength: 4,
+          decoration: InputDecoration(
+            labelText: 'Referencia',
+            helperText: 'Los últimos 1 a 4 caracteres del número de operación.',
+            helperMaxLines: 2,
+            errorText: _referenceError,
+          ),
+        ),
+        const SizedBox(height: 12),
+        FilledButton(
+          onPressed: picked == null || busy ? null : _share,
+          child: Text(busy ? 'Adjuntando...' : 'Compartir evidencia'),
+        ),
+      ],
+    );
+  }
+
+  List<Widget> _list(ConversationDetail? detail, Deal? deal, bool canUpload) {
     final me = _controller.myId;
-    final items = _controller.evidences;
+    final items = [
+      for (final item in _controller.evidences)
+        if (item.dealId == deal?.id) item,
+    ];
     if (_controller.loading && items.isEmpty) {
       return const [SizedBox(height: 160, child: SkeletonBlock())];
     }
@@ -173,10 +448,12 @@ class _EvidenceScreenState extends State<EvidenceScreen> {
         StateMessage(
           icon: Icons.receipt_long_outlined,
           title: 'Aún no hay comprobantes',
-          message: 'Cuando subas una captura, aparecerá aquí con su fecha.',
+          message:
+              'Cuando se comparta una captura, aparecerá aquí con su fecha.',
         ),
       ];
     }
+    final busy = _controller.acting;
     return [
       for (final item in items)
         Padding(
@@ -186,6 +463,34 @@ class _EvidenceScreenState extends State<EvidenceScreen> {
             mine: item.authorId == me,
             url: _api.absolute(item.imageUrl),
             headers: _api.headers,
+            actions: [
+              if (item.authorId != me &&
+                  item.isSent &&
+                  item.replacedBy == null) ...[
+                FilledButton(
+                  onPressed: busy ? null : () => _markReceived(item),
+                  child: const Text('Confirmar recepción'),
+                ),
+                OutlinedButton(
+                  onPressed: busy
+                      ? null
+                      : () => _dispute(
+                          item,
+                          detail?.counterpartName(me) ?? 'la otra persona',
+                        ),
+                  child: const Text('Reportar discrepancia'),
+                ),
+              ],
+              if (canUpload &&
+                  item.authorId == me &&
+                  !item.isReceived &&
+                  item.replacedBy == null &&
+                  _replacing?.id != item.id)
+                OutlinedButton(
+                  onPressed: busy ? null : () => _startCorrection(item),
+                  child: const Text('Corregir evidencia'),
+                ),
+            ],
           ),
         ),
     ];
@@ -198,49 +503,90 @@ class _EvidenceCard extends StatelessWidget {
     required this.mine,
     required this.url,
     required this.headers,
+    required this.actions,
   });
 
   final PaymentEvidence evidence;
   final bool mine;
   final String url;
   final Map<String, String> headers;
+  final List<Widget> actions;
 
   @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.all(12),
-    decoration: BoxDecoration(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(20),
-    ),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        ClipRRect(
-          borderRadius: BorderRadius.circular(14),
-          child: AspectRatio(
-            aspectRatio: 4 / 3,
-            child: Image.network(
-              url,
-              headers: headers,
-              fit: BoxFit.cover,
-              loadingBuilder: (context, child, progress) =>
-                  progress == null ? child : const ColoredBox(color: upcxSand),
-              errorBuilder: (context, error, stack) => const ColoredBox(
-                color: upcxSand,
-                child: Center(
-                  child: Icon(Icons.broken_image_outlined, color: upcxMuted),
+  Widget build(BuildContext context) {
+    final details = declaredDetails(evidence);
+    final note = evidence.note;
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(14),
+            child: AspectRatio(
+              aspectRatio: 4 / 3,
+              child: Image.network(
+                url,
+                headers: headers,
+                fit: BoxFit.contain,
+                loadingBuilder: (context, child, progress) => progress == null
+                    ? child
+                    : const ColoredBox(color: upcxSand),
+                errorBuilder: (context, error, stack) => const ColoredBox(
+                  color: upcxSand,
+                  child: Center(
+                    child: Icon(Icons.broken_image_outlined, color: upcxMuted),
+                  ),
                 ),
               ),
             ),
           ),
-        ),
-        const SizedBox(height: 10),
-        Text(
-          '${mine ? 'Enviado por ti' : 'Enviado por la otra persona'} · '
-          '${formatDate(evidence.createdAt)} ${formatClock(evidence.createdAt)}',
-          style: const TextStyle(color: upcxMuted, fontSize: 13),
-        ),
-      ],
-    ),
-  );
+          const SizedBox(height: 10),
+          Text(
+            evidenceStatusLabel(evidence.status),
+            style: TextStyle(
+              fontWeight: FontWeight.w800,
+              color: evidence.isDisputed
+                  ? upcxGranateDeep
+                  : evidence.isReceived
+                  ? upcxTeal
+                  : upcxInk,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            '${mine ? 'Enviado por ti' : 'Enviado por la otra persona'} · '
+            '${formatDate(evidence.createdAt)} ${formatClock(evidence.createdAt)}',
+            style: const TextStyle(color: upcxMuted, fontSize: 13),
+          ),
+          if (details != null) ...[
+            const SizedBox(height: 4),
+            Text(details, style: const TextStyle(height: 1.4)),
+          ],
+          if (note != null && note.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Text('Nota: $note', style: const TextStyle(height: 1.4)),
+          ],
+          if (evidence.replacesId != null)
+            const Text(
+              'Corrige una evidencia anterior.',
+              style: TextStyle(color: upcxMuted, height: 1.4),
+            ),
+          if (evidence.replacedBy != null)
+            const Text(
+              'Se corrigió con una evidencia más reciente.',
+              style: TextStyle(color: upcxMuted, height: 1.4),
+            ),
+          if (actions.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Wrap(spacing: 8, runSpacing: 8, children: actions),
+          ],
+        ],
+      ),
+    );
+  }
 }

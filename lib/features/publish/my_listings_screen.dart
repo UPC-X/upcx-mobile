@@ -273,7 +273,8 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
                     unawaited(_load());
                   },
                 ),
-                if (listing.isAvailable)
+                // A continuous offer is never reserved nor sold.
+                if (listing.isAvailable && !listing.continuous)
                   _compact(
                     busy: busy,
                     label: 'Reservar',
@@ -298,26 +299,26 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
                     listing.isPaused ? 'Aviso reactivado' : 'Aviso pausado',
                   ),
                 ),
-                _compact(
-                  busy: busy,
-                  label: 'Marcar vendido',
-                  icon: Icons.sell_outlined,
-                  onPressed: () async {
-                    final ok = await _confirm(
-                      title: '¿Marcar como vendido?',
-                      message:
-                          'Un aviso vendido ya no se puede volver a publicar.',
-                      action: 'Marcar vendido',
-                    );
-                    if (ok && mounted) {
-                      await _apply(
-                        listing,
-                        () => _repo.setStatus(listing.id, 'sold'),
-                        'Aviso marcado como vendido',
+                if (!listing.continuous)
+                  _compact(
+                    busy: busy,
+                    label: 'Marcar vendido',
+                    icon: Icons.sell_outlined,
+                    onPressed: () async {
+                      final ok = await _confirm(
+                        title: '¿Marcar como vendido?',
+                        message: 'Un aviso vendido ya no se puede volver a publicar.',
+                        action: 'Marcar vendido',
                       );
-                    }
-                  },
-                ),
+                      if (ok && mounted) {
+                        await _apply(
+                          listing,
+                          () => _repo.setStatus(listing.id, 'sold'),
+                          'Aviso marcado como vendido',
+                        );
+                      }
+                    },
+                  ),
                 _compact(
                   busy: busy,
                   label: 'Retirar',

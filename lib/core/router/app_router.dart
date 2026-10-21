@@ -84,13 +84,17 @@ GoRouter buildRouter(SessionController session) => GoRouter(
         ),
         GoRoute(
           path: 'cierre',
-          builder: (context, state) =>
-              ClosureScreen(conversationId: state.pathParameters['id']!),
+          builder: (context, state) => ClosureScreen(
+            conversationId: state.pathParameters['id']!,
+            dealId: state.uri.queryParameters['acuerdo'],
+          ),
         ),
         GoRoute(
           path: 'comprobante',
-          builder: (context, state) =>
-              EvidenceScreen(conversationId: state.pathParameters['id']!),
+          builder: (context, state) => EvidenceScreen(
+            conversationId: state.pathParameters['id']!,
+            dealId: state.uri.queryParameters['acuerdo'],
+          ),
         ),
       ],
     ),
