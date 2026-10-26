@@ -25,9 +25,15 @@ jobs:
       - run: flutter analyze
       - run: flutter test
       - run: flutter build apk --debug --flavor qa --dart-define=API_URL=https://api-staging.upcx.tech
-      - if: github.ref == 'refs/heads/main'
+      - name: Publish optional QA debug APK
+        id: debug_apk
+        if: github.ref == 'refs/heads/main'
+        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
           name: upcx-android-qa-debug
           path: build/app/outputs/flutter-apk/app-qa-debug.apk
-          retention-days: 7
+          retention-days: 1
+      - name: Explain missing optional APK artifact
+        if: always() && steps.debug_apk.outcome == 'failure'
+        run: echo "::warning::QA debug APK compiled but could not be stored as an artifact. Check quota; signed tester distribution uses Firebase."
