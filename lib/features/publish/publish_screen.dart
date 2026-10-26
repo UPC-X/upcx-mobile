@@ -1,3 +1,5 @@
+import '../../core/l10n/locale_controller.dart';
+
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -307,7 +309,7 @@ class _PublishScreenState extends State<PublishScreen> {
         Align(
           alignment: Alignment.centerLeft,
           child: IconButton(
-            tooltip: 'Volver',
+            tooltip: translate('Volver'),
             onPressed: () {
               if (context.canPop()) {
                 context.pop();
@@ -318,14 +320,14 @@ class _PublishScreenState extends State<PublishScreen> {
             icon: const Icon(Icons.arrow_back),
           ),
         ),
-      Text(title, style: displayStyle(size: 28)),
+      UiText(title, style: displayStyle(size: 28)),
       const SizedBox(height: 4),
-      Text(subtitle, style: const TextStyle(color: upcxMuted)),
+      UiText(subtitle, style: const TextStyle(color: upcxMuted)),
       if (_step < 2) ...[
         const SizedBox(height: 20),
         Row(
           children: [
-            Text(
+            UiText(
               'Paso ${_step + 1} de 2',
               style: const TextStyle(
                 color: upcxGranate,
@@ -333,7 +335,7 @@ class _PublishScreenState extends State<PublishScreen> {
               ),
             ),
             const Spacer(),
-            Text(
+            UiText(
               _step == 0 ? 'Datos del aviso' : 'Fotos',
               style: const TextStyle(color: upcxMuted),
             ),
@@ -374,7 +376,8 @@ class _PublishScreenState extends State<PublishScreen> {
           controller: _title,
           maxLength: 100,
           textCapitalization: TextCapitalization.sentences,
-          decoration: InputDecoration(
+          decoration: localizedInputDecoration(
+            context,
             hintText: 'Ej. Libro de cálculo',
             counterText: '',
             errorText: _errors['title'],
@@ -385,7 +388,8 @@ class _PublishScreenState extends State<PublishScreen> {
         TextField(
           controller: _price,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          decoration: InputDecoration(
+          decoration: localizedInputDecoration(
+            context,
             prefixText: 'S/ ',
             hintText: '0.00',
             errorText: _errors['price'],
@@ -396,11 +400,14 @@ class _PublishScreenState extends State<PublishScreen> {
         DropdownButtonFormField<String>(
           initialValue: _draft.category,
           isExpanded: true,
-          hint: const Text('Elige una categoría'),
-          decoration: InputDecoration(errorText: _errors['category']),
+          hint: const UiText('Elige una categoría'),
+          decoration: localizedInputDecoration(
+            context,
+            errorText: _errors['category'],
+          ),
           items: [
             for (final item in meta.categories)
-              DropdownMenuItem(value: item, child: Text(item)),
+              DropdownMenuItem(value: item, child: UiText(meta.label(item))),
           ],
           onChanged: (value) => setState(() => _draft.category = value),
         ),
@@ -410,11 +417,14 @@ class _PublishScreenState extends State<PublishScreen> {
           DropdownButtonFormField<String>(
             initialValue: _draft.condition,
             isExpanded: true,
-            hint: const Text('Elige la condición'),
-            decoration: InputDecoration(errorText: _errors['condition']),
+            hint: const UiText('Elige la condición'),
+            decoration: localizedInputDecoration(
+              context,
+              errorText: _errors['condition'],
+            ),
             items: [
               for (final item in meta.conditions)
-                DropdownMenuItem(value: item, child: Text(item)),
+                DropdownMenuItem(value: item, child: UiText(meta.label(item))),
             ],
             onChanged: (value) => setState(() => _draft.condition = value),
           ),
@@ -424,14 +434,15 @@ class _PublishScreenState extends State<PublishScreen> {
         DropdownButtonFormField<String>(
           initialValue: _draft.campus,
           isExpanded: true,
-          hint: const Text('Elige un campus'),
-          decoration: InputDecoration(
+          hint: const UiText('Elige un campus'),
+          decoration: localizedInputDecoration(
+            context,
             prefixIcon: const Icon(Icons.place_outlined, color: upcxMuted),
             errorText: _errors['campus'],
           ),
           items: [
             for (final item in meta.campuses)
-              DropdownMenuItem(value: item, child: Text(item)),
+              DropdownMenuItem(value: item, child: UiText(meta.label(item))),
           ],
           onChanged: (value) => setState(() => _draft.campus = value),
         ),
@@ -443,7 +454,8 @@ class _PublishScreenState extends State<PublishScreen> {
           maxLines: 6,
           maxLength: 2000,
           textCapitalization: TextCapitalization.sentences,
-          decoration: InputDecoration(
+          decoration: localizedInputDecoration(
+            context,
             hintText: 'Estado, qué incluye y cómo coordinar',
             counterText: '',
             errorText: _errors['description'],
@@ -452,8 +464,8 @@ class _PublishScreenState extends State<PublishScreen> {
         if (!product)
           SwitchListTile.adaptive(
             contentPadding: EdgeInsets.zero,
-            title: const Text('Oferta continua'),
-            subtitle: const Text(
+            title: const UiText('Oferta continua'),
+            subtitle: const UiText(
               'Disponible varias veces, por ejemplo tutorías semanales.',
             ),
             value: _draft.continuous,
@@ -463,7 +475,7 @@ class _PublishScreenState extends State<PublishScreen> {
         FilledButton.icon(
           onPressed: _goToPhotos,
           icon: const Icon(Icons.arrow_forward),
-          label: const Text('Continuar'),
+          label: const UiText('Continuar'),
         ),
       ],
     );
@@ -489,14 +501,14 @@ class _PublishScreenState extends State<PublishScreen> {
           Expanded(
             child: OutlinedButton(
               onPressed: () => setState(() => _step = 0),
-              child: const Text('Volver'),
+              child: const UiText('Volver'),
             ),
           ),
           const SizedBox(width: 12),
           Expanded(
             child: FilledButton(
               onPressed: _goToPreview,
-              child: const Text('Previsualizar'),
+              child: const UiText('Previsualizar'),
             ),
           ),
         ],
@@ -548,7 +560,7 @@ class _PublishScreenState extends State<PublishScreen> {
                 style: Theme.of(context).textTheme.titleLarge,
               ),
               const SizedBox(height: 4),
-              Text(
+              UiText(
                 formatPrice(_draft.parsedPrice ?? 0),
                 style: displayStyle(size: 26, color: upcxGranate),
               ),
@@ -562,7 +574,7 @@ class _PublishScreenState extends State<PublishScreen> {
         ),
         const SizedBox(height: 20),
         if (_saveError != null) ...[
-          Text(
+          UiText(
             _saveError!,
             style: const TextStyle(color: upcxGranateDeep, height: 1.4),
           ),
@@ -573,14 +585,14 @@ class _PublishScreenState extends State<PublishScreen> {
             Expanded(
               child: OutlinedButton(
                 onPressed: _saving ? null : () => setState(() => _step = 0),
-                child: const Text('Editar datos'),
+                child: const UiText('Editar datos'),
               ),
             ),
             const SizedBox(width: 12),
             Expanded(
               child: FilledButton(
                 onPressed: _saving ? null : _save,
-                child: Text(
+                child: UiText(
                   _saving
                       ? 'Guardando...'
                       : _editing
@@ -606,13 +618,13 @@ class _PublishScreenState extends State<PublishScreen> {
           child: Icon(Icons.check, color: upcxTeal, size: 36),
         ),
         const SizedBox(height: 20),
-        Text(
+        UiText(
           _editing ? 'Cambios guardados' : '¡Aviso publicado!',
           textAlign: TextAlign.center,
           style: displayStyle(size: 26),
         ),
         const SizedBox(height: 8),
-        Text(
+        UiText(
           _editing
               ? 'Los cambios ya se ven en el catálogo.'
               : 'Ya está visible en el catálogo para los estudiantes UPC.',
@@ -623,17 +635,17 @@ class _PublishScreenState extends State<PublishScreen> {
         if (id != null)
           FilledButton(
             onPressed: () => context.push('/aviso/$id'),
-            child: const Text('Ver aviso'),
+            child: const UiText('Ver aviso'),
           ),
         const SizedBox(height: 12),
         OutlinedButton(
           onPressed: () => context.push('/mis-avisos'),
-          child: const Text('Mis avisos'),
+          child: const UiText('Mis avisos'),
         ),
         if (!_editing)
           TextButton(
             onPressed: _reset,
-            child: const Text('Publicar otro aviso'),
+            child: const UiText('Publicar otro aviso'),
           ),
       ],
     );
@@ -663,7 +675,7 @@ class _Label extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.only(bottom: 8),
-    child: Text(text, style: const TextStyle(fontWeight: FontWeight.w700)),
+    child: UiText(text, style: const TextStyle(fontWeight: FontWeight.w700)),
   );
 }
 
@@ -679,7 +691,7 @@ class _Pill extends StatelessWidget {
       color: upcxSand,
       borderRadius: BorderRadius.circular(999),
     ),
-    child: Text(
+    child: UiText(
       text,
       style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
     ),

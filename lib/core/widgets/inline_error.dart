@@ -1,3 +1,5 @@
+import '../l10n/locale_controller.dart';
+
 import 'package:flutter/material.dart';
 
 import '../theme/upcx_theme.dart';
@@ -14,7 +16,7 @@ class InlineError extends StatelessWidget {
       color: upcxRose,
       borderRadius: BorderRadius.circular(14),
     ),
-    child: Text(
+    child: UiText(
       message,
       style: const TextStyle(color: upcxGranateDeep, height: 1.4),
     ),

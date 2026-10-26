@@ -16,6 +16,9 @@ import '../../features/chats/inbox_screen.dart';
 import '../../features/listing/listing_detail_screen.dart';
 import '../../features/notifications/notifications_screen.dart';
 import '../../features/profile/profile_screen.dart';
+import '../../features/profile/edit_profile_screen.dart';
+import '../../features/profile/history_screen.dart';
+import '../../features/support/support_requests_screen.dart';
 import '../../features/profile/public_profile_screen.dart';
 import '../../features/publish/my_listings_screen.dart';
 import '../../features/publish/publish_screen.dart';
@@ -75,6 +78,23 @@ GoRouter buildRouter(SessionController session) => GoRouter(
       path: '/estudiantes/:id',
       builder: (context, state) =>
           PublicProfileScreen(id: state.pathParameters['id']!),
+    ),
+    GoRoute(
+      path: '/perfil/editar',
+      builder: (context, state) => const EditProfileScreen(),
+    ),
+    GoRoute(
+      path: '/historial',
+      builder: (context, state) => const HistoryScreen(),
+    ),
+    GoRoute(
+      path: '/reputacion',
+      builder: (context, state) =>
+          PublicProfileScreen(id: session.me!.id, own: true),
+    ),
+    GoRoute(
+      path: '/soporte/historial',
+      builder: (context, state) => const SupportRequestsScreen(),
     ),
     GoRoute(
       path: '/notificaciones',

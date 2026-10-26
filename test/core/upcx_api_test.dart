@@ -6,6 +6,53 @@ import 'package:http/testing.dart';
 import 'package:upcx_mobile/core/api/upcx_api.dart';
 
 void main() {
+  test('preserves request correlation and the server retry window', () async {
+    final api = UpcxApi(
+      client: MockClient(
+        (request) async => http.Response(
+          jsonEncode({'message': 'Espera.', 'code': 'request.rate_limited'}),
+          429,
+          headers: {
+            'Retry-After': '37',
+            'X-Request-Id': 'synthetic-request-id',
+          },
+        ),
+      ),
+    );
+    try {
+      await api.call(
+        '/support',
+        method: 'POST',
+        body: {'subject': 'Demo', 'body': 'Question'},
+      );
+      fail('Expected a rate limit');
+    } on ApiException catch (error) {
+      expect(error.retryAfterSeconds, 37);
+      expect(error.requestId, 'synthetic-request-id');
+      expect(userMessage(error), 'Espera.\nReintenta en 37 s.');
+    } finally {
+      api.close();
+    }
+  });
+  test(
+    'selected English locale also reaches email, errors and metadata requests',
+    () async {
+      final headers = <String>[];
+      final api = UpcxApi(
+        client: MockClient((request) async {
+          headers.add(request.headers['Accept-Language']!);
+          return http.Response('{}', 200);
+        }),
+      )..language = 'en-US';
+      await api.call(
+        '/auth/code',
+        method: 'POST',
+        body: {'email': 'synthetic@upc.edu.pe'},
+      );
+      await api.call('/meta');
+      expect(headers, ['en-US', 'en-US']);
+    },
+  );
   test('sends the mobile header, bearer token and query parameters', () async {
     late http.BaseRequest seen;
     final api = UpcxApi(

@@ -1,3 +1,5 @@
+import '../l10n/locale_controller.dart';
+
 import 'package:flutter/material.dart';
 
 import '../theme/upcx_theme.dart';
@@ -54,7 +56,7 @@ class UpcxSegmented extends StatelessWidget {
                         const SizedBox(width: 6),
                       ],
                       Flexible(
-                        child: Text(
+                        child: UiText(
                           labels[i],
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,

@@ -14,7 +14,7 @@ Cliente Android del marketplace UPC-X. Consume la misma API que la web (`upcx-ap
 flutter pub get
 adb devices
 adb reverse tcp:8080 tcp:8080
-flutter run --dart-define=API_URL=http://127.0.0.1:8080
+flutter run --flavor qa --dart-define=API_URL=http://127.0.0.1:8080
 ```
 
 El túnel `adb reverse` hace que `127.0.0.1:8080` del teléfono llegue a la API de la computadora. Los códigos de verificación locales se leen en Mailpit (<http://localhost:8025>). No hace falta una cuenta de Google Play. Tras reconectar el teléfono, repetir `adb reverse`. En un emulador sin túnel, usar `--dart-define=API_URL=http://10.0.2.2:8080`.
@@ -22,8 +22,8 @@ El túnel `adb reverse` hace que `127.0.0.1:8080` del teléfono llegue a la API 
 APK de depuración:
 
 ```bash
-flutter build apk --debug --dart-define=API_URL=http://127.0.0.1:8080
-adb install -r build/app/outputs/flutter-apk/app-debug.apk
+flutter build apk --debug --flavor qa --dart-define=API_URL=http://127.0.0.1:8080
+adb install -r build/app/outputs/flutter-apk/app-qa-debug.apk
 ```
 
 ## Verificación
@@ -32,7 +32,7 @@ adb install -r build/app/outputs/flutter-apk/app-debug.apk
 dart format --output=none --set-exit-if-changed lib test tool
 flutter analyze
 flutter test
-flutter build apk --debug
+flutter build apk --debug --flavor qa
 ```
 
 `tool/api_smoke.dart` prueba el cliente HTTP real contra la API. Necesita el archivo de credenciales sintéticas que genera `scripts/smoke.py` del repositorio de la API (`UPCX_TEST_HANDOFF=/ruta/privada.json`); ese archivo debe quedar fuera de Git.
@@ -43,7 +43,7 @@ UPCX_TEST_HANDOFF=/ruta/privada.json dart run tool/api_smoke.dart
 
 ## Coordinación y cierre
 
-Requiere el contrato 0.7.1 de `upcx-api`. La API decide las reglas; la app las muestra y envía lo que cada paso necesita.
+Requiere el contrato 0.8.0 de `upcx-api`. La API decide las reglas; la app las muestra y envía lo que cada paso necesita.
 
 - A lo sumo un acuerdo abierto por conversación. Tras una cancelación (motivo opcional, hasta 300 caracteres) o una inasistencia se puede proponer otro en el mismo chat, hasta tres no concretados. El precio puede ser 0.
 - Cada paso envía el `dealId` que muestra la pantalla, y aceptar envía también su `revision`. Si la pantalla quedó desactualizada, la API responde 409 con un `code` y la app vuelve a leer el hilo.
@@ -72,6 +72,31 @@ El APK de depuración es para revisión local. Una distribución de producción 
 
 En el detalle de un aviso ajeno, «Reportar aviso» envía el motivo y un detalle opcional. El aviso sigue disponible. Si es propio y está en revisión, el detalle lo indica; los demás no ven esa marca. Perfil abre Soporte: la consulta se registra y la pantalla muestra el número de recepción.
 
-## Pendientes
+## Perfil, reputación e historial
 
-Pendiente del producto: idioma adicional. La interfaz y su accesibilidad deben validarse en el dispositivo físico.
+Perfil permite corregir el nombre provisional del acceso por código y editar campus, carrera, ciclo y número de cobro. Un número nuevo o cambiado tiene exactamente nueve dígitos; un valor legado puede conservarse, pero no compartirse hasta corregirlo. «Compartir número de cobro» es una acción explícita del vendedor dentro de un chat: envía un mensaje normal, con el mismo `clientId` al reintentar. El teléfono permanece privado en el perfil y nunca se añade al catálogo ni al perfil público.
+
+«Mi reputación» muestra el total exacto de operaciones completadas como comprador o vendedor, promedio, valoraciones positivas (4 o 5 estrellas), desglose y reseñas paginadas. El servidor cuenta la última reseña por autor para el promedio y su desglose. Historial separa Compras y Ventas y abre el acuerdo original. «Mis consultas» permite seguir los tickets propios con paginación y estados del servidor.
+
+## Español e inglés
+
+El selector está en Acceso y Perfil. Español latinoamericano es el valor inicial y fallback; inglés usa `en_US`. La preferencia se guarda en el almacén del dispositivo y se conserva al cerrar sesión; cada petición envía el `Accept-Language` elegido. Las etiquetas de metadatos mantienen sus valores de contrato y muestran su `label` localizado. Los títulos, mensajes y reseñas escritos por estudiantes se presentan tal como fueron enviados. Las fechas usan día/mes y hora de 24 horas en español, mes/día y AM/PM en inglés; los importes permanecen en soles.
+
+## Variantes y distribución
+
+`qa` instala `pe.edu.upc.upcx_mobile.qa` con nombre **UPC-X QA**, separado de `prod` (`pe.edu.upc.upcx_mobile`). Para revisión remota se compila con el entorno HTTPS correspondiente:
+
+```bash
+flutter build apk --debug --flavor qa --dart-define=API_URL=https://api-staging.upcx.tech
+```
+
+Una entrega QA o producción firmada requiere las cuatro variables de entorno `UPCX_KEYSTORE_PATH`, `UPCX_KEYSTORE_PASSWORD`, `UPCX_KEY_ALIAS` y `UPCX_KEY_PASSWORD`, suministradas por el titular o el almacén de secretos del CI. Una compilación release falla claramente si falta alguna; las claves y credenciales temporales están excluidas de Git.
+
+```bash
+flutter build apk --release --flavor qa --dart-define=API_URL=https://api-staging.upcx.tech --build-number=2
+flutter build apk --release --flavor prod --dart-define=API_URL=https://api.upcx.tech --build-number=2
+```
+
+Salidas: `build/app/outputs/flutter-apk/app-qa-debug.apk`, `app-qa-release.apk` o `app-prod-release.apk`. El número de build debe crecer al distribuir. Compilar un artefacto no acredita su publicación ni instalación por testers; Firebase App Distribution depende de la configuración externa del workflow.
+
+El repositorio implementa Android. La variante iOS del informe es un prototipo y no un binario publicado. La interfaz, el texto ampliado, TalkBack, los permisos de fotos y los cambios entre primer y segundo plano todavía requieren validación en dispositivo físico. Los puntos de encuentro son sugerencias de UPC-X por sede; no acreditan autorización de la universidad.

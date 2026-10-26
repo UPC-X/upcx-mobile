@@ -1,3 +1,5 @@
+import '../../core/l10n/locale_controller.dart';
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -50,9 +52,9 @@ class _InboxScreenState extends State<InboxScreen> {
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
           children: [
-            Text('Chats', style: displayStyle(size: 28)),
+            UiText('Chats', style: displayStyle(size: 28)),
             const SizedBox(height: 4),
-            const Text(
+            const UiText(
               'Conecta y coordina con tu comunidad',
               style: TextStyle(color: upcxMuted),
             ),
@@ -61,7 +63,8 @@ class _InboxScreenState extends State<InboxScreen> {
               controller: _search,
               onChanged: inbox.setQuery,
               textInputAction: TextInputAction.search,
-              decoration: const InputDecoration(
+              decoration: localizedInputDecoration(
+                context,
                 hintText: 'Buscar por persona o aviso',
                 prefixIcon: Icon(Icons.search, color: upcxMuted),
               ),
@@ -79,10 +82,10 @@ class _InboxScreenState extends State<InboxScreen> {
                 onPressed: inbox.loadingMore || inbox.loading
                     ? null
                     : inbox.loadMore,
-                child: Text(inbox.loadingMore ? 'Cargando…' : 'Cargar más'),
+                child: UiText(inbox.loadingMore ? 'Cargando…' : 'Cargar más'),
               ),
             if (inbox.error != null && inbox.items.isNotEmpty)
-              Text(inbox.error!, style: const TextStyle(color: upcxGranate)),
+              UiText(inbox.error!, style: const TextStyle(color: upcxGranate)),
           ],
         ),
       ),
@@ -157,7 +160,7 @@ class _InboxScreenState extends State<InboxScreen> {
       for (final item in rows) _ConversationRow(item: item, myId: myId),
       const SizedBox(height: 20),
       const Center(
-        child: Text(
+        child: UiText(
           'Tus conversaciones, más recientes primero.',
           style: TextStyle(color: upcxMuted, fontSize: 13),
         ),
@@ -178,7 +181,7 @@ class _ConversationRow extends StatelessWidget {
     final unread = item.unreadCount > 0;
     final name = item.counterpartName(myId);
     final isSeller = !item.isBuyer(myId);
-    final preview = item.lastMessage ?? 'Aún no hay mensajes';
+    final preview = item.lastMessage ?? translate('Aún no hay mensajes');
     return InkWell(
       onTap: () => unawaited(
         context.push<void>('/chats/${item.id}').then((_) => inbox.refresh()),
@@ -209,7 +212,9 @@ class _ConversationRow extends StatelessWidget {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        isSeller ? '${item.title} · Tu aviso' : item.title,
+                        isSeller
+                            ? '${item.title} · ${translate('Tu aviso')}'
+                            : item.title,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
@@ -236,7 +241,7 @@ class _ConversationRow extends StatelessWidget {
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
-                    Text(
+                    UiText(
                       formatDayLabel(item.lastMessageAt ?? item.lastActivityAt),
                       style: const TextStyle(color: upcxMuted, fontSize: 12),
                     ),
@@ -252,7 +257,7 @@ class _ConversationRow extends StatelessWidget {
                           color: upcxGranate,
                           borderRadius: BorderRadius.circular(11),
                         ),
-                        child: Text(
+                        child: UiText(
                           '${item.unreadCount}',
                           textAlign: TextAlign.center,
                           style: const TextStyle(

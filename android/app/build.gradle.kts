@@ -4,6 +4,16 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+val signingValues = listOf("UPCX_KEYSTORE_PATH", "UPCX_KEYSTORE_PASSWORD", "UPCX_KEY_ALIAS", "UPCX_KEY_PASSWORD")
+    .associateWith { System.getenv(it)?.takeIf(String::isNotBlank) }
+val hasReleaseSigning = signingValues.values.all { it != null }
+
+gradle.taskGraph.whenReady {
+    if (allTasks.any { it.project == project && it.name.contains("Release", ignoreCase = true) } && !hasReleaseSigning) {
+        throw GradleException("UPC-X release signing requires UPCX_KEYSTORE_PATH, UPCX_KEYSTORE_PASSWORD, UPCX_KEY_ALIAS and UPCX_KEY_PASSWORD. Use a debug QA build for local review.")
+    }
+}
+
 android {
     namespace = "pe.edu.upc.upcx_mobile"
     compileSdk = flutter.compileSdkVersion
@@ -15,7 +25,6 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
         applicationId = "pe.edu.upc.upcx_mobile"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
@@ -29,11 +38,36 @@ android {
         versionName = flutter.versionName
     }
 
+    flavorDimensions += "environment"
+    productFlavors {
+        create("qa") {
+            dimension = "environment"
+            applicationIdSuffix = ".qa"
+            versionNameSuffix = "-qa"
+            manifestPlaceholders["appLabel"] = "UPC-X QA"
+        }
+        create("prod") {
+            dimension = "environment"
+            manifestPlaceholders["appLabel"] = "UPC-X"
+        }
+    }
+
+    signingConfigs {
+        if (hasReleaseSigning) {
+            create("upcxRelease") {
+                storeFile = file(signingValues.getValue("UPCX_KEYSTORE_PATH")!!)
+                storePassword = signingValues.getValue("UPCX_KEYSTORE_PASSWORD")
+                keyAlias = signingValues.getValue("UPCX_KEY_ALIAS")
+                keyPassword = signingValues.getValue("UPCX_KEY_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            // Production signing must be configured with the owner's release key.
+            if (hasReleaseSigning) {
+                signingConfig = signingConfigs.getByName("upcxRelease")
+            }
         }
     }
 }

@@ -1,3 +1,5 @@
+import '../../core/l10n/locale_controller.dart';
+
 import 'package:flutter/material.dart';
 
 import '../../core/format.dart';
@@ -14,8 +16,8 @@ String dayTitle(DateTime value, {DateTime? now}) {
     reference.month,
     reference.day,
   ).difference(DateTime(local.year, local.month, local.day)).inDays;
-  if (days == 0) return 'Hoy';
-  if (days == 1) return 'Ayer';
+  if (days == 0) return currentLanguage == 'en' ? 'Today' : 'Hoy';
+  if (days == 1) return currentLanguage == 'en' ? 'Yesterday' : 'Ayer';
   return formatDate(local);
 }
 
@@ -33,7 +35,7 @@ class DayDivider extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.symmetric(vertical: 12),
     child: Center(
-      child: Text(
+      child: UiText(
         label.toUpperCase(),
         style: const TextStyle(
           color: upcxMuted,
@@ -84,7 +86,7 @@ class MessageBubble extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 4),
-              Text(
+              UiText(
                 formatClock(message.createdAt),
                 style: const TextStyle(color: upcxMuted, fontSize: 11),
               ),
@@ -131,7 +133,7 @@ class InfoPanel extends StatelessWidget {
             Icon(icon, color: tone, size: 20),
             const SizedBox(width: 10),
             Expanded(
-              child: Text(
+              child: UiText(
                 title,
                 style: TextStyle(
                   color: tone,
@@ -143,7 +145,7 @@ class InfoPanel extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 8),
-        Text(body, style: const TextStyle(color: upcxInk, height: 1.4)),
+        UiText(body, style: const TextStyle(color: upcxInk, height: 1.4)),
         if (children.isNotEmpty) ...[const SizedBox(height: 12), ...children],
       ],
     ),
@@ -203,9 +205,9 @@ class ListingHeader extends StatelessWidget {
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
                   const SizedBox(height: 4),
-                  Text(formatPrice(price), style: displayStyle(size: 18)),
+                  UiText(formatPrice(price), style: displayStyle(size: 18)),
                   const SizedBox(height: 2),
-                  Text(
+                  UiText(
                     campus,
                     style: const TextStyle(color: upcxMuted, fontSize: 13),
                   ),
@@ -233,8 +235,8 @@ class CampusNotice extends StatelessWidget {
         Icon(Icons.verified_user_outlined, size: 16, color: upcxMuted),
         SizedBox(width: 6),
         Flexible(
-          child: Text(
-            'Coordina en campus. UPC-X no verifica pagos.',
+          child: UiText(
+            'Pacta siempre en zonas concurridas de la sede y paga al recibir el producto. UPC-X no verifica pagos.',
             textAlign: TextAlign.center,
             style: TextStyle(color: upcxMuted, fontSize: 13),
           ),
@@ -281,20 +283,21 @@ class _TextPromptDialogState extends State<TextPromptDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-    title: Text(widget.title),
+    title: UiText(widget.title),
     content: SingleChildScrollView(
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(widget.message),
+          UiText(widget.message),
           const SizedBox(height: 16),
           TextField(
             controller: _text,
             maxLines: 3,
             maxLength: widget.maxLength,
             textCapitalization: TextCapitalization.sentences,
-            decoration: InputDecoration(
+            decoration: localizedInputDecoration(
+              context,
               labelText: widget.label,
               helperText: widget.helper,
               helperMaxLines: 2,
@@ -306,11 +309,11 @@ class _TextPromptDialogState extends State<TextPromptDialog> {
     actions: [
       TextButton(
         onPressed: () => Navigator.of(context).pop(),
-        child: Text(widget.cancelLabel),
+        child: UiText(widget.cancelLabel),
       ),
       FilledButton(
         onPressed: () => Navigator.of(context).pop(_text.text.trim()),
-        child: Text(widget.confirmLabel),
+        child: UiText(widget.confirmLabel),
       ),
     ],
   );

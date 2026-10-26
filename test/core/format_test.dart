@@ -1,7 +1,27 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:upcx_mobile/core/format.dart';
+import 'package:upcx_mobile/core/l10n/locale_controller.dart';
 
 void main() {
+  tearDown(() => currentLanguage = 'es');
+  test('English dates and times follow en_US while amounts stay in soles', () {
+    currentLanguage = 'en';
+    final when = DateTime(2026, 10, 26, 14, 5);
+    expect(formatDate(when), '10/26/2026');
+    expect(formatClock(when), '2:05 PM');
+    expect(
+      formatDayLabel(when.subtract(const Duration(days: 1)), now: when),
+      'Yesterday',
+    );
+    expect(formatPrice(1234.5), 'S/ 1,234.50');
+    expect(
+      relativeTime(when.subtract(const Duration(minutes: 5)), now: when),
+      '5 min ago',
+    );
+    currentLanguage = 'es';
+    expect(formatDate(when), '26/10/2026');
+    expect(formatClock(when), '14:05');
+  });
   test('formatPrice always shows the sol symbol and two decimals', () {
     expect(formatPrice(65), 'S/ 65.00');
     expect(formatPrice(12.5), 'S/ 12.50');

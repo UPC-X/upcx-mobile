@@ -1,3 +1,5 @@
+import '../../core/l10n/locale_controller.dart';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -10,9 +12,10 @@ import '../../core/widgets/upcx_widgets.dart';
 const _starColor = Color(0xffb7791f);
 
 class PublicProfileScreen extends StatefulWidget {
-  const PublicProfileScreen({super.key, required this.id});
+  const PublicProfileScreen({super.key, required this.id, this.own = false});
 
   final String id;
+  final bool own;
 
   @override
   State<PublicProfileScreen> createState() => _PublicProfileScreenState();
@@ -20,6 +23,9 @@ class PublicProfileScreen extends StatefulWidget {
 
 class _PublicProfileScreenState extends State<PublicProfileScreen> {
   late Future<PublicProfile> _profile;
+  final List<PublicReview> _extra = [];
+  bool _loadingMore = false;
+  String? _moreError;
 
   @override
   void initState() {
@@ -32,15 +38,43 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
     return PublicProfile.fromJson(Map<String, dynamic>.from(data as Map));
   }
 
+  Future<void> _loadMore(PublicProfile profile) async {
+    if (_loadingMore) return;
+    setState(() {
+      _loadingMore = true;
+      _moreError = null;
+    });
+    try {
+      final response = await context.read<UpcxApi>().send(
+        '/students/${widget.id}',
+        query: {
+          'limit': '20',
+          'offset': '${profile.reviews.length + _extra.length}',
+        },
+      );
+      final next = PublicProfile.fromJson(
+        Map<String, dynamic>.from(response.data as Map),
+      );
+      if (mounted) setState(() => _extra.addAll(next.reviews));
+    } catch (error) {
+      if (mounted) setState(() => _moreError = userMessage(error));
+    } finally {
+      if (mounted) setState(() => _loadingMore = false);
+    }
+  }
+
   void _retry() {
     setState(() {
+      _extra.clear();
       _profile = _fetch();
     });
   }
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Perfil del estudiante')),
+    appBar: AppBar(
+      title: UiText(widget.own ? 'Mi reputación' : 'Perfil del estudiante'),
+    ),
     body: FutureBuilder<PublicProfile>(
       future: _profile,
       builder: (context, snapshot) {
@@ -59,16 +93,35 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
         if (profile == null) {
           return const Center(child: CircularProgressIndicator());
         }
-        return _ProfileBody(profile: profile);
+        return _ProfileBody(
+          profile: profile,
+          own: widget.own,
+          reviews: [...profile.reviews, ..._extra],
+          loadingMore: _loadingMore,
+          moreError: _moreError,
+          onMore: () => _loadMore(profile),
+        );
       },
     ),
   );
 }
 
 class _ProfileBody extends StatelessWidget {
-  const _ProfileBody({required this.profile});
+  const _ProfileBody({
+    required this.profile,
+    required this.own,
+    required this.reviews,
+    required this.loadingMore,
+    required this.moreError,
+    required this.onMore,
+  });
 
   final PublicProfile profile;
+  final bool own;
+  final List<PublicReview> reviews;
+  final bool loadingMore;
+  final String? moreError;
+  final VoidCallback onMore;
 
   @override
   Widget build(BuildContext context) {
@@ -109,7 +162,7 @@ class _ProfileBody extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 14),
-        Text(
+        UiText(
           countLabel(
             profile.activeListingsCount,
             'aviso activo',
@@ -137,36 +190,52 @@ class _ProfileBody extends StatelessWidget {
               child: _StatCard(
                 icon: Icons.sell_outlined,
                 iconColor: upcxGranate,
-                value: '${profile.salesCount}',
-                label: profile.salesCount == 1
+                value:
+                    '${own ? profile.completedDealsCount : profile.salesCount}',
+                label: own
+                    ? 'Operaciones completadas'
+                    : profile.salesCount == 1
                     ? 'venta completada'
                     : 'ventas completadas',
               ),
             ),
           ],
         ),
+        if (own) ...[
+          const SizedBox(height: 16),
+          UiText('${profile.positiveReviews} valoraciones positivas'),
+          const SizedBox(height: 8),
+          for (var stars = 5; stars >= 1; stars--)
+            UiText('$stars ★: ${profile.ratingBreakdown['$stars'] ?? 0}'),
+        ],
         if (profile.noShowDeclarations > 0) ...[
           const SizedBox(height: 12),
-          Text(
+          UiText(
             'Inasistencias declaradas por sus contrapartes: '
             '${profile.noShowDeclarations}',
             style: const TextStyle(color: upcxMuted, height: 1.4),
           ),
         ],
         const SizedBox(height: 28),
-        Text('Reseñas', style: Theme.of(context).textTheme.titleLarge),
+        UiText('Reseñas', style: Theme.of(context).textTheme.titleLarge),
         const SizedBox(height: 12),
-        if (profile.reviews.isEmpty)
-          const Text(
+        if (reviews.isEmpty)
+          const UiText(
             'Aún no tiene reseñas.',
             style: TextStyle(color: upcxMuted),
           )
         else
-          for (final review in profile.reviews)
+          for (final review in reviews)
             Padding(
               padding: const EdgeInsets.only(bottom: 12),
               child: _ReviewCard(review: review),
             ),
+        if (moreError != null) UiText(moreError!),
+        if (reviews.length < profile.reviewCount)
+          TextButton(
+            onPressed: loadingMore ? null : onMore,
+            child: UiText(loadingMore ? 'Cargando…' : 'Cargar más'),
+          ),
       ],
     );
   }
@@ -197,9 +266,9 @@ class _StatCard extends StatelessWidget {
       children: [
         Icon(icon, color: iconColor),
         const SizedBox(height: 10),
-        Text(value, style: displayStyle(size: 22)),
+        UiText(value, style: displayStyle(size: 22)),
         const SizedBox(height: 2),
-        Text(label, style: const TextStyle(color: upcxMuted, fontSize: 13)),
+        UiText(label, style: const TextStyle(color: upcxMuted, fontSize: 13)),
       ],
     ),
   );
