@@ -22,6 +22,7 @@ El túnel `adb reverse` hace que `127.0.0.1:8080` del teléfono llegue a la API 
 APK de depuración:
 
 ```bash
+# QA_API_ORIGIN debe contener la URL HTTPS real del recibo staging verificado.
 flutter build apk --debug --flavor qa --dart-define=API_URL=http://127.0.0.1:8080
 adb install -r build/app/outputs/flutter-apk/app-qa-debug.apk
 ```
@@ -87,13 +88,13 @@ El selector está en Acceso y Perfil. Español latinoamericano es el valor inici
 `qa` instala `pe.edu.upc.upcx_mobile.qa` con nombre **UPC-X QA**, separado de `prod` (`pe.edu.upc.upcx_mobile`). Para revisión remota se compila con el entorno HTTPS correspondiente:
 
 ```bash
-flutter build apk --debug --flavor qa --dart-define=API_URL=https://api-staging.upcx.tech
+flutter build apk --debug --flavor qa --dart-define=API_URL="$QA_API_ORIGIN"
 ```
 
 Una entrega QA o producción firmada requiere las cuatro variables de entorno `UPCX_KEYSTORE_PATH`, `UPCX_KEYSTORE_PASSWORD`, `UPCX_KEY_ALIAS` y `UPCX_KEY_PASSWORD`, suministradas por el titular o el almacén de secretos del CI. Una compilación release falla claramente si falta alguna; las claves y credenciales temporales están excluidas de Git.
 
 ```bash
-flutter build apk --release --flavor qa --dart-define=API_URL=https://api-staging.upcx.tech --build-number=2
+flutter build apk --release --flavor qa --dart-define=API_URL="$QA_API_ORIGIN" --build-number=2
 flutter build apk --release --flavor prod --dart-define=API_URL=https://api.upcx.tech --build-number=2
 ```
 
