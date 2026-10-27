@@ -563,26 +563,31 @@ class _SendButton extends StatelessWidget {
   final VoidCallback onPressed;
 
   @override
-  Widget build(BuildContext context) => SizedBox(
-    width: 52,
-    height: 52,
-    child: FilledButton(
-      style: FilledButton.styleFrom(
-        minimumSize: const Size(52, 52),
-        padding: EdgeInsets.zero,
-        shape: const CircleBorder(),
+  Widget build(BuildContext context) => Tooltip(
+    message: translate('Enviar'),
+    excludeFromSemantics: true,
+    child: SizedBox(
+      width: 52,
+      height: 52,
+      child: FilledButton(
+        style: FilledButton.styleFrom(
+          minimumSize: const Size(52, 52),
+          padding: EdgeInsets.zero,
+          shape: const CircleBorder(),
+        ),
+        onPressed: enabled ? onPressed : null,
+        child: sending
+            ? SizedBox(
+                width: 20,
+                height: 20,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: Colors.white,
+                  semanticsLabel: translate('Enviar'),
+                ),
+              )
+            : Icon(Icons.send, size: 20, semanticLabel: translate('Enviar')),
       ),
-      onPressed: enabled ? onPressed : null,
-      child: sending
-          ? const SizedBox(
-              width: 20,
-              height: 20,
-              child: CircularProgressIndicator(
-                strokeWidth: 2,
-                color: Colors.white,
-              ),
-            )
-          : const Icon(Icons.send, size: 20),
     ),
   );
 }
