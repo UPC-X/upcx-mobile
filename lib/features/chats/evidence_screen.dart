@@ -1,3 +1,5 @@
+import '../../core/l10n/locale_controller.dart';
+
 import 'dart:async';
 import 'dart:io';
 
@@ -130,19 +132,19 @@ class _EvidenceScreenState extends State<EvidenceScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('¿Adjuntar esta evidencia?'),
-        content: const Text(
+        title: const UiText('¿Adjuntar esta evidencia?'),
+        content: const UiText(
           'La otra persona podrá ver esta imagen. Revisa que no incluya '
           'información privada innecesaria.',
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Seguir revisando'),
+            child: const UiText('Seguir revisando'),
           ),
           FilledButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('Compartir evidencia'),
+            child: const UiText('Compartir evidencia'),
           ),
         ],
       ),
@@ -170,7 +172,7 @@ class _EvidenceScreenState extends State<EvidenceScreen> {
     });
     if (error == null) {
       ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('Evidencia adjuntada')));
+          .showSnackBar(const SnackBar(content: UiText('Evidencia adjuntada')));
     }
   }
 
@@ -178,19 +180,19 @@ class _EvidenceScreenState extends State<EvidenceScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('¿Confirmar que recibiste el pago?'),
-        content: const Text(
+        title: const UiText('¿Confirmar que recibiste el pago?'),
+        content: const UiText(
           'Confírmalo solo si el dinero ya llegó a tu cuenta. Es tu '
           'declaración, no una verificación de UPC-X, y no se puede deshacer.',
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Volver'),
+            child: const UiText('Volver'),
           ),
           FilledButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('Confirmar recepción'),
+            child: const UiText('Confirmar recepción'),
           ),
         ],
       ),
@@ -258,12 +260,12 @@ class _EvidenceScreenState extends State<EvidenceScreen> {
               child: Row(
                 children: [
                   IconButton(
-                    tooltip: 'Volver',
+                    tooltip: translate('Volver'),
                     onPressed: _close,
                     icon: const Icon(Icons.arrow_back),
                   ),
                   const SizedBox(width: 4),
-                  Text('Comprobante de pago', style: displayStyle(size: 22)),
+                  UiText('Comprobante de pago', style: displayStyle(size: 22)),
                 ],
               ),
             ),
@@ -271,7 +273,7 @@ class _EvidenceScreenState extends State<EvidenceScreen> {
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
                 children: [
-                  const Text(
+                  const UiText(
                     'El pago ocurre fuera de UPC-X. Adjuntar evidencia es '
                     'opcional: una imagen compartida no confirma el pago.',
                     style: TextStyle(color: upcxMuted, height: 1.4),
@@ -289,7 +291,7 @@ class _EvidenceScreenState extends State<EvidenceScreen> {
                       children: [
                         OutlinedButton(
                           onPressed: _close,
-                          child: const Text('Ver el acuerdo actual'),
+                          child: const UiText('Ver el acuerdo actual'),
                         ),
                       ],
                     ),
@@ -317,7 +319,7 @@ class _EvidenceScreenState extends State<EvidenceScreen> {
                     _form(),
                   if (_error != null) ...[
                     const SizedBox(height: 14),
-                    Text(
+                    UiText(
                       _error!,
                       style: const TextStyle(
                         color: upcxGranateDeep,
@@ -356,7 +358,7 @@ class _EvidenceScreenState extends State<EvidenceScreen> {
             children: [
               OutlinedButton(
                 onPressed: busy ? null : () => setState(_clearForm),
-                child: const Text('No corregir'),
+                child: const UiText('No corregir'),
               ),
             ],
           ),
@@ -366,7 +368,7 @@ class _EvidenceScreenState extends State<EvidenceScreen> {
           FilledButton.icon(
             onPressed: busy ? null : _pick,
             icon: const Icon(Icons.add_photo_alternate_outlined),
-            label: const Text('Seleccionar imagen'),
+            label: const UiText('Seleccionar imagen'),
           )
         else ...[
           ClipRRect(
@@ -376,33 +378,38 @@ class _EvidenceScreenState extends State<EvidenceScreen> {
               child: Image.file(
                 File(picked.path),
                 fit: BoxFit.contain,
-                semanticLabel: 'Vista previa de la imagen seleccionada',
+                semanticLabel: translate(
+                  'Vista previa de la imagen seleccionada',
+                ),
               ),
             ),
           ),
           TextButton(
             onPressed: busy ? null : () => setState(() => _picked = null),
-            child: const Text('Quitar imagen'),
+            child: const UiText('Quitar imagen'),
           ),
         ],
         const SizedBox(height: 16),
-        const Text(
+        const UiText(
           'Datos de la transferencia (opcional)',
           style: TextStyle(fontWeight: FontWeight.w800),
         ),
         const SizedBox(height: 4),
-        const Text(
+        const UiText(
           'Lo que declares acompaña la imagen; UPC-X no lo verifica.',
           style: TextStyle(color: upcxMuted, height: 1.4),
         ),
         const SizedBox(height: 12),
         DropdownButtonFormField<String?>(
           initialValue: _method,
-          decoration: const InputDecoration(labelText: 'Medio de pago'),
+          decoration: localizedInputDecoration(
+            context,
+            labelText: 'Medio de pago',
+          ),
           items: [
-            const DropdownMenuItem(value: null, child: Text('Sin indicar')),
+            const DropdownMenuItem(value: null, child: UiText('Sin indicar')),
             for (final entry in paymentMethods.entries)
-              DropdownMenuItem(value: entry.key, child: Text(entry.value)),
+              DropdownMenuItem(value: entry.key, child: UiText(entry.value)),
           ],
           onChanged: busy ? null : (value) => setState(() => _method = value),
         ),
@@ -410,7 +417,8 @@ class _EvidenceScreenState extends State<EvidenceScreen> {
         TextField(
           controller: _amount,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          decoration: InputDecoration(
+          decoration: localizedInputDecoration(
+            context,
             labelText: 'Importe en soles',
             prefixText: 'S/ ',
             errorText: _amountError,
@@ -420,7 +428,8 @@ class _EvidenceScreenState extends State<EvidenceScreen> {
         TextField(
           controller: _reference,
           maxLength: 4,
-          decoration: InputDecoration(
+          decoration: localizedInputDecoration(
+            context,
             labelText: 'Referencia',
             helperText: 'Los últimos 1 a 4 caracteres del número de operación.',
             helperMaxLines: 2,
@@ -430,7 +439,7 @@ class _EvidenceScreenState extends State<EvidenceScreen> {
         const SizedBox(height: 12),
         FilledButton(
           onPressed: picked == null || busy ? null : _share,
-          child: Text(busy ? 'Adjuntando...' : 'Compartir evidencia'),
+          child: UiText(busy ? 'Adjuntando...' : 'Compartir evidencia'),
         ),
       ],
     );
@@ -471,7 +480,7 @@ class _EvidenceScreenState extends State<EvidenceScreen> {
                   item.replacedBy == null) ...[
                 FilledButton(
                   onPressed: busy ? null : () => _markReceived(item),
-                  child: const Text('Confirmar recepción'),
+                  child: const UiText('Confirmar recepción'),
                 ),
                 OutlinedButton(
                   onPressed: busy
@@ -480,7 +489,7 @@ class _EvidenceScreenState extends State<EvidenceScreen> {
                           item,
                           detail?.counterpartName(me) ?? 'la otra persona',
                         ),
-                  child: const Text('Reportar discrepancia'),
+                  child: const UiText('Reportar discrepancia'),
                 ),
               ],
               if (canUpload &&
@@ -490,7 +499,7 @@ class _EvidenceScreenState extends State<EvidenceScreen> {
                   _replacing?.id != item.id)
                 OutlinedButton(
                   onPressed: busy ? null : () => _startCorrection(item),
-                  child: const Text('Corregir evidencia'),
+                  child: const UiText('Corregir evidencia'),
                 ),
             ],
           ),
@@ -548,7 +557,7 @@ class _EvidenceCard extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 10),
-          Text(
+          UiText(
             evidenceStatusLabel(evidence.status),
             style: TextStyle(
               fontWeight: FontWeight.w800,
@@ -560,8 +569,8 @@ class _EvidenceCard extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 4),
-          Text(
-            '${mine ? 'Enviado por ti' : 'Enviado por la otra persona'} · '
+          UiText(
+            '${translate(mine ? 'Enviado por ti' : 'Enviado por la otra persona')} · '
             '${formatDate(evidence.createdAt)} ${formatClock(evidence.createdAt)}',
             style: const TextStyle(color: upcxMuted, fontSize: 13),
           ),
@@ -571,15 +580,15 @@ class _EvidenceCard extends StatelessWidget {
           ],
           if (note != null && note.isNotEmpty) ...[
             const SizedBox(height: 4),
-            Text('Nota: $note', style: const TextStyle(height: 1.4)),
+            UiText('Nota: $note', style: const TextStyle(height: 1.4)),
           ],
           if (evidence.replacesId != null)
-            const Text(
+            const UiText(
               'Corrige una evidencia anterior.',
               style: TextStyle(color: upcxMuted, height: 1.4),
             ),
           if (evidence.replacedBy != null)
-            const Text(
+            const UiText(
               'Se corrigió con una evidencia más reciente.',
               style: TextStyle(color: upcxMuted, height: 1.4),
             ),

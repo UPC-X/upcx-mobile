@@ -86,6 +86,8 @@ class Meta {
     required this.conditions,
     required this.types,
     required this.suggestedMeetingPoints,
+    this.labels = const {},
+    this.meetingPointLabels = const {},
   });
 
   factory Meta.fromJson(Map<String, dynamic> json) {
@@ -97,6 +99,17 @@ class Meta {
       categories: _strings(json['categories']),
       conditions: _strings(json['conditions']),
       types: _strings(json['types']),
+      labels: {
+        for (final group in ['campuses', 'categories', 'conditions', 'types'])
+          for (final option in json['${group}_options'] as List? ?? [])
+            option['value'] as String: option['label'] as String,
+      },
+      meetingPointLabels: {
+        for (final options
+            in (json['suggested_meeting_point_options'] as Map? ?? {}).values)
+          for (final option in options as List)
+            option['value'] as String: option['label'] as String,
+      },
       suggestedMeetingPoints: {
         for (final entry in points.entries) entry.key: _strings(entry.value),
       },
@@ -108,6 +121,9 @@ class Meta {
   final List<String> conditions;
   final List<String> types;
   final Map<String, List<String>> suggestedMeetingPoints;
+  final Map<String, String> labels;
+  final Map<String, String> meetingPointLabels;
+  String label(String value) => labels[value] ?? value;
 
   static List<String> _strings(Object? value) {
     final list = value as List? ?? const [];
@@ -176,6 +192,8 @@ class PublicProfile {
     required this.noShowDeclarations,
     required this.reviews,
     this.activeListingsCount = 0,
+    this.completedDealsCount = 0,
+    this.ratingBreakdown = const {},
     this.campus,
     this.career,
     this.cycle,
@@ -192,6 +210,11 @@ class PublicProfile {
     salesCount: json['sales_count'] as int? ?? 0,
     noShowDeclarations: json['no_show_declarations'] as int? ?? 0,
     activeListingsCount: json['active_listings_count'] as int? ?? 0,
+    completedDealsCount: json['completed_deals_count'] as int? ?? 0,
+    ratingBreakdown: {
+      for (final entry in (json['rating_breakdown'] as Map? ?? {}).entries)
+        entry.key.toString(): (entry.value as num).toInt(),
+    },
     reviews: [
       for (final review in json['reviews'] as List)
         PublicReview.fromJson(Map<String, dynamic>.from(review as Map)),
@@ -207,6 +230,10 @@ class PublicProfile {
   final int reviewCount;
   final int salesCount;
   final int activeListingsCount;
+  final int completedDealsCount;
+  final Map<String, int> ratingBreakdown;
+  int get positiveReviews =>
+      (ratingBreakdown['4'] ?? 0) + (ratingBreakdown['5'] ?? 0);
 
   /// No-shows that counterparts reported about this student.
   final int noShowDeclarations;

@@ -3,13 +3,21 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 
 class ApiException implements Exception {
-  ApiException(this.message, this.status, [this.code]);
+  ApiException(
+    this.message,
+    this.status, [
+    this.code,
+    this.retryAfterSeconds,
+    this.requestId,
+  ]);
 
   final String message;
   final int status;
 
   /// Stable error code of the API, such as `deal.terms_changed`.
   final String? code;
+  final int? retryAfterSeconds;
+  final String? requestId;
 
   @override
   String toString() => message;
@@ -32,9 +40,18 @@ class ApiResponse {
   }
 }
 
-String userMessage(Object error) => error is ApiException
-    ? error.message
-    : 'No se pudo conectar. Revisa tu conexión e inténtalo otra vez.';
+String userMessage(Object error) {
+  if (error is! ApiException) {
+    return 'No se pudo conectar. Revisa tu conexión e inténtalo otra vez.';
+  }
+  return [
+    error.message,
+    if (error.retryAfterSeconds case final seconds? when seconds > 0)
+      'Reintenta en $seconds s.',
+    if (error.status >= 500 && error.requestId != null)
+      'Código para soporte: ${error.requestId}',
+  ].join('\n');
+}
 
 class UpcxApi {
   UpcxApi({
@@ -48,11 +65,12 @@ class UpcxApi {
   final String baseUrl;
   final http.Client client;
   String? token;
+  String language = 'es-419';
   void Function()? onUnauthorized;
 
   Map<String, String> get headers => {
     'X-UPCX-Client': 'mobile',
-    'Accept-Language': 'es-419',
+    'Accept-Language': language,
     if (token != null) 'Authorization': 'Bearer $token',
   };
 
@@ -86,6 +104,8 @@ class UpcxApi {
         _message(data, response.statusCode, 'Solicitud rechazada.'),
         response.statusCode,
         _code(data),
+        _retryAfter(response),
+        ApiResponse(null, response.headers).header('X-Request-Id'),
       );
     }
     return ApiResponse(data, response.headers);
@@ -123,6 +143,8 @@ class UpcxApi {
         _message(data, response.statusCode, 'No se pudo subir el archivo.'),
         response.statusCode,
         _code(data),
+        _retryAfter(response),
+        ApiResponse(null, response.headers).header('X-Request-Id'),
       );
     }
     return Map<String, dynamic>.from(data as Map);
@@ -151,6 +173,13 @@ class UpcxApi {
 
   static String? _code(dynamic data) =>
       data is Map && data['code'] is String ? data['code'] as String : null;
+
+  static int? _retryAfter(http.Response response) {
+    final value = int.tryParse(
+      ApiResponse(null, response.headers).header('Retry-After') ?? '',
+    );
+    return value != null && value >= 0 ? value : null;
+  }
 
   static String _message(dynamic data, int status, String fallback) {
     if (data is Map && data['message'] is String) {

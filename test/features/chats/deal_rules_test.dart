@@ -100,4 +100,27 @@ void main() {
       'Cancelado por ti',
     );
   });
+
+  test('an expired deal is attributed to UPC-X and says why it closed', () {
+    final expired = Deal.fromJson(
+      dealJson(
+        status: 'cancelled',
+        events: [
+          {...eventJson('expired'), 'actor_id': null},
+        ],
+      ),
+    );
+    final cancelled = Deal.fromJson(
+      dealJson(status: 'cancelled', events: [eventJson('cancelled')]),
+    );
+
+    expect(
+      dealEventLabel(expired.events.single, (id) => 'Ana'),
+      'Cancelado automáticamente por vencimiento',
+    );
+    expect(dealOutcome(expired), 'Venció sin confirmaciones');
+    expect(expiryText(expired), contains('siete días'));
+    expect(dealOutcome(cancelled), 'Cancelado');
+    expect(expiryText(cancelled), isNull);
+  });
 }

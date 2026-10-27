@@ -1,3 +1,5 @@
+import '../../core/l10n/locale_controller.dart';
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
@@ -188,7 +190,7 @@ class _DealScreenState extends State<DealScreen> {
               child: Row(
                 children: [
                   IconButton(
-                    tooltip: 'Volver',
+                    tooltip: translate('Volver'),
                     onPressed: _close,
                     icon: const Icon(Icons.arrow_back),
                   ),
@@ -225,7 +227,7 @@ class _DealScreenState extends State<DealScreen> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
       children: [
-        Text(
+        UiText(
           deal == null
               ? 'Acordar encuentro'
               : !open
@@ -236,7 +238,7 @@ class _DealScreenState extends State<DealScreen> {
           style: displayStyle(size: 26),
         ),
         const SizedBox(height: 6),
-        const Text(
+        const UiText(
           'Elijan lugar, fecha y hora. El encuentro debe ser en el campus del aviso.',
           style: TextStyle(color: upcxMuted, height: 1.4),
         ),
@@ -281,6 +283,7 @@ class _DealScreenState extends State<DealScreen> {
             ),
             const SizedBox(height: 20),
           ],
+          const CampusNotice(),
           _CampusBox(campus: detail.campus),
           const SizedBox(height: 20),
           FutureBuilder<Meta>(
@@ -300,7 +303,9 @@ class _DealScreenState extends State<DealScreen> {
                   children: [
                     for (final point in points)
                       ActionChip(
-                        label: Text(point),
+                        label: UiText(
+                          snapshot.data?.meetingPointLabels[point] ?? point,
+                        ),
                         onPressed: () => setState(() => _point.text = point),
                       ),
                   ],
@@ -309,11 +314,15 @@ class _DealScreenState extends State<DealScreen> {
             },
           ),
           _Label('Lugar del encuentro'),
+          const UiText(
+            'Puntos sugeridos por UPC-X; no cuentan con validación oficial de la universidad.',
+          ),
           TextField(
             controller: _point,
             maxLength: 200,
             textCapitalization: TextCapitalization.sentences,
-            decoration: const InputDecoration(
+            decoration: localizedInputDecoration(
+              context,
               hintText: 'Ej. Biblioteca, piso 2',
               counterText: '',
             ),
@@ -326,7 +335,7 @@ class _DealScreenState extends State<DealScreen> {
                 child: OutlinedButton.icon(
                   onPressed: _pickDate,
                   icon: const Icon(Icons.calendar_today_outlined, size: 18),
-                  label: Text(_when == null ? 'Fecha' : formatDate(_when!)),
+                  label: UiText(_when == null ? 'Fecha' : formatDate(_when!)),
                 ),
               ),
               const SizedBox(width: 12),
@@ -334,7 +343,7 @@ class _DealScreenState extends State<DealScreen> {
                 child: OutlinedButton.icon(
                   onPressed: _pickTime,
                   icon: const Icon(Icons.schedule, size: 18),
-                  label: Text(_when == null ? 'Hora' : formatClock(_when!)),
+                  label: UiText(_when == null ? 'Hora' : formatClock(_when!)),
                 ),
               ),
             ],
@@ -344,11 +353,11 @@ class _DealScreenState extends State<DealScreen> {
           TextField(
             controller: _price,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            decoration: const InputDecoration(prefixText: 'S/ '),
+            decoration: localizedInputDecoration(context, prefixText: 'S/ '),
           ),
           if (_error != null) ...[
             const SizedBox(height: 14),
-            Text(
+            UiText(
               _error!,
               style: const TextStyle(color: upcxGranateDeep, height: 1.4),
             ),
@@ -356,7 +365,7 @@ class _DealScreenState extends State<DealScreen> {
           const SizedBox(height: 24),
           FilledButton(
             onPressed: _controller.acting ? null : () => _submit(detail),
-            child: Text(
+            child: UiText(
               _controller.acting
                   ? 'Enviando...'
                   : open
@@ -387,7 +396,7 @@ class _CampusBox extends StatelessWidget {
         const Icon(Icons.place_outlined, color: upcxGranate),
         const SizedBox(width: 12),
         Expanded(
-          child: Text(
+          child: UiText(
             'Campus del aviso: $campus',
             style: const TextStyle(fontWeight: FontWeight.w700),
           ),
@@ -405,6 +414,6 @@ class _Label extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.only(bottom: 8),
-    child: Text(text, style: const TextStyle(fontWeight: FontWeight.w700)),
+    child: UiText(text, style: const TextStyle(fontWeight: FontWeight.w700)),
   );
 }

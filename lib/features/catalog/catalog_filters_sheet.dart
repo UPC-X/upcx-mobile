@@ -1,3 +1,5 @@
+import '../../core/l10n/locale_controller.dart';
+
 import 'package:flutter/material.dart';
 
 import '../../core/models/models.dart';
@@ -95,12 +97,12 @@ class _CatalogFiltersSheetState extends State<CatalogFiltersSheet> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Filtros', style: Theme.of(context).textTheme.headlineSmall),
+            UiText('Filtros', style: Theme.of(context).textTheme.headlineSmall),
             const SizedBox(height: 20),
             if (meta == null)
               const Padding(
                 padding: EdgeInsets.only(bottom: 20),
-                child: Text(
+                child: UiText(
                   'Campus, categoría, condición y tipo no están disponibles por ahora.',
                   style: TextStyle(color: upcxMuted, height: 1.4),
                 ),
@@ -109,6 +111,7 @@ class _CatalogFiltersSheetState extends State<CatalogFiltersSheet> {
               _ChoiceGroup(
                 title: 'Campus',
                 options: meta.campuses,
+                labelOf: meta.label,
                 selected: _campus,
                 onSelected: (value) => setState(() => _campus = value),
               ),
@@ -116,6 +119,7 @@ class _CatalogFiltersSheetState extends State<CatalogFiltersSheet> {
               _ChoiceGroup(
                 title: 'Categoría',
                 options: meta.categories,
+                labelOf: meta.label,
                 selected: _category,
                 onSelected: (value) => setState(() => _category = value),
               ),
@@ -123,6 +127,7 @@ class _CatalogFiltersSheetState extends State<CatalogFiltersSheet> {
               _ChoiceGroup(
                 title: 'Condición',
                 options: meta.conditions,
+                labelOf: meta.label,
                 selected: _condition,
                 onSelected: (value) => setState(() => _condition = value),
               ),
@@ -130,13 +135,14 @@ class _CatalogFiltersSheetState extends State<CatalogFiltersSheet> {
               _ChoiceGroup(
                 title: 'Tipo',
                 options: meta.types,
-                labelOf: listingTypeLabel,
+                labelOf: (value) =>
+                    meta.labels[value] ?? listingTypeLabel(value),
                 selected: _type,
                 onSelected: (value) => setState(() => _type = value),
               ),
               const SizedBox(height: 20),
             ],
-            const Text(
+            const UiText(
               'Precio (S/)',
               style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
             ),
@@ -149,7 +155,10 @@ class _CatalogFiltersSheetState extends State<CatalogFiltersSheet> {
                     keyboardType: const TextInputType.numberWithOptions(
                       decimal: true,
                     ),
-                    decoration: const InputDecoration(labelText: 'Mínimo'),
+                    decoration: localizedInputDecoration(
+                      context,
+                      labelText: 'Mínimo',
+                    ),
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -159,14 +168,17 @@ class _CatalogFiltersSheetState extends State<CatalogFiltersSheet> {
                     keyboardType: const TextInputType.numberWithOptions(
                       decimal: true,
                     ),
-                    decoration: const InputDecoration(labelText: 'Máximo'),
+                    decoration: localizedInputDecoration(
+                      context,
+                      labelText: 'Máximo',
+                    ),
                   ),
                 ),
               ],
             ),
             if (_priceError != null) ...[
               const SizedBox(height: 8),
-              Text(
+              UiText(
                 _priceError!,
                 style: const TextStyle(color: upcxGranateDeep),
               ),
@@ -183,12 +195,12 @@ class _CatalogFiltersSheetState extends State<CatalogFiltersSheet> {
             const SizedBox(height: 28),
             Row(
               children: [
-                TextButton(onPressed: _clear, child: const Text('Limpiar')),
+                TextButton(onPressed: _clear, child: const UiText('Limpiar')),
                 const SizedBox(width: 12),
                 Expanded(
                   child: FilledButton(
                     onPressed: _apply,
-                    child: const Text('Ver resultados'),
+                    child: const UiText('Ver resultados'),
                   ),
                 ),
               ],
@@ -223,7 +235,7 @@ class _ChoiceGroup extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
+        UiText(
           title,
           style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
         ),
@@ -234,7 +246,7 @@ class _ChoiceGroup extends StatelessWidget {
           children: [
             for (final value in values)
               ChoiceChip(
-                label: Text(
+                label: UiText(
                   value.isEmpty ? 'Todos' : (labelOf?.call(value) ?? value),
                 ),
                 selected: selected == value,

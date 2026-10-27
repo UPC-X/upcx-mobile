@@ -49,3 +49,9 @@ app.*.map.json
 
 # Kotlin compiler cache
 android/.kotlin/
+
+# Signing keys and ephemeral workload identity credentials
+key.properties
+*.jks
+*.keystore
+gha-creds-*.json

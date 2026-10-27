@@ -1,8 +1,11 @@
+import '../../core/l10n/locale_controller.dart';
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/models/models.dart';
+import '../../core/l10n/language_selector.dart';
 import '../../core/session/session_controller.dart';
 import '../../core/theme/upcx_theme.dart';
 import '../../core/widgets/upcx_widgets.dart';
@@ -10,7 +13,6 @@ import '../notifications/notifications_screen.dart';
 
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key});
-
   @override
   Widget build(BuildContext context) {
     final me = context.select<SessionController, Profile?>(
@@ -30,7 +32,7 @@ class ProfileScreen extends StatelessWidget {
         children: [
           Row(
             children: [
-              Expanded(child: Text('Perfil', style: displayStyle(size: 28))),
+              Expanded(child: UiText('Perfil', style: displayStyle(size: 28))),
               const NotificationsButton(),
             ],
           ),
@@ -73,26 +75,46 @@ class ProfileScreen extends StatelessWidget {
             const SizedBox(height: 24),
           ],
           OutlinedButton.icon(
+            onPressed: () => context.push('/perfil/editar'),
+            icon: const Icon(Icons.edit_outlined),
+            label: const UiText('Editar perfil'),
+          ),
+          const SizedBox(height: 12),
+          OutlinedButton.icon(
+            onPressed: () => context.push('/reputacion'),
+            icon: const Icon(Icons.star_outline),
+            label: const UiText('Mi reputación'),
+          ),
+          const SizedBox(height: 12),
+          OutlinedButton.icon(
+            onPressed: () => context.push('/historial'),
+            icon: const Icon(Icons.history),
+            label: const UiText('Historial de compras y ventas'),
+          ),
+          const SizedBox(height: 12),
+          const LanguageSelector(),
+          const SizedBox(height: 12),
+          OutlinedButton.icon(
             onPressed: () => context.push('/notificaciones'),
             icon: const Icon(Icons.notifications_outlined),
-            label: const Text('Notificaciones'),
+            label: const UiText('Notificaciones'),
           ),
           const SizedBox(height: 12),
           OutlinedButton.icon(
             onPressed: () => context.push('/mis-avisos'),
             icon: const Icon(Icons.inventory_2_outlined),
-            label: const Text('Mis avisos'),
+            label: const UiText('Mis avisos'),
           ),
           const SizedBox(height: 12),
           OutlinedButton.icon(
-            onPressed: () => context.push('/soporte'),
+            onPressed: () => context.push('/soporte/historial'),
             icon: const Icon(Icons.support_agent_outlined),
-            label: const Text('Soporte'),
+            label: const UiText('Soporte'),
           ),
           const SizedBox(height: 12),
           OutlinedButton(
             onPressed: () => _confirmSignOut(context),
-            child: const Text('Cerrar sesión'),
+            child: const UiText('Cerrar sesión'),
           ),
         ],
       ),
@@ -103,18 +125,18 @@ class ProfileScreen extends StatelessWidget {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('¿Cerrar sesión?'),
-        content: const Text(
+        title: const UiText('¿Cerrar sesión?'),
+        content: const UiText(
           'Para volver a entrar necesitarás un nuevo código enviado a tu correo.',
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Cancelar'),
+            child: const UiText('Cancelar'),
           ),
           FilledButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('Cerrar sesión'),
+            child: const UiText('Cerrar sesión'),
           ),
         ],
       ),

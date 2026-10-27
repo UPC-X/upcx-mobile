@@ -1,3 +1,5 @@
+import '../../core/l10n/locale_controller.dart';
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -63,7 +65,7 @@ class _ListingDetailScreenState extends State<ListingDetailScreen> {
                 Align(
                   alignment: Alignment.centerLeft,
                   child: IconButton(
-                    tooltip: 'Volver',
+                    tooltip: translate('Volver'),
                     onPressed: _back,
                     icon: const Icon(Icons.arrow_back),
                   ),
@@ -128,7 +130,7 @@ class _DetailView extends StatelessWidget {
                           children: [
                             _RoundButton(
                               icon: Icons.arrow_back,
-                              tooltip: 'Volver',
+                              tooltip: translate('Volver'),
                               onPressed: onBack,
                             ),
                             const Spacer(),
@@ -136,9 +138,11 @@ class _DetailView extends StatelessWidget {
                               icon: isSaved
                                   ? Icons.favorite
                                   : Icons.favorite_border,
-                              tooltip: isSaved
-                                  ? 'Quitar de guardados'
-                                  : 'Guardar aviso',
+                              tooltip: translate(
+                                isSaved
+                                    ? 'Quitar de guardados'
+                                    : 'Guardar aviso',
+                              ),
                               color: upcxGranate,
                               onPressed: () => toggleSaved(context, listing),
                             ),
@@ -186,7 +190,7 @@ class _Content extends StatelessWidget {
           children: [
             StatusChip(status: listing.status),
             const Spacer(),
-            Text(
+            UiText(
               listing.typeLabel,
               style: const TextStyle(
                 color: upcxMuted,
@@ -198,7 +202,7 @@ class _Content extends StatelessWidget {
         const SizedBox(height: 14),
         Text(listing.title, style: displayStyle(size: 26)),
         const SizedBox(height: 8),
-        Text(
+        UiText(
           formatPrice(listing.price),
           style: displayStyle(size: 30, color: upcxGranate),
         ),
@@ -229,7 +233,7 @@ class _Content extends StatelessWidget {
           ),
         ],
         const SizedBox(height: 24),
-        Text('Descripción', style: Theme.of(context).textTheme.titleMedium),
+        UiText('Descripción', style: Theme.of(context).textTheme.titleMedium),
         const SizedBox(height: 8),
         Text(listing.description, style: const TextStyle(height: 1.5)),
         const SizedBox(height: 24),
@@ -242,7 +246,7 @@ class _Content extends StatelessWidget {
             alignment: Alignment.centerLeft,
             child: TextButton(
               onPressed: () => _report(context, listing),
-              child: const Text('Reportar aviso'),
+              child: const UiText('Reportar aviso'),
             ),
           ),
         ],
@@ -275,14 +279,14 @@ class _BottomBar extends StatelessWidget {
         child: isMine
             ? OutlinedButton(
                 onPressed: () => context.push('/aviso/${listing.id}/editar'),
-                child: const Text('Editar aviso'),
+                child: const UiText('Editar aviso'),
               )
             : Row(
                 children: [
                   Expanded(
                     child: OutlinedButton(
                       onPressed: () => toggleSaved(context, listing),
-                      child: Text(isSaved ? 'Guardado' : 'Guardar aviso'),
+                      child: UiText(isSaved ? 'Guardado' : 'Guardar aviso'),
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -291,7 +295,7 @@ class _BottomBar extends StatelessWidget {
                       onPressed: listing.isAvailable
                           ? () => _contact(context)
                           : null,
-                      child: Text(
+                      child: UiText(
                         listing.isAvailable
                             ? 'Contactar a ${firstName(listing.sellerName)}'
                             : listingStatusLabel(listing.status),
@@ -322,7 +326,7 @@ class _BottomBar extends StatelessWidget {
         unawaited(context.read<InboxController>().refresh());
       }
     } catch (error) {
-      messenger.showSnackBar(SnackBar(content: Text(userMessage(error))));
+      messenger.showSnackBar(SnackBar(content: UiText(userMessage(error))));
     }
   }
 }
@@ -382,8 +386,8 @@ class _TipBox extends StatelessWidget {
         Icon(Icons.shield_outlined, color: upcxTeal),
         SizedBox(width: 12),
         Expanded(
-          child: Text(
-            'Acuerda el encuentro en un punto público del campus y revisa el producto antes de pagar.',
+          child: UiText(
+            'Pacta siempre en zonas concurridas de la sede y paga al recibir el producto.',
             style: TextStyle(color: upcxInk, height: 1.4),
           ),
         ),
@@ -408,7 +412,9 @@ Future<void> _report(BuildContext context, Listing listing) async {
   if (sent != null && context.mounted) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text('Recibimos el reporte $sent. El aviso sigue disponible.'),
+        content: UiText(
+          'Recibimos el reporte $sent. El aviso sigue disponible.',
+        ),
       ),
     );
   }
@@ -462,16 +468,16 @@ class _ReportDialogState extends State<_ReportDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-    title: const Text('Reportar este aviso'),
+    title: const UiText('Reportar este aviso'),
     content: Column(
       mainAxisSize: MainAxisSize.min,
       children: [
         DropdownButtonFormField<String>(
           initialValue: _reason,
-          decoration: const InputDecoration(labelText: 'Motivo'),
+          decoration: localizedInputDecoration(context, labelText: 'Motivo'),
           items: [
             for (final entry in reportReasons.entries)
-              DropdownMenuItem(value: entry.key, child: Text(entry.value)),
+              DropdownMenuItem(value: entry.key, child: UiText(entry.value)),
           ],
           onChanged: _sending
               ? null
@@ -483,22 +489,25 @@ class _ReportDialogState extends State<_ReportDialog> {
           maxLength: 1000,
           minLines: 2,
           maxLines: 4,
-          decoration: const InputDecoration(labelText: 'Detalle (opcional)'),
+          decoration: localizedInputDecoration(
+            context,
+            labelText: 'Detalle (opcional)',
+          ),
         ),
         if (_error != null) ...[
           const SizedBox(height: 8),
-          Text(_error!, style: const TextStyle(color: upcxGranate)),
+          UiText(_error!, style: const TextStyle(color: upcxGranate)),
         ],
       ],
     ),
     actions: [
       TextButton(
         onPressed: _sending ? null : () => Navigator.of(context).pop(),
-        child: const Text('Cancelar'),
+        child: const UiText('Cancelar'),
       ),
       FilledButton(
         onPressed: _sending ? null : _send,
-        child: Text(_sending ? 'Enviando…' : 'Enviar reporte'),
+        child: UiText(_sending ? 'Enviando…' : 'Enviar reporte'),
       ),
     ],
   );
@@ -516,7 +525,7 @@ class _Notice extends StatelessWidget {
       color: upcxSand,
       borderRadius: BorderRadius.circular(14),
     ),
-    child: Text(message, style: const TextStyle(height: 1.4)),
+    child: UiText(message, style: const TextStyle(height: 1.4)),
   );
 }
 
@@ -538,7 +547,7 @@ class _InfoPill extends StatelessWidget {
       children: [
         Icon(icon, size: 16, color: upcxMuted),
         const SizedBox(width: 6),
-        Text(
+        UiText(
           label,
           style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
         ),
@@ -565,7 +574,7 @@ class _RoundButton extends StatelessWidget {
     color: Colors.white,
     shape: const CircleBorder(),
     child: IconButton(
-      tooltip: tooltip,
+      tooltip: translate(tooltip),
       onPressed: onPressed,
       icon: Icon(icon, color: color),
     ),

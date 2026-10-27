@@ -42,7 +42,8 @@ class ChatMessage {
 }
 
 /// A step of a deal (DealEvent): proposed, revised, accepted, confirmed,
-/// cancelled or no_show_reported. A cancellation may carry its reason.
+/// cancelled, no_show_reported or expired. A cancellation may carry its
+/// reason; expired has no actor because UPC-X takes it.
 class DealEvent {
   const DealEvent({
     required this.id,

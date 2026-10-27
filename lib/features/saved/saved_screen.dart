@@ -1,3 +1,5 @@
+import '../../core/l10n/locale_controller.dart';
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -35,14 +37,14 @@ class _SavedScreenState extends State<SavedScreen> {
     final index = saved.items.indexWhere((item) => item.id == listing.id);
     final error = await saved.remove(listing);
     if (error != null) {
-      messenger.showSnackBar(SnackBar(content: Text(error)));
+      messenger.showSnackBar(SnackBar(content: UiText(error)));
       return;
     }
     messenger
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
-          content: const Text('Quitado de guardados'),
+          content: const UiText('Quitado de guardados'),
           action: SnackBarAction(
             label: 'Deshacer',
             onPressed: () => unawaited(_undo(saved, messenger, listing, index)),
@@ -59,7 +61,7 @@ class _SavedScreenState extends State<SavedScreen> {
   ) async {
     final error = await saved.save(listing, index: index < 0 ? 0 : index);
     if (error != null) {
-      messenger.showSnackBar(SnackBar(content: Text(error)));
+      messenger.showSnackBar(SnackBar(content: UiText(error)));
     }
   }
 
@@ -75,9 +77,9 @@ class _SavedScreenState extends State<SavedScreen> {
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
           children: [
-            Text('Guardados', style: displayStyle(size: 28)),
+            UiText('Guardados', style: displayStyle(size: 28)),
             const SizedBox(height: 4),
-            Text(
+            UiText(
               count == 0
                   ? 'Tus avisos favoritos'
                   : count == 1
@@ -92,10 +94,10 @@ class _SavedScreenState extends State<SavedScreen> {
                 onPressed: saved.loadingMore || saved.loading
                     ? null
                     : saved.loadMore,
-                child: Text(saved.loadingMore ? 'Cargando…' : 'Cargar más'),
+                child: UiText(saved.loadingMore ? 'Cargando…' : 'Cargar más'),
               ),
             if (saved.error != null && saved.items.isNotEmpty)
-              Text(saved.error!, style: const TextStyle(color: upcxGranate)),
+              UiText(saved.error!, style: const TextStyle(color: upcxGranate)),
           ],
         ),
       ),
@@ -192,7 +194,7 @@ class _SavedRow extends StatelessWidget {
                       style: Theme.of(context).textTheme.titleMedium,
                     ),
                     const SizedBox(height: 4),
-                    Text(
+                    UiText(
                       formatPrice(listing.price),
                       style: displayStyle(size: 18),
                     ),
@@ -203,7 +205,7 @@ class _SavedRow extends StatelessWidget {
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         StatusChip(status: listing.status),
-                        Text(
+                        UiText(
                           listing.campus,
                           style: const TextStyle(
                             color: upcxMuted,
@@ -216,7 +218,7 @@ class _SavedRow extends StatelessWidget {
                 ),
               ),
               IconButton(
-                tooltip: 'Quitar de guardados',
+                tooltip: translate('Quitar de guardados'),
                 onPressed: onRemove,
                 icon: const Icon(Icons.favorite, color: upcxGranate),
               ),

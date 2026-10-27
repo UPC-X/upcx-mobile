@@ -1,3 +1,5 @@
+import '../../core/l10n/locale_controller.dart';
+
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -48,13 +50,13 @@ class PublishPhotos extends StatelessWidget {
         ],
       ),
       const SizedBox(height: 10),
-      Text(
+      UiText(
         'La primera foto es la portada. Puedes subir hasta $maxPhotos.',
         style: const TextStyle(color: upcxMuted, fontSize: 13),
       ),
       if (error != null) ...[
         const SizedBox(height: 10),
-        Text(
+        UiText(
           error!,
           style: const TextStyle(color: upcxGranateDeep, height: 1.4),
         ),
@@ -99,7 +101,7 @@ class _PhotoTile extends StatelessWidget {
                 color: Colors.white,
                 shape: const CircleBorder(),
                 child: IconButton(
-                  tooltip: 'Quitar foto',
+                  tooltip: translate('Quitar foto'),
                   visualDensity: VisualDensity.compact,
                   onPressed: onRemove,
                   icon: const Icon(Icons.close, size: 18),
@@ -138,7 +140,7 @@ class _Band extends StatelessWidget {
     height: 26,
     alignment: Alignment.center,
     color: color.withValues(alpha: 0.88),
-    child: Text(
+    child: UiText(
       label,
       style: const TextStyle(
         color: Colors.white,
@@ -169,7 +171,7 @@ class _AddTile extends StatelessWidget {
           children: [
             Icon(Icons.add_a_photo_outlined, color: upcxGranate, size: 28),
             SizedBox(height: 6),
-            Text(
+            UiText(
               'Agregar',
               style: TextStyle(
                 color: upcxGranate,
