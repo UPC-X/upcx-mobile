@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 
 import 'core/api/token_store.dart';
 import 'core/api/upcx_api.dart';
+import 'core/l10n/locale_controller.dart';
 import 'core/router/app_router.dart';
 import 'core/session/saved_controller.dart';
 import 'core/session/session_controller.dart';
@@ -14,16 +15,23 @@ import 'core/theme/upcx_theme.dart';
 import 'features/chats/inbox_controller.dart';
 
 class UpcxApp extends StatefulWidget {
-  const UpcxApp({super.key, required this.api, required this.tokens});
+  const UpcxApp({
+    super.key,
+    required this.api,
+    required this.tokens,
+    this.locales,
+  });
 
   final UpcxApi api;
   final TokenStore tokens;
+  final LocaleController? locales;
 
   @override
   State<UpcxApp> createState() => _UpcxAppState();
 }
 
 class _UpcxAppState extends State<UpcxApp> {
+  late final locales = widget.locales ?? LocaleController();
   late final session = SessionController(
     api: widget.api,
     tokens: widget.tokens,
@@ -36,8 +44,17 @@ class _UpcxAppState extends State<UpcxApp> {
   @override
   void initState() {
     super.initState();
+    locales.addListener(_onLocaleChanged);
+    unawaited(locales.restore());
     session.addListener(_onSessionChanged);
     unawaited(session.restore());
+  }
+
+  void _onLocaleChanged() {
+    widget.api.language = locales.locale.languageCode == 'en'
+        ? 'en-US'
+        : 'es-419';
+    if (mounted) setState(() {});
   }
 
   void _onSessionChanged() {
@@ -50,6 +67,8 @@ class _UpcxAppState extends State<UpcxApp> {
 
   @override
   void dispose() {
+    locales.removeListener(_onLocaleChanged);
+    if (widget.locales == null) locales.dispose();
     session.removeListener(_onSessionChanged);
     router.dispose();
     saved.dispose();
@@ -64,6 +83,7 @@ class _UpcxAppState extends State<UpcxApp> {
   Widget build(BuildContext context) => MultiProvider(
     providers: [
       Provider<UpcxApi>.value(value: widget.api),
+      ChangeNotifierProvider<LocaleController>.value(value: locales),
       ChangeNotifierProvider<SessionController>.value(value: session),
       ChangeNotifierProvider<SavedController>.value(value: saved),
       ChangeNotifierProvider<InboxController>.value(value: inbox),
@@ -72,8 +92,8 @@ class _UpcxAppState extends State<UpcxApp> {
     child: MaterialApp.router(
       title: 'UPC-X',
       debugShowCheckedModeBanner: false,
-      locale: const Locale('es', '419'),
-      supportedLocales: const [Locale('es', '419')],
+      locale: locales.locale,
+      supportedLocales: const [Locale('es', '419'), Locale('en', 'US')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       theme: buildUpcxTheme(),
       routerConfig: router,

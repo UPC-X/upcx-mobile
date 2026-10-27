@@ -1,3 +1,5 @@
+import '../../core/l10n/locale_controller.dart';
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -22,13 +24,13 @@ class NotificationsButton extends StatelessWidget {
       (summary) => summary.value.unreadNotifications,
     );
     return IconButton(
-      tooltip: count == 0
-          ? 'Notificaciones'
-          : 'Notificaciones: $count sin leer',
+      tooltip: translate(
+        count == 0 ? 'Notificaciones' : 'Notificaciones: $count sin leer',
+      ),
       onPressed: () => context.push('/notificaciones'),
       icon: Badge(
         isLabelVisible: count > 0,
-        label: Text(count > 99 ? '99+' : '$count'),
+        label: UiText(count > 99 ? '99+' : '$count'),
         child: const Icon(Icons.notifications_outlined),
       ),
     );
@@ -100,7 +102,7 @@ class _NotificationsViewState extends State<_NotificationsView>
     final messenger = ScaffoldMessenger.of(context);
     final error = await controller.markRead(item: item);
     if (error != null) {
-      messenger.showSnackBar(SnackBar(content: Text(error)));
+      messenger.showSnackBar(SnackBar(content: UiText(error)));
     }
   }
 
@@ -122,7 +124,7 @@ class _NotificationsViewState extends State<_NotificationsView>
       (summary) => summary.value.unreadNotifications,
     );
     return Scaffold(
-      appBar: AppBar(title: const Text('Notificaciones')),
+      appBar: AppBar(title: const UiText('Notificaciones')),
       body: RefreshIndicator(
         onRefresh: controller.load,
         child: ListView(
@@ -132,7 +134,7 @@ class _NotificationsViewState extends State<_NotificationsView>
             Row(
               children: [
                 Expanded(
-                  child: Text(
+                  child: UiText(
                     unread == 0 ? 'Estás al día' : '$unread sin leer',
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
@@ -141,7 +143,7 @@ class _NotificationsViewState extends State<_NotificationsView>
                   onPressed: unread == 0 || controller.marking
                       ? null
                       : () => _markRead(),
-                  child: const Text('Marcar todas leídas'),
+                  child: const UiText('Marcar todas leídas'),
                 ),
               ],
             ),
@@ -173,7 +175,7 @@ class _NotificationsViewState extends State<_NotificationsView>
                     'comprobantes y reseñas. Los mensajes están en Chats.',
               )
             else ...[
-              Text(
+              UiText(
                 countLabel(controller.total, 'notificación', 'notificaciones'),
                 style: const TextStyle(color: upcxMuted),
               ),
@@ -195,7 +197,7 @@ class _NotificationsViewState extends State<_NotificationsView>
                             : Icons.event_outlined,
                         color: upcxGranate,
                       ),
-                      title: Text(
+                      title: UiText(
                         item.title,
                         style: TextStyle(
                           fontWeight: item.isUnread
@@ -232,12 +234,12 @@ class _NotificationsViewState extends State<_NotificationsView>
                   onPressed: controller.loadingMore || controller.loading
                       ? null
                       : controller.loadMore,
-                  child: Text(
+                  child: UiText(
                     controller.loadingMore ? 'Cargando…' : 'Cargar más',
                   ),
                 ),
               if (controller.error != null)
-                Text(
+                UiText(
                   controller.error!,
                   style: const TextStyle(color: upcxGranate),
                 ),

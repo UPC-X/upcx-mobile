@@ -1,3 +1,5 @@
+import '../../core/l10n/locale_controller.dart';
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -139,9 +141,9 @@ class _VerifyCodeScreenState extends State<VerifyCodeScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text('Revisa tu correo', style: displayStyle(size: 30)),
+              UiText('Revisa tu correo', style: displayStyle(size: 30)),
               const SizedBox(height: 12),
-              Text(
+              UiText(
                 'Enviamos un código de 6 dígitos a ${widget.args.email}. Vence en 10 minutos.',
                 style: const TextStyle(
                   color: upcxMuted,
@@ -160,7 +162,8 @@ class _VerifyCodeScreenState extends State<VerifyCodeScreen> {
                 autofillHints: const [AutofillHints.oneTimeCode],
                 onSubmitted: (_) => _verify(),
                 style: displayStyle(size: 30).copyWith(letterSpacing: 10),
-                decoration: const InputDecoration(
+                decoration: localizedInputDecoration(
+                  context,
                   counterText: '',
                   hintText: '000000',
                 ),
@@ -180,13 +183,13 @@ class _VerifyCodeScreenState extends State<VerifyCodeScreen> {
                           color: Colors.white,
                         ),
                       )
-                    : const Text('Verificar y entrar'),
+                    : const UiText('Verificar y entrar'),
               ),
               const SizedBox(height: 12),
               Center(
                 child: TextButton(
                   onPressed: canResend ? _resend : null,
-                  child: Text(
+                  child: UiText(
                     _cooldown > 0
                         ? 'Reenviar código en $_cooldown s'
                         : 'Reenviar código',

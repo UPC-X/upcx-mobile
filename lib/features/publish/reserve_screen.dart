@@ -1,3 +1,5 @@
+import '../../core/l10n/locale_controller.dart';
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
@@ -94,11 +96,11 @@ class _ReserveScreenState extends State<ReserveScreen> {
               child: Row(
                 children: [
                   IconButton(
-                    tooltip: 'Volver',
+                    tooltip: translate('Volver'),
                     onPressed: _back,
                     icon: const Icon(Icons.arrow_back),
                   ),
-                  Text('Reservar publicación', style: displayStyle(size: 22)),
+                  UiText('Reservar publicación', style: displayStyle(size: 22)),
                 ],
               ),
             ),
@@ -152,9 +154,9 @@ class _ReserveScreenState extends State<ReserveScreen> {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
             children: [
-              Text('¿Con quién coordinarás?', style: displayStyle(size: 26)),
+              UiText('¿Con quién coordinarás?', style: displayStyle(size: 26)),
               const SizedBox(height: 6),
-              const Text(
+              const UiText(
                 'Elige una conversación de este aviso.',
                 style: TextStyle(color: upcxMuted, height: 1.4),
               ),
@@ -176,7 +178,7 @@ class _ReserveScreenState extends State<ReserveScreen> {
                   color: upcxSand,
                   borderRadius: BorderRadius.circular(16),
                 ),
-                child: const Text(
+                child: const UiText(
                   'El aviso se reservará cuando ambos acepten el encuentro.',
                   style: TextStyle(color: upcxInk, height: 1.4),
                 ),
@@ -192,13 +194,13 @@ class _ReserveScreenState extends State<ReserveScreen> {
                 onPressed: selected == null
                     ? null
                     : () => context.push('/chats/${selected!.id}/acuerdo'),
-                child: Text(
+                child: UiText(
                   selected == null
                       ? 'Elige una conversación'
                       : 'Proponer acuerdo a ${selected.counterpartName(myId)}',
                 ),
               ),
-              TextButton(onPressed: _back, child: const Text('Cancelar')),
+              TextButton(onPressed: _back, child: const UiText('Cancelar')),
             ],
           ),
         ),
@@ -251,7 +253,7 @@ class _ChoiceCard extends StatelessWidget {
                       fontWeight: FontWeight.w700,
                     ),
                   ),
-                  Text(
+                  UiText(
                     'Conversación sobre ${item.title}',
                     style: const TextStyle(color: upcxMuted, fontSize: 13),
                   ),

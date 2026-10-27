@@ -1,3 +1,5 @@
+import '../../core/l10n/locale_controller.dart';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -12,6 +14,6 @@ Future<void> toggleSaved(BuildContext context, Listing listing) async {
       ? await saved.remove(listing)
       : await saved.save(listing);
   if (error != null) {
-    messenger.showSnackBar(SnackBar(content: Text(error)));
+    messenger.showSnackBar(SnackBar(content: UiText(error)));
   }
 }

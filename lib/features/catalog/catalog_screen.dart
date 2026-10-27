@@ -1,3 +1,5 @@
+import '../../core/l10n/locale_controller.dart';
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -106,7 +108,7 @@ class _CatalogViewState extends State<_CatalogView> {
                   Row(
                     children: [
                       Expanded(
-                        child: Text(
+                        child: UiText(
                           name == null ? 'Hola' : 'Hola, ${firstName(name)}',
                           style: displayStyle(size: 28),
                         ),
@@ -115,7 +117,7 @@ class _CatalogViewState extends State<_CatalogView> {
                     ],
                   ),
                   const SizedBox(height: 4),
-                  const Text(
+                  const UiText(
                     'Encuentra lo que necesitas en tu campus.',
                     style: TextStyle(color: upcxMuted),
                   ),
@@ -127,13 +129,13 @@ class _CatalogViewState extends State<_CatalogView> {
                   Row(
                     children: [
                       Expanded(
-                        child: Text(
+                        child: UiText(
                           'Avisos recientes',
                           style: Theme.of(context).textTheme.titleLarge,
                         ),
                       ),
                       if (!(catalog.loading && empty))
-                        Text(
+                        UiText(
                           countLabel(catalog.total, 'resultado', 'resultados'),
                           style: const TextStyle(color: upcxMuted),
                         ),
@@ -159,7 +161,7 @@ class _CatalogViewState extends State<_CatalogView> {
                 child: Center(
                   child: TextButton(
                     onPressed: catalog.loadMore,
-                    child: const Text('No se pudo cargar más. Reintentar'),
+                    child: const UiText('No se pudo cargar más. Reintentar'),
                   ),
                 ),
               ),
@@ -184,7 +186,8 @@ class _CatalogViewState extends State<_CatalogView> {
           textInputAction: TextInputAction.search,
           onSubmitted: (text) =>
               catalog.applyFilters(catalog.filters.withQuery(text.trim())),
-          decoration: const InputDecoration(
+          decoration: localizedInputDecoration(
+            context,
             labelText: 'Buscar en avisos',
             hintText: 'Buscar en avisos',
             prefixIcon: Icon(Icons.search),
@@ -354,7 +357,7 @@ class _FilterButton extends StatelessWidget {
             child: CircleAvatar(
               radius: 11,
               backgroundColor: upcxGranate,
-              child: Text(
+              child: UiText(
                 '$count',
                 style: const TextStyle(
                   color: Colors.white,
@@ -396,7 +399,7 @@ class _FilterChipButton extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(
+              UiText(
                 label,
                 style: TextStyle(color: color, fontWeight: FontWeight.w600),
               ),
@@ -430,7 +433,7 @@ class _TipCard extends StatelessWidget {
         Icon(Icons.lightbulb_outline, color: upcxGranate),
         SizedBox(width: 12),
         Expanded(
-          child: Text(
+          child: UiText(
             'Antes de quedar, acuerda el encuentro en un punto público del campus y revisa el producto.',
             style: TextStyle(height: 1.4),
           ),

@@ -1,3 +1,5 @@
+import '../../core/l10n/locale_controller.dart';
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
@@ -91,19 +93,19 @@ class _SupportScreenState extends State<SupportScreen> {
   Widget build(BuildContext context) {
     final receiptId = _receiptId;
     return Scaffold(
-      appBar: AppBar(title: const Text('Soporte')),
+      appBar: AppBar(title: const UiText('Soporte')),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
         children: [
-          Text('Estamos para ayudarte.', style: displayStyle(size: 26)),
+          UiText('Estamos para ayudarte.', style: displayStyle(size: 26)),
           const SizedBox(height: 8),
-          const Text(
+          const UiText(
             'No incluyas contraseñas, códigos ni datos financieros.',
             style: TextStyle(color: upcxMuted, height: 1.4),
           ),
           const SizedBox(height: 24),
           if (receiptId != null)
-            Text(
+            UiText(
               'Consulta recibida. Tu número es $receiptId y el estado es ${supportStatusLabel(_status ?? 'open')}.',
               style: const TextStyle(height: 1.4),
             )
@@ -112,7 +114,8 @@ class _SupportScreenState extends State<SupportScreen> {
               controller: _subject,
               maxLength: supportSubjectLimit,
               textInputAction: TextInputAction.next,
-              decoration: InputDecoration(
+              decoration: localizedInputDecoration(
+                context,
                 labelText: 'Asunto',
                 errorText: _subjectError,
               ),
@@ -123,7 +126,8 @@ class _SupportScreenState extends State<SupportScreen> {
               maxLength: supportBodyLimit,
               minLines: 5,
               maxLines: 8,
-              decoration: InputDecoration(
+              decoration: localizedInputDecoration(
+                context,
                 labelText: 'Mensaje',
                 alignLabelWithHint: true,
                 errorText: _bodyError,
@@ -131,19 +135,19 @@ class _SupportScreenState extends State<SupportScreen> {
             ),
             if (_failure != null) ...[
               const SizedBox(height: 12),
-              Text(_failure!, style: const TextStyle(color: upcxGranate)),
+              UiText(_failure!, style: const TextStyle(color: upcxGranate)),
             ],
             const SizedBox(height: 16),
             FilledButton(
               onPressed: _sending ? null : _send,
-              child: Text(_sending ? 'Enviando…' : 'Enviar consulta'),
+              child: UiText(_sending ? 'Enviando…' : 'Enviar consulta'),
             ),
           ],
           const SizedBox(height: 12),
           TextButton(
             onPressed: () =>
                 context.canPop() ? context.pop() : context.go('/perfil'),
-            child: const Text('Volver'),
+            child: const UiText('Volver'),
           ),
         ],
       ),

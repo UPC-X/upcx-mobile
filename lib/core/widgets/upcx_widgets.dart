@@ -1,3 +1,5 @@
+import '../l10n/locale_controller.dart';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -99,7 +101,7 @@ class UpcxBottomBar extends StatelessWidget {
                         color: upcxGranate,
                         borderRadius: BorderRadius.circular(10),
                       ),
-                      child: Text(
+                      child: UiText(
                         '$badge',
                         style: const TextStyle(
                           color: Colors.white,
@@ -112,7 +114,7 @@ class UpcxBottomBar extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 4),
-            Text(
+            UiText(
               label,
               style: TextStyle(
                 color: color,
@@ -150,7 +152,7 @@ class UpcxBottomBar extends StatelessWidget {
             child: const Icon(Icons.add, color: Colors.white, size: 28),
           ),
           const SizedBox(height: 4),
-          const Text(
+          const UiText(
             'Publicar',
             style: TextStyle(
               color: upcxMuted,
@@ -203,9 +205,9 @@ class ListingCard extends StatelessWidget {
                       color: Colors.white,
                       shape: const CircleBorder(),
                       child: IconButton(
-                        tooltip: saved
-                            ? 'Quitar de guardados'
-                            : 'Guardar aviso',
+                        tooltip: translate(
+                          saved ? 'Quitar de guardados' : 'Guardar aviso',
+                        ),
                         onPressed: onToggleSaved,
                         icon: Icon(
                           saved ? Icons.favorite : Icons.favorite_border,
@@ -229,12 +231,12 @@ class ListingCard extends StatelessWidget {
                     style: theme.textTheme.titleMedium,
                   ),
                   const SizedBox(height: 4),
-                  Text(
+                  UiText(
                     formatPrice(listing.price),
                     style: displayStyle(size: 19),
                   ),
                   const SizedBox(height: 4),
-                  Text(
+                  UiText(
                     '${listing.campus} · ${relativeTime(listing.createdAt)}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -280,7 +282,7 @@ class InitialsAvatar extends StatelessWidget {
   Widget build(BuildContext context) => CircleAvatar(
     radius: radius,
     backgroundColor: upcxRose,
-    child: Text(
+    child: UiText(
       initialsOf(name),
       style: TextStyle(
         color: upcxGranate,
@@ -309,7 +311,7 @@ class StatusChip extends StatelessWidget {
         color: background,
         borderRadius: BorderRadius.circular(999),
       ),
-      child: Text(
+      child: UiText(
         listingStatusLabel(status),
         style: TextStyle(
           color: color,
@@ -336,7 +338,7 @@ class VerifiedPill extends StatelessWidget {
       children: [
         Icon(Icons.verified_user_outlined, size: 16, color: upcxTeal),
         SizedBox(width: 6),
-        Text(
+        UiText(
           'Correo UPC verificado',
           style: TextStyle(
             color: upcxTeal,
@@ -361,7 +363,7 @@ class StarRating extends StatelessWidget {
     children: [
       const Icon(Icons.star, color: _amber, size: 18),
       const SizedBox(width: 4),
-      Text(
+      UiText(
         count == 0
             ? 'Sin reseñas aún'
             : '${rating.toStringAsFixed(1)} · ${countLabel(count, 'reseña', 'reseñas')}',
@@ -399,20 +401,20 @@ class StateMessage extends StatelessWidget {
           child: Icon(icon, color: upcxGranate, size: 30),
         ),
         const SizedBox(height: 16),
-        Text(
+        UiText(
           title,
           textAlign: TextAlign.center,
           style: Theme.of(context).textTheme.titleLarge,
         ),
         const SizedBox(height: 8),
-        Text(
+        UiText(
           message,
           textAlign: TextAlign.center,
           style: const TextStyle(color: upcxMuted, height: 1.4),
         ),
         if (actionLabel != null && onAction != null) ...[
           const SizedBox(height: 20),
-          OutlinedButton(onPressed: onAction, child: Text(actionLabel!)),
+          OutlinedButton(onPressed: onAction, child: UiText(actionLabel!)),
         ],
       ],
     ),

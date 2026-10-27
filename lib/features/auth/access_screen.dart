@@ -1,8 +1,11 @@
+import '../../core/l10n/locale_controller.dart';
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/api/upcx_api.dart';
+import '../../core/l10n/language_selector.dart';
 import '../../core/session/session_controller.dart';
 import '../../core/theme/upcx_theme.dart';
 import '../../core/widgets/inline_error.dart';
@@ -76,7 +79,7 @@ class _AccessScreenState extends State<AccessScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
+                  const UiText(
                     'UPC-X',
                     style: TextStyle(
                       color: Colors.white70,
@@ -85,12 +88,12 @@ class _AccessScreenState extends State<AccessScreen> {
                     ),
                   ),
                   const SizedBox(height: 20),
-                  Text(
+                  UiText(
                     'Tu campus. Más posibilidades.',
                     style: displayStyle(size: 34, color: Colors.white),
                   ),
                   const SizedBox(height: 12),
-                  const Text(
+                  const UiText(
                     'Compra, vende y contrata con otros estudiantes de tu campus.',
                     style: TextStyle(
                       color: Colors.white70,
@@ -111,7 +114,9 @@ class _AccessScreenState extends State<AccessScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text(
+                  const LanguageSelector(),
+                  const SizedBox(height: 20),
+                  UiText(
                     'Ingresa con tu correo UPC',
                     style: Theme.of(context).textTheme.titleLarge,
                   ),
@@ -123,23 +128,24 @@ class _AccessScreenState extends State<AccessScreen> {
                     textInputAction: TextInputAction.done,
                     autovalidateMode: AutovalidateMode.onUserInteraction,
                     onFieldSubmitted: (_) => _submit(),
-                    decoration: const InputDecoration(
+                    decoration: localizedInputDecoration(
+                      context,
                       labelText: 'Correo institucional',
                       hintText: 'nombre@upc.edu.pe',
                     ),
                     validator: (value) {
                       final email = (value ?? '').trim().toLowerCase();
                       if (email.isEmpty) {
-                        return 'Ingresa tu correo institucional.';
+                        return translate('Ingresa tu correo institucional.');
                       }
                       if (!email.endsWith('@upc.edu.pe')) {
-                        return 'Usa un correo @upc.edu.pe.';
+                        return translate('Usa un correo @upc.edu.pe.');
                       }
                       return null;
                     },
                   ),
                   const SizedBox(height: 8),
-                  const Text(
+                  const UiText(
                     'Te enviaremos un código de 6 dígitos a tu correo.',
                     style: TextStyle(color: upcxMuted, fontSize: 13),
                   ),
@@ -158,10 +164,10 @@ class _AccessScreenState extends State<AccessScreen> {
                               color: Colors.white,
                             ),
                           )
-                        : const Text('Enviar código'),
+                        : const UiText('Enviar código'),
                   ),
                   const SizedBox(height: 16),
-                  const Text(
+                  const UiText(
                     'Sin contraseña: entras con el código que llega a tu correo.',
                     textAlign: TextAlign.center,
                     style: TextStyle(color: upcxMuted, fontSize: 13),

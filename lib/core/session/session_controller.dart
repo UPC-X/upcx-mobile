@@ -63,6 +63,12 @@ class SessionController extends ChangeNotifier {
     _set(SessionStatus.signedIn);
   }
 
+  Future<void> updateProfile(Map<String, dynamic> body) async {
+    final data = await api.call('/me/profile', method: 'PUT', body: body);
+    me = Profile.fromJson(Map<String, dynamic>.from(data as Map));
+    notifyListeners();
+  }
+
   Future<void> signOut() async {
     try {
       await api.call('/auth/logout', method: 'POST');

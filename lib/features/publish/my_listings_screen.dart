@@ -1,3 +1,5 @@
+import '../../core/l10n/locale_controller.dart';
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -97,9 +99,9 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
           }
         });
       }
-      messenger.showSnackBar(SnackBar(content: Text(done)));
+      messenger.showSnackBar(SnackBar(content: UiText(done)));
     } catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text(userMessage(e))));
+      messenger.showSnackBar(SnackBar(content: UiText(userMessage(e))));
     } finally {
       if (mounted) {
         setState(() => _busyId = null);
@@ -115,16 +117,16 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: Text(title),
-        content: Text(message),
+        title: UiText(title),
+        content: UiText(message),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Cancelar'),
+            child: const UiText('Cancelar'),
           ),
           FilledButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: Text(action),
+            child: UiText(action),
           ),
         ],
       ),
@@ -146,7 +148,7 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
               Row(
                 children: [
                   IconButton(
-                    tooltip: 'Volver',
+                    tooltip: translate('Volver'),
                     onPressed: () {
                       if (context.canPop()) {
                         context.pop();
@@ -158,31 +160,34 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
                   ),
                 ],
               ),
-              Text('Mis avisos', style: displayStyle(size: 28)),
+              UiText('Mis avisos', style: displayStyle(size: 28)),
               const SizedBox(height: 4),
-              const Text(
+              const UiText(
                 'Pausa, marca como vendidos o retira tus avisos.',
                 style: TextStyle(color: upcxMuted),
               ),
               const SizedBox(height: 20),
               DropdownButtonFormField<String>(
                 initialValue: _status ?? 'all',
-                decoration: const InputDecoration(labelText: 'Estado'),
+                decoration: localizedInputDecoration(
+                  context,
+                  labelText: 'Estado',
+                ),
                 items: const [
-                  DropdownMenuItem(value: 'all', child: Text('Todos')),
+                  DropdownMenuItem(value: 'all', child: UiText('Todos')),
                   DropdownMenuItem(
                     value: 'available',
-                    child: Text('Disponibles'),
+                    child: UiText('Disponibles'),
                   ),
                   DropdownMenuItem(
                     value: 'reserved',
-                    child: Text('Reservados'),
+                    child: UiText('Reservados'),
                   ),
-                  DropdownMenuItem(value: 'paused', child: Text('Pausados')),
-                  DropdownMenuItem(value: 'sold', child: Text('Vendidos')),
+                  DropdownMenuItem(value: 'paused', child: UiText('Pausados')),
+                  DropdownMenuItem(value: 'sold', child: UiText('Vendidos')),
                   DropdownMenuItem(
                     value: 'withdrawn',
-                    child: Text('Retirados'),
+                    child: UiText('Retirados'),
                   ),
                 ],
                 onChanged: (value) {
@@ -192,7 +197,7 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
                 },
               ),
               const SizedBox(height: 12),
-              Text(
+              UiText(
                 countLabel(_total, 'aviso', 'avisos'),
                 style: const TextStyle(color: upcxMuted),
               ),
@@ -203,10 +208,10 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
                   onPressed: _loading || _loadingMore
                       ? null
                       : () => _load(more: true),
-                  child: Text(_loadingMore ? 'Cargando…' : 'Cargar más'),
+                  child: UiText(_loadingMore ? 'Cargando…' : 'Cargar más'),
                 ),
               if (_error != null && _items.isNotEmpty)
-                Text(_error!, style: const TextStyle(color: upcxGranate)),
+                UiText(_error!, style: const TextStyle(color: upcxGranate)),
             ],
           ),
         ),
@@ -305,7 +310,7 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
                       style: Theme.of(context).textTheme.titleMedium,
                     ),
                     const SizedBox(height: 4),
-                    Text(
+                    UiText(
                       formatPrice(listing.price),
                       style: displayStyle(size: 18),
                     ),
@@ -315,7 +320,7 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         StatusChip(status: listing.status),
-                        Text(
+                        UiText(
                           listing.campus,
                           style: const TextStyle(
                             color: upcxMuted,
@@ -331,7 +336,7 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
           ),
           if (note != null) ...[
             const SizedBox(height: 10),
-            Text(note, style: const TextStyle(color: upcxMuted, height: 1.4)),
+            UiText(note, style: const TextStyle(color: upcxMuted, height: 1.4)),
           ],
           if (active) ...[
             const SizedBox(height: 12),
@@ -443,7 +448,7 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
   }) => OutlinedButton.icon(
     onPressed: busy ? null : onPressed,
     icon: Icon(icon, size: 18),
-    label: Text(label),
+    label: UiText(label),
     style: OutlinedButton.styleFrom(
       foregroundColor: tone,
       side: BorderSide(color: tone.withValues(alpha: 0.4)),

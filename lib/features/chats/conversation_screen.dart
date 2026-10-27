@@ -1,3 +1,5 @@
+import '../../core/l10n/locale_controller.dart';
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -11,6 +13,7 @@ import '../../core/session/summary_controller.dart';
 import '../../core/theme/upcx_theme.dart';
 import '../../core/widgets/upcx_widgets.dart';
 import '../publish/listing_repository.dart';
+import '../profile/edit_profile_screen.dart';
 import 'chat_widgets.dart';
 import 'conversation_controller.dart';
 import 'deal_rules.dart';
@@ -161,7 +164,7 @@ class _ConversationScreenState extends State<ConversationScreen>
     final error = await _controller.act(path, body: body);
     if (mounted && error != null) {
       ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(error)));
+          .showSnackBar(SnackBar(content: UiText(error)));
     }
   }
 
@@ -240,7 +243,7 @@ class _ConversationScreenState extends State<ConversationScreen>
           const Padding(
             padding: EdgeInsets.symmetric(vertical: 24),
             child: Center(
-              child: Text(
+              child: UiText(
                 'Aún no hay mensajes. Saluda para empezar.',
                 style: TextStyle(color: upcxMuted),
               ),
@@ -313,7 +316,7 @@ class _ConversationScreenState extends State<ConversationScreen>
                           'dealId': deal.id,
                           'revision': deal.revision,
                         }),
-                  child: const Text('Aceptar'),
+                  child: const UiText('Aceptar'),
                 ),
               ),
               const SizedBox(width: 12),
@@ -322,7 +325,7 @@ class _ConversationScreenState extends State<ConversationScreen>
                   onPressed: _controller.acting || !detail.canReschedule
                       ? null
                       : () => _open('/acuerdo'),
-                  child: const Text('Proponer cambios'),
+                  child: const UiText('Proponer cambios'),
                 ),
               ),
             ],
@@ -347,7 +350,7 @@ class _ConversationScreenState extends State<ConversationScreen>
       body: dealSummary(deal),
       children: [
         if (detail.continuous || deal.holdsReservation) ...[
-          Text(
+          UiText(
             detail.continuous
                 ? 'Oferta continua: este acuerdo no reserva el aviso.'
                 : 'El aviso está reservado para este encuentro.',
@@ -355,9 +358,9 @@ class _ConversationScreenState extends State<ConversationScreen>
           ),
           const SizedBox(height: 4),
         ],
-        Text(
-          'Confirmaciones: ${mine ? 'tú ✓' : 'tú pendiente'} · '
-          '${theirs ? '$name ✓' : '$name pendiente'}',
+        UiText(
+          'Confirmaciones: ${translate(mine ? 'tú ✓' : 'tú pendiente')} · '
+          '${theirs ? '$name ✓' : '$name ${translate('pendiente')}'}',
           style: const TextStyle(color: upcxMuted, fontSize: 13),
         ),
       ],
@@ -387,7 +390,7 @@ class _ConversationScreenState extends State<ConversationScreen>
                 child: OutlinedButton.icon(
                   onPressed: canAgree ? () => _open('/acuerdo') : null,
                   icon: const Icon(Icons.event_outlined, size: 20),
-                  label: Text(agreeLabel),
+                  label: UiText(agreeLabel),
                 ),
               ),
               const SizedBox(width: 12),
@@ -396,15 +399,47 @@ class _ConversationScreenState extends State<ConversationScreen>
               child: OutlinedButton.icon(
                 onPressed: deal == null ? null : () => _open('/cierre'),
                 icon: const Icon(Icons.check, size: 20),
-                label: const Text('Gestionar cierre'),
+                label: const UiText('Gestionar cierre'),
               ),
             ),
           ],
         ),
+        if (!detail.isBuyer(_controller.myId)) ...[
+          Builder(
+            builder: (context) {
+              final phone = context.watch<SessionController>().me?.paymentPhone;
+              return TextButton.icon(
+                onPressed: _controller.sending
+                    ? null
+                    : () async {
+                        if (!validPaymentPhone(phone)) {
+                          await context.push('/perfil/editar');
+                          return;
+                        }
+                        final error = await _controller.sharePaymentPhone(
+                          phone,
+                        );
+                        if (mounted && error != null) {
+                          setState(() => _sendError = error);
+                        }
+                      },
+                icon: const Icon(Icons.phone_outlined),
+                label: UiText(
+                  validPaymentPhone(phone)
+                      ? 'Compartir número de cobro: $phone'
+                      : 'Configurar número de cobro',
+                ),
+              );
+            },
+          ),
+          const UiText(
+            'Solo se enviará a esta conversación cuando lo compartas.',
+          ),
+        ],
         TextButton.icon(
           onPressed: deal == null ? null : () => _open('/comprobante'),
           icon: const Icon(Icons.receipt_long_outlined),
-          label: const Text('Adjuntar evidencia de pago'),
+          label: const UiText('Adjuntar evidencia de pago'),
         ),
       ],
     );
@@ -419,8 +454,8 @@ class _ConversationScreenState extends State<ConversationScreen>
         if (_sendError != null)
           Padding(
             padding: const EdgeInsets.only(bottom: 8),
-            child: Text(
-              '$_sendError Tu mensaje sigue escrito; intenta enviarlo otra vez.',
+            child: UiText(
+              '${translate(_sendError!)} Tu mensaje sigue escrito; intenta enviarlo otra vez.',
               style: const TextStyle(color: upcxGranateDeep, fontSize: 13),
             ),
           ),
@@ -430,7 +465,7 @@ class _ConversationScreenState extends State<ConversationScreen>
               color: Colors.white,
               shape: const CircleBorder(),
               child: IconButton(
-                tooltip: 'Adjuntar evidencia de pago',
+                tooltip: translate('Adjuntar evidencia de pago'),
                 onPressed: _controller.detail?.deal == null
                     ? null
                     : () => _open('/comprobante'),
@@ -446,7 +481,8 @@ class _ConversationScreenState extends State<ConversationScreen>
                 maxLength: 2000,
                 textCapitalization: TextCapitalization.sentences,
                 onChanged: (_) => setState(() {}),
-                decoration: const InputDecoration(
+                decoration: localizedInputDecoration(
+                  context,
                   hintText: 'Escribe un mensaje...',
                   counterText: '',
                 ),
@@ -482,7 +518,7 @@ class _Header extends StatelessWidget {
     child: Row(
       children: [
         IconButton(
-          tooltip: 'Volver',
+          tooltip: translate('Volver'),
           onPressed: onBack,
           icon: const Icon(Icons.arrow_back),
         ),
@@ -497,7 +533,7 @@ class _Header extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: displayStyle(size: 20),
               ),
-              const Text(
+              const UiText(
                 'Correo UPC verificado',
                 style: TextStyle(color: upcxMuted, fontSize: 13),
               ),
@@ -506,7 +542,7 @@ class _Header extends StatelessWidget {
         ),
         if (onProfile != null)
           IconButton(
-            tooltip: 'Ver perfil',
+            tooltip: translate('Ver perfil'),
             onPressed: onProfile,
             icon: const Icon(Icons.person_outline),
           ),
