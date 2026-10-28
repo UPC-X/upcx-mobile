@@ -33,7 +33,7 @@ class UpcxSegmented extends StatelessWidget {
           textScaler: MediaQuery.textScalerOf(context),
           locale: locale,
         )..layout();
-        final requiredWidth = painter.width + 24 + (icons == null ? 0 : 24);
+        final requiredWidth = painter.width + (icons == null ? 0 : 24);
         painter.dispose();
         return requiredWidth > optionWidth;
       });
@@ -48,8 +48,8 @@ class UpcxSegmented extends StatelessWidget {
               child: AnimatedContainer(
                 duration: const Duration(milliseconds: 160),
                 constraints: const BoxConstraints(minHeight: 48),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
+                padding: EdgeInsets.symmetric(
+                  horizontal: stacked ? 12 : 0,
                   vertical: 12,
                 ),
                 alignment: Alignment.center,
