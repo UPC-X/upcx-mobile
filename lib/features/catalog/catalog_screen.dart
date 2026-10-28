@@ -80,8 +80,14 @@ class _CatalogViewState extends State<_CatalogView> {
           CatalogFiltersSheet(current: catalog.filters, meta: catalog.meta),
     );
     if (next != null) {
+      _search.text = next.query;
       await catalog.applyFilters(next);
     }
+  }
+
+  void _clearFilters(CatalogController catalog) {
+    _search.clear();
+    unawaited(catalog.applyFilters(const CatalogFilters()));
   }
 
   @override
@@ -279,9 +285,7 @@ class _CatalogViewState extends State<_CatalogView> {
             title: 'Sin resultados',
             message: 'Prueba con otra búsqueda o quita algunos filtros.',
             actionLabel: canReset ? 'Limpiar filtros' : null,
-            onAction: canReset
-                ? () => catalog.applyFilters(const CatalogFilters())
-                : null,
+            onAction: canReset ? () => _clearFilters(catalog) : null,
           ),
         ),
       ];

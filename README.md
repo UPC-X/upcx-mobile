@@ -22,10 +22,11 @@ El túnel `adb reverse` hace que `127.0.0.1:8080` del teléfono llegue a la API 
 APK de depuración:
 
 ```bash
-# QA_API_ORIGIN debe contener la URL HTTPS real del recibo staging verificado.
 flutter build apk --debug --flavor qa --dart-define=API_URL=http://127.0.0.1:8080
 adb install -r build/app/outputs/flutter-apk/app-qa-debug.apk
 ```
+
+Para medir rendimiento en el teléfono físico, usar `flutter run --profile --flavor qa --dart-define=API_URL=http://127.0.0.1:8080`. La variante `qaProfile` permite HTTP únicamente hacia `127.0.0.1` mediante el túnel USB. Los demás destinos conservan HTTPS; esta excepción local no se incluye en producción ni en QA release. El modo debug sirve para diagnosticar errores, pero sus tiempos no representan el rendimiento de entrega.
 
 ## Verificación
 
@@ -100,4 +101,4 @@ flutter build apk --release --flavor prod --dart-define=API_URL=https://api.upcx
 
 Salidas: `build/app/outputs/flutter-apk/app-qa-debug.apk`, `app-qa-release.apk` o `app-prod-release.apk`. El número de build debe crecer al distribuir. Compilar un artefacto no acredita su publicación ni instalación por testers; Firebase App Distribution depende de la configuración externa del workflow.
 
-El repositorio implementa Android. La variante iOS del informe es un prototipo y no un binario publicado. La interfaz, el texto ampliado, TalkBack, los permisos de fotos y los cambios entre primer y segundo plano todavía requieren validación en dispositivo físico. Los puntos de encuentro son sugerencias de UPC-X por sede; no acreditan autorización de la universidad.
+El repositorio implementa Android. La variante iOS del informe es un prototipo y no un binario publicado. El 27/10/2026 se inició la revisión física local en Samsung SM-S938B con Android 16 y API por USB, usando datos sintéticos: acceso por código, catálogo, búsqueda, navegación y teclado. Las regresiones automatizadas cubren texto al 200 %, navegación e insets. TalkBack, los permisos de fotos, una matriz mayor de dispositivos y la aceptación remota requieren validación adicional. Los puntos de encuentro son sugerencias de UPC-X por sede; no acreditan autorización de la universidad.

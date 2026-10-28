@@ -32,33 +32,64 @@ class UpcxBottomBar extends StatelessWidget {
   final int chatBadge;
 
   @override
-  Widget build(BuildContext context) => DecoratedBox(
-    decoration: const BoxDecoration(
-      color: Colors.white,
-      border: Border(top: BorderSide(color: upcxLine)),
-    ),
-    child: SafeArea(
-      top: false,
-      child: SizedBox(
-        height: 76,
-        child: Row(
-          children: [
-            _tab(0, Icons.home_outlined, Icons.home, 'Inicio'),
-            _tab(1, Icons.favorite_border, Icons.favorite, 'Guardados'),
-            _publish(),
-            _tab(
-              3,
-              Icons.chat_bubble_outline,
-              Icons.chat_bubble,
-              'Chats',
-              badge: chatBadge,
-            ),
-            _tab(4, Icons.person_outline, Icons.person, 'Perfil'),
-          ],
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) => DecoratedBox(
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        border: Border(top: BorderSide(color: upcxLine)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: SizedBox(
+          height: _barHeight(context, constraints.maxWidth),
+          child: Row(
+            children: [
+              _tab(0, Icons.home_outlined, Icons.home, 'Inicio'),
+              _tab(1, Icons.favorite_border, Icons.favorite, 'Guardados'),
+              _publish(),
+              _tab(
+                3,
+                Icons.chat_bubble_outline,
+                Icons.chat_bubble,
+                'Chats',
+                badge: chatBadge,
+              ),
+              _tab(4, Icons.person_outline, Icons.person, 'Perfil'),
+            ],
+          ),
         ),
       ),
     ),
   );
+
+  double _barHeight(BuildContext context, double width) {
+    var labelHeight = 0.0;
+    for (final label in [
+      'Inicio',
+      'Guardados',
+      'Publicar',
+      'Chats',
+      'Perfil',
+    ]) {
+      final painter = TextPainter(
+        text: TextSpan(
+          text: translate(label),
+          style: const TextStyle(
+            fontFamily: 'Inter',
+            fontSize: 12,
+            height: 1.25,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        textDirection: Directionality.of(context),
+        textScaler: MediaQuery.textScalerOf(context),
+        maxLines: 2,
+      )..layout(maxWidth: width / 5);
+      if (painter.height > labelHeight) labelHeight = painter.height;
+      painter.dispose();
+    }
+    return (60 + labelHeight).clamp(76, double.infinity);
+  }
 
   Widget _tab(
     int index,
@@ -116,9 +147,13 @@ class UpcxBottomBar extends StatelessWidget {
             const SizedBox(height: 4),
             UiText(
               label,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
               style: TextStyle(
                 color: color,
                 fontSize: 12,
+                height: 1.25,
                 fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
               ),
             ),
@@ -154,9 +189,13 @@ class UpcxBottomBar extends StatelessWidget {
           const SizedBox(height: 4),
           const UiText(
             'Publicar',
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
             style: TextStyle(
               color: upcxMuted,
               fontSize: 12,
+              height: 1.25,
               fontWeight: FontWeight.w600,
             ),
           ),

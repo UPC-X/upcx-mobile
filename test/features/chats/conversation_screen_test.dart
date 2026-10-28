@@ -1,0 +1,148 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:provider/provider.dart';
+import 'package:upcx_mobile/core/api/token_store.dart';
+import 'package:upcx_mobile/core/api/upcx_api.dart';
+import 'package:upcx_mobile/core/models/models.dart';
+import 'package:upcx_mobile/core/session/session_controller.dart';
+import 'package:upcx_mobile/core/session/summary_controller.dart';
+import 'package:upcx_mobile/core/theme/upcx_theme.dart';
+import 'package:upcx_mobile/features/chats/conversation_screen.dart';
+
+import '../../support/chat_fixtures.dart';
+import '../../support/fixtures.dart';
+
+Future<void> _openConversation(
+  WidgetTester tester,
+  Future<http.Response> Function(http.Request) send,
+) async {
+  tester.view.physicalSize = const Size(384, 832);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.resetPhysicalSize);
+  addTearDown(tester.view.resetDevicePixelRatio);
+  final api = UpcxApi(
+    baseUrl: 'http://api.test',
+    client: MockClient((request) async {
+      if (request.method == 'POST' && request.url.path.endsWith('/messages')) {
+        return send(request);
+      }
+      if (request.url.path.endsWith('/list-1')) {
+        return jsonResponse(listingJson('list-1'));
+      }
+      if (request.url.path.endsWith('/messages')) return jsonResponse([]);
+      return jsonResponse(conversationJson());
+    }),
+  );
+  final session = SessionController(api: api, tokens: MemoryTokenStore())
+    ..me = Profile.fromJson({...profileJson, 'id': 'buyer-1'});
+  final summary = SummaryController(api);
+  addTearDown(() async {
+    await tester.pumpWidget(const SizedBox.shrink());
+    session.dispose();
+    summary.dispose();
+    api.close();
+  });
+  await tester.pumpWidget(
+    MultiProvider(
+      providers: [
+        Provider.value(value: api),
+        ChangeNotifierProvider.value(value: session),
+        ChangeNotifierProvider.value(value: summary),
+      ],
+      child: MaterialApp(
+        theme: buildUpcxTheme(),
+        home: const ConversationScreen(id: 'conv-1'),
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
+}
+
+String _draft(WidgetTester tester) =>
+    tester.widget<TextField>(find.byType(TextField)).controller!.text;
+
+void main() {
+  testWidgets('send is an accessible button and keeps a newer draft', (
+    tester,
+  ) async {
+    final response = Completer<http.Response>();
+    final posted = <String>[];
+    await _openConversation(tester, (request) {
+      posted.add((jsonDecode(request.body) as Map)['content'] as String);
+      return response.future;
+    });
+    final semantics = tester.ensureSemantics();
+    await tester.enterText(find.byType(TextField), 'Primer mensaje');
+    await tester.pump();
+    try {
+      expect(
+        tester.getSemantics(find.widgetWithIcon(FilledButton, Icons.send)),
+        matchesSemantics(
+          label: 'Enviar',
+          isButton: true,
+          hasEnabledState: true,
+          isEnabled: true,
+          hasTapAction: true,
+        ),
+      );
+    } finally {
+      semantics.dispose();
+    }
+    await tester.tap(find.byTooltip('Enviar'));
+    await tester.pump();
+    await tester.enterText(find.byType(TextField), 'El siguiente mensaje');
+    response.complete(
+      jsonResponse(
+        conversationJson(
+          messages: [
+            messageJson('m1', sender: 'buyer-1', content: 'Primer mensaje'),
+          ],
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(posted, ['Primer mensaje']);
+    expect(_draft(tester), 'El siguiente mensaje');
+    expect(find.text('Primer mensaje'), findsOneWidget);
+  });
+
+  testWidgets(
+    'a failed send keeps the draft and a successful retry clears it',
+    (tester) async {
+      final sent = <Map<String, dynamic>>[];
+      await _openConversation(tester, (request) async {
+        sent.add(Map<String, dynamic>.from(jsonDecode(request.body) as Map));
+        if (sent.length == 1) throw http.ClientException('Offline');
+        return jsonResponse(
+          conversationJson(
+            messages: [
+              messageJson(
+                'm1',
+                sender: 'buyer-1',
+                content: 'Mensaje pendiente',
+              ),
+            ],
+          ),
+        );
+      });
+      await tester.enterText(find.byType(TextField), 'Mensaje pendiente');
+      await tester.pump();
+      await tester.tap(find.byTooltip('Enviar'));
+      await tester.pumpAndSettle();
+      expect(_draft(tester), 'Mensaje pendiente');
+      expect(find.textContaining('Tu mensaje sigue escrito'), findsOneWidget);
+      await tester.tap(find.byTooltip('Enviar'));
+      await tester.pumpAndSettle();
+      expect(_draft(tester), isEmpty);
+      expect(sent, hasLength(2));
+      expect(sent[1]['clientId'], sent[0]['clientId']);
+      expect(find.textContaining('Tu mensaje sigue escrito'), findsNothing);
+      expect(find.text('Mensaje pendiente'), findsOneWidget);
+    },
+  );
+}
