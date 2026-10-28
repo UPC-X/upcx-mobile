@@ -143,7 +143,8 @@ class _ConversationScreenState extends State<ConversationScreen>
   }
 
   Future<void> _send() async {
-    final text = _composer.text.trim();
+    final draft = _composer.text;
+    final text = draft.trim();
     if (text.isEmpty || _controller.sending) {
       return;
     }
@@ -153,7 +154,7 @@ class _ConversationScreenState extends State<ConversationScreen>
     }
     setState(() {
       _sendError = error;
-      if (error == null) {
+      if (error == null && _composer.text == draft) {
         _composer.clear();
       }
     });
