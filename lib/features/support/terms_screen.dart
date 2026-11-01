@@ -21,7 +21,7 @@ class TermsScreen extends StatelessWidget {
     ),
     (
       'Conversaciones y constancias privadas',
-      'La API limita los mensajes y las constancias a los participantes de la conversación. No adjuntes contraseñas, PIN, códigos de acceso ni documentos de identidad. Los puntos de encuentro son sugerencias, sin validación oficial de la universidad.',
+      'Los mensajes y las constancias solo están disponibles para quienes participan en la conversación. No adjuntes contraseñas, PIN, códigos de acceso ni documentos de identidad. Los puntos de encuentro son sugerencias, sin validación oficial de la universidad.',
     ),
     (
       'Tu cuenta y soporte',
@@ -29,7 +29,7 @@ class TermsScreen extends StatelessWidget {
     ),
     (
       'Información del piloto',
-      'Este resumen explica las funciones actuales. La política definitiva de privacidad y uso está pendiente de aprobación, incluidos responsable, conservación y eliminación de datos. Leer esta pantalla no registra aceptación de términos en el servidor.',
+      'Este resumen explica las funciones actuales. La política definitiva de privacidad y uso está pendiente de aprobación, incluidos responsable, conservación y eliminación de datos. Este resumen informativo no sustituye los términos definitivos del servicio.',
     ),
   ];
 
