@@ -140,7 +140,7 @@ const Map<String, String> englishMessages = {
   'Reenviar código en {seconds} s': 'Resend code in {seconds} s',
   'Cambiar correo': 'Change email',
   'Sin conexión con UPC-X': 'Cannot connect to UPC-X',
-  'No pudimos confirmar tu sesión. Si el servidor estaba dormido, tarda cerca de un minuto en responder.': 'We could not check your session. If the server was asleep, it takes about a minute to respond.',
+  'No pudimos confirmar tu sesión. Si el servidor estaba inactivo, puede tardar hasta tres minutos en responder.': 'We could not check your session. If the server was idle, it can take up to three minutes to respond.',
   'El servidor no responde. Intenta de nuevo en un momento.':
       'The server is not responding. Try again in a moment.',
   'No se pudo conectar. Revisa tu conexión e inténtalo otra vez.':
