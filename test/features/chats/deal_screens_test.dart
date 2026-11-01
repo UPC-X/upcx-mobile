@@ -176,6 +176,70 @@ void main() {
     },
   );
 
+  testWidgets(
+    'evidence polling clears a recovered load error and preserves the draft',
+    (tester) async {
+      var evidenceReads = 0;
+      const loadError = 'No pudimos cargar los comprobantes.';
+      await _show(tester, const EvidenceScreen(conversationId: 'conv-1'), (
+        request,
+      ) async {
+        if (request.url.path.endsWith('/payment-evidences')) {
+          if (++evidenceReads == 1) {
+            return jsonResponse({'message': loadError}, 503);
+          }
+          return jsonResponse([evidenceJson('e1', status: 'received')]);
+        }
+        return jsonResponse(
+          conversationJson(deal: dealJson(), listingStatus: 'reserved'),
+        );
+      });
+      expect(find.text(loadError), findsOneWidget);
+      await tester.enterText(find.byType(TextField).first, '18.50');
+
+      await tester.pump(const Duration(seconds: 6));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Recepción confirmada'), findsOneWidget);
+      expect(find.text(loadError), findsNothing);
+      expect(find.widgetWithText(TextField, '18.50'), findsOneWidget);
+    },
+  );
+
+  testWidgets('evidence polling preserves a failed answer warning', (
+    tester,
+  ) async {
+    const answerError = 'No se pudo confirmar la recepción.';
+    var evidenceReads = 0;
+    await _show(tester, const EvidenceScreen(conversationId: 'conv-1'), (
+      request,
+    ) async {
+      if (request.method == 'POST') {
+        return jsonResponse({'message': answerError}, 403);
+      }
+      if (request.url.path.endsWith('/payment-evidences')) {
+        evidenceReads++;
+        return jsonResponse([evidenceJson('e1')]);
+      }
+      return jsonResponse(
+        conversationJson(deal: dealJson(), listingStatus: 'reserved'),
+      );
+    }, me: 'seller-1');
+    await tester.tap(find.text('Confirmar recepción'));
+    await tester.pumpAndSettle();
+    await tester.tap(_inDialog('Confirmar recepción'));
+    await tester.pumpAndSettle();
+    expect(find.text(answerError), findsOneWidget);
+    final readsBeforePoll = evidenceReads;
+
+    await tester.pump(const Duration(seconds: 6));
+    await tester.pumpAndSettle();
+
+    expect(evidenceReads, greaterThan(readsBeforePoll));
+    expect(find.text(answerError), findsOneWidget);
+    expect(find.text('Recepción confirmada'), findsNothing);
+  });
+
   for (final me in ['buyer-1', 'seller-1']) {
     testWidgets('$me accepts revised terms through a single set of actions', (
       tester,
