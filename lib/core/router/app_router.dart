@@ -279,7 +279,7 @@ class _Splash extends StatelessWidget {
         child: StateMessage(
           icon: Icons.cloud_off_outlined,
           title: 'Sin conexión con UPC-X',
-          message: 'No pudimos confirmar tu sesión. Si el servidor estaba dormido, tarda cerca de un minuto en responder.',
+          message: 'No pudimos confirmar tu sesión. Si el servidor estaba inactivo, puede tardar hasta tres minutos en responder.',
           actionLabel: 'Reintentar',
           onAction: session.restore,
         ),
