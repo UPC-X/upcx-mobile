@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -11,6 +12,43 @@ import '../../support/chat_fixtures.dart';
 import '../../support/fixtures.dart';
 
 void main() {
+  test(
+    'an older evidence refresh cannot overwrite a new counterparty answer',
+    () async {
+      final oldResponse = Completer<http.Response>();
+      var evidenceReads = 0;
+      final controller = ConversationController(
+        api: UpcxApi(
+          client: MockClient((request) async {
+            if (request.method == 'POST') {
+              return jsonResponse(evidenceJson('e1', status: 'received'));
+            }
+            if (request.url.path.endsWith('/payment-evidences')) {
+              evidenceReads++;
+              if (evidenceReads == 2) return oldResponse.future;
+              return jsonResponse([evidenceJson('e1')]);
+            }
+            return jsonResponse(conversationJson(deal: dealJson()));
+          }),
+        ),
+        conversationId: 'conv-1',
+        myId: 'seller-1',
+      );
+      await controller.load();
+      await controller.loadEvidences();
+      final pending = controller.loadEvidences();
+      await Future<void>.delayed(Duration.zero);
+      await controller.answerEvidence(
+        controller.evidences.single,
+        received: true,
+      );
+      oldResponse.complete(jsonResponse([evidenceJson('e1')]));
+      await pending;
+      expect(controller.evidences.single.isReceived, isTrue);
+      controller.dispose();
+    },
+  );
+
   test('the thread is marked read once per incoming message', () async {
     final calls = <String>[];
     final controller = ConversationController(

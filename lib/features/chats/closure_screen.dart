@@ -30,7 +30,8 @@ class ClosureScreen extends StatefulWidget {
   State<ClosureScreen> createState() => _ClosureScreenState();
 }
 
-class _ClosureScreenState extends State<ClosureScreen> {
+class _ClosureScreenState extends State<ClosureScreen>
+    with WidgetsBindingObserver {
   late final ConversationController _controller;
   final _comment = TextEditingController();
   int _rating = 0;
@@ -44,6 +45,7 @@ class _ClosureScreenState extends State<ClosureScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _controller = ConversationController(
       api: context.read<UpcxApi>(),
       conversationId: widget.conversationId,
@@ -51,11 +53,28 @@ class _ClosureScreenState extends State<ClosureScreen> {
       onMarkedRead: context.read<SummaryController?>()?.refreshAfterChange,
     )..addListener(_onChanged);
     _controller.load();
-    _clock = Timer.periodic(const Duration(seconds: 30), (_) => _onChanged());
+    _clock = Timer.periodic(
+      const Duration(seconds: 5),
+      (_) => _refreshVisible(),
+    );
+  }
+
+  void _refreshVisible() {
+    if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
+    final lifecycle = WidgetsBinding.instance.lifecycleState;
+    if (lifecycle != null && lifecycle != AppLifecycleState.resumed) return;
+    unawaited(_controller.refresh());
+    _onChanged();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _refreshVisible();
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _clock?.cancel();
     _controller
       ..removeListener(_onChanged)

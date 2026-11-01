@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -6,6 +7,38 @@ import 'package:http/testing.dart';
 import 'package:upcx_mobile/core/api/upcx_api.dart';
 
 void main() {
+  testWidgets(
+    'the response body cannot keep a request pending past its deadline',
+    (tester) async {
+      final body = StreamController<List<int>>();
+      final api = UpcxApi(client: _StreamingClient(body.stream));
+      var settled = false;
+      Object? failure;
+      final request = api
+          .call('/meta')
+          .then<void>(
+            (_) {
+              settled = true;
+            },
+            onError: (Object error) {
+              settled = true;
+              failure = error;
+            },
+          );
+      try {
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 21));
+        expect(settled, isTrue);
+        expect(failure, isA<TimeoutException>());
+      } finally {
+        body.add(utf8.encode('{}'));
+        await body.close();
+        await request;
+        api.close();
+      }
+    },
+  );
+
   test('preserves request correlation and the server retry window', () async {
     final api = UpcxApi(
       client: MockClient(
@@ -152,4 +185,13 @@ void main() {
 
     expect(api.image('img-1'), 'http://api.test/api/images/img-1');
   });
+}
+
+class _StreamingClient extends http.BaseClient {
+  _StreamingClient(this.body);
+  final Stream<List<int>> body;
+
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) async =>
+      http.StreamedResponse(body, 200);
 }

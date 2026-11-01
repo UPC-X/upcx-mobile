@@ -27,6 +27,7 @@ class ConversationController extends ChangeNotifier {
   String? _markedRead;
   Future<void>? _fetching;
   bool _disposed = false;
+  int _evidenceRevision = 0;
 
   String get _base => '/conversations/$conversationId';
 
@@ -245,7 +246,9 @@ class ConversationController extends ChangeNotifier {
 
   /// The receipts of every deal of the thread, newest first.
   Future<void> loadEvidences() async {
+    final revision = ++_evidenceRevision;
     final data = await api.call('$_base/payment-evidences') as List;
+    if (_disposed || revision != _evidenceRevision) return;
     evidences = [
       for (final item in data.reversed)
         PaymentEvidence.fromJson(Map<String, dynamic>.from(item as Map)),
@@ -265,6 +268,7 @@ class ConversationController extends ChangeNotifier {
       return 'Esta conversación todavía no tiene un acuerdo.';
     }
     acting = true;
+    _evidenceRevision++;
     notifyListeners();
     try {
       final data = await api.uploadFile(
@@ -296,6 +300,7 @@ class ConversationController extends ChangeNotifier {
     String note = '',
   }) async {
     acting = true;
+    _evidenceRevision++;
     notifyListeners();
     try {
       final data = await api.call(

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -19,6 +21,67 @@ class _LocaleMemory implements LocaleStore {
 
 void main() {
   tearDown(() => currentLanguage = 'es');
+  testWidgets(
+    'usage and privacy is public, offline and preserves the access draft',
+    (tester) async {
+      var calls = 0;
+      final api = UpcxApi(
+        client: MockClient((request) async {
+          calls++;
+          throw StateError('Public information must not contact the API');
+        }),
+      );
+      await tester.pumpWidget(UpcxApp(api: api, tokens: MemoryTokenStore()));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byType(TextFormField),
+        'synthetic@upc.edu.pe',
+      );
+      await tester.ensureVisible(find.text('Información de uso y privacidad'));
+      await tester.tap(find.text('Información de uso y privacidad'));
+      await tester.pumpAndSettle();
+      expect(find.text('Uso y privacidad'), findsOneWidget);
+      expect(find.text('La comunidad UPC-X'), findsOneWidget);
+      expect(calls, 0);
+      await tester.tap(find.byType(BackButton));
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<TextFormField>(find.byType(TextFormField))
+            .controller!
+            .text,
+        'synthetic@upc.edu.pe',
+      );
+      expect(calls, 0);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+
+  testWidgets('keyboard submit cannot request two codes while one is pending', (
+    tester,
+  ) async {
+    final response = Completer<http.Response>();
+    var requests = 0;
+    final api = UpcxApi(
+      client: MockClient((request) {
+        requests++;
+        return response.future;
+      }),
+    );
+    await tester.pumpWidget(UpcxApp(api: api, tokens: MemoryTokenStore()));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField), 'synthetic@upc.edu.pe');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pump();
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pump();
+    final sent = requests;
+    response.complete(http.Response('{"message":"Prueba sintética"}', 503));
+    await tester.pumpAndSettle();
+    expect(sent, 1);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets(
     'the access language selector updates interface and OTP request together',
     (tester) async {

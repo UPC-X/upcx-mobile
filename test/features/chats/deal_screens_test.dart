@@ -111,6 +111,71 @@ final _cancelled = dealJson(
 final _completed = dealJson(id: 'd1', status: 'completed');
 
 void main() {
+  testWidgets(
+    'closeout receives the other confirmation without leaving and pauses in background',
+    (tester) async {
+      var completed = false;
+      var reads = 0;
+      await _show(tester, const ClosureScreen(conversationId: 'conv-1'), (
+        request,
+      ) async {
+        reads++;
+        return jsonResponse(
+          conversationJson(
+            deal: dealJson(
+              status: completed ? 'completed' : 'agreed',
+              buyerConfirmed: true,
+              sellerConfirmed: completed,
+            ),
+            listingStatus: completed ? 'sold' : 'reserved',
+          ),
+        );
+      });
+      expect(find.text('Encuentro acordado'), findsOneWidget);
+      completed = true;
+      await tester.pump(const Duration(seconds: 6));
+      await tester.pumpAndSettle();
+      expect(find.text('Entrega completada'), findsOneWidget);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      final backgroundReads = reads;
+      await tester.pump(const Duration(seconds: 12));
+      expect(reads, backgroundReads);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+      expect(reads, greaterThan(backgroundReads));
+    },
+  );
+
+  testWidgets(
+    'payment evidence receives the counterparty response without losing its form draft',
+    (tester) async {
+      var received = false;
+      await _show(tester, const EvidenceScreen(conversationId: 'conv-1'), (
+        request,
+      ) async {
+        if (request.url.path.endsWith('/payment-evidences')) {
+          return jsonResponse([
+            evidenceJson('e1', status: received ? 'received' : 'sent'),
+          ]);
+        }
+        return jsonResponse(
+          conversationJson(deal: dealJson(), listingStatus: 'reserved'),
+        );
+      });
+      expect(find.text('Pendiente de respuesta'), findsOneWidget);
+      await tester.enterText(find.byType(TextField).first, '18.50');
+      received = true;
+      await tester.pump(const Duration(seconds: 6));
+      await tester.pumpAndSettle();
+      expect(find.text('Recepción confirmada'), findsOneWidget);
+      expect(find.widgetWithText(TextField, '18.50'), findsOneWidget);
+    },
+  );
+
   for (final me in ['buyer-1', 'seller-1']) {
     testWidgets('$me accepts revised terms through a single set of actions', (
       tester,
