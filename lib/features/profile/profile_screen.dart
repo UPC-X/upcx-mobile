@@ -113,6 +113,11 @@ class ProfileScreen extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           OutlinedButton(
+            onPressed: () => context.push('/terminos'),
+            child: const UiText('Información de uso y privacidad'),
+          ),
+          const SizedBox(height: 12),
+          OutlinedButton(
             onPressed: () => _confirmSignOut(context),
             child: const UiText('Cerrar sesión'),
           ),

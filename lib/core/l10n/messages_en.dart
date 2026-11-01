@@ -1,6 +1,26 @@
 /// Interface copy only. Values entered by students never pass through this map.
 /// Braced values are interpolation slots resolved by the localization layer.
 const Map<String, String> englishMessages = {
+  'El servidor tardó demasiado en responder. Revisa si la operación se completó antes de reintentar.': 'The server took too long to respond. Check whether the operation completed before trying again.',
+  'Todavía no hay avisos disponibles': 'There are no available listings yet',
+  'Puedes publicar un aviso para que otros estudiantes lo encuentren.':
+      'Post a listing so other students can find it.',
+  'Publicar un aviso': 'Post a listing',
+  'Información de uso y privacidad': 'Usage and privacy information',
+  'Uso y privacidad': 'Usage and privacy',
+  'La comunidad UPC-X': 'The UPC-X community',
+  'UPC-X es un proyecto académico de RichStudent, no un servicio oficial de la UPC. Verificar un correo @upc.edu.pe confirma acceso a ese correo; no garantiza la conducta de otra persona.': 'UPC-X is an academic project by RichStudent, not an official UPC service. Verifying an @upc.edu.pe email confirms access to that mailbox; it does not guarantee anyone’s conduct.',
+  'Pagos y encuentros': 'Payments and meetings',
+  'Los pagos se acuerdan fuera de UPC-X. La plataforma no procesa ni certifica transferencias. Una imagen adjunta no confirma un pago. Coordinen en un punto concurrido del campus y confirmen la entrega solo después de realizarla o recibirla.': 'Payments are arranged outside UPC-X. The platform does not process or certify transfers. An attached image does not confirm payment. Meet in a busy campus area and confirm delivery only after handing over or receiving the item.',
+  'Datos y visibilidad': 'Data and visibility',
+  'La app guarda tu perfil, avisos, fotos, favoritos, conversaciones, acuerdos, constancias, reseñas y solicitudes de soporte. El nombre y la reputación se muestran a otros estudiantes. Las fotos de avisos tienen una dirección pública; evita incluir datos sensibles.': 'The app stores your profile, listings, photos, favourites, conversations, deals, payment evidence, reviews and support requests. Your name and reputation are shown to other students. Listing photos have a public URL; avoid including sensitive data.',
+  'Conversaciones y constancias privadas':
+      'Private conversations and payment evidence',
+  'La API limita los mensajes y las constancias a los participantes de la conversación. No adjuntes contraseñas, PIN, códigos de acceso ni documentos de identidad. Los puntos de encuentro son sugerencias, sin validación oficial de la universidad.': 'The API restricts messages and payment evidence to the conversation participants. Do not attach passwords, PINs, access codes or identity documents. Meeting points are suggestions without official university approval.',
+  'Tu cuenta y soporte': 'Your account and support',
+  'Desde Perfil puedes editar tus datos, consultar tus solicitudes de soporte y cerrar sesión. La app todavía no ofrece eliminación de cuenta. Un número de recepción confirma que se registró una consulta; no garantiza respuesta inmediata.': 'From Profile you can edit your details, view your support requests and sign out. The app does not yet offer account deletion. A receipt number confirms that a request was recorded; it does not guarantee an immediate response.',
+  'Información del piloto': 'Pilot information',
+  'Este resumen explica las funciones actuales. La política definitiva de privacidad y uso está pendiente de aprobación, incluidos responsable, conservación y eliminación de datos. Leer esta pantalla no registra aceptación de términos en el servidor.': 'This summary explains the current features. The final privacy and usage policy is awaiting approval, including the data controller, retention and deletion rules. Reading this screen does not record acceptance of terms on the server.',
   'Reintenta en {seconds} s.': 'Try again in {seconds} s.',
   'Código para soporte: {id}': 'Support reference: {id}',
   'Inicio': 'Home',

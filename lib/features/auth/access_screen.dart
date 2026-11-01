@@ -32,7 +32,7 @@ class _AccessScreenState extends State<AccessScreen> {
   }
 
   Future<void> _submit() async {
-    if (!(_form.currentState?.validate() ?? false)) {
+    if (_sending || !(_form.currentState?.validate() ?? false)) {
       return;
     }
     final email = _email.text.trim().toLowerCase();
@@ -156,7 +156,8 @@ class _AccessScreenState extends State<AccessScreen> {
                               'Ingresa tu correo institucional.',
                             );
                           }
-                          if (!email.endsWith('@upc.edu.pe')) {
+                          if (!RegExp(r'^[^\s@]+@upc\.edu\.pe$')
+                              .hasMatch(email)) {
                             return translate('Usa un correo @upc.edu.pe.');
                           }
                           return null;
@@ -189,6 +190,11 @@ class _AccessScreenState extends State<AccessScreen> {
                         'Sin contraseña: entras con el código que llega a tu correo.',
                         textAlign: TextAlign.center,
                         style: TextStyle(color: upcxMuted, fontSize: 13),
+                      ),
+                      const SizedBox(height: 8),
+                      TextButton(
+                        onPressed: () => context.push('/terminos'),
+                        child: const UiText('Información de uso y privacidad'),
                       ),
                     ],
                   ),
