@@ -8,6 +8,37 @@ import 'package:upcx_mobile/features/publish/publish_screen.dart';
 import '../../support/fixtures.dart';
 
 void main() {
+  testWidgets('the publish header stays below Android system insets', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(384, 832);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final api = UpcxApi(
+      client: MockClient((request) async => jsonResponse(metaJson)),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Provider<UpcxApi>.value(
+          value: api,
+          child: const MediaQuery(
+            data: MediaQueryData(padding: EdgeInsets.only(top: 34, bottom: 48)),
+            child: Scaffold(body: PublishScreen()),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      tester.getTopLeft(find.text('Publicar aviso')).dy,
+      greaterThanOrEqualTo(34),
+    );
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+    api.close();
+  });
+
   testWidgets('the details step names the fields it still needs', (
     tester,
   ) async {

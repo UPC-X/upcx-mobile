@@ -253,38 +253,42 @@ class _PublishScreenState extends State<PublishScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => ListView(
-    padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
-    children: [
-      ..._header(),
-      switch (_step) {
-        0 => FutureBuilder<Meta>(
-          future: _meta,
-          builder: (context, snapshot) {
-            if (snapshot.hasError) {
-              return StateMessage(
-                icon: Icons.cloud_off_outlined,
-                title: 'No pudimos cargar el formulario',
-                message: userMessage(snapshot.error!),
-                actionLabel: 'Reintentar',
-                onAction: () => setState(() => _meta = _repo.meta()),
-              );
-            }
-            final meta = snapshot.data;
-            if (meta == null) {
-              return const Padding(
-                padding: EdgeInsets.all(40),
-                child: Center(child: CircularProgressIndicator()),
-              );
-            }
-            return _detailsForm(meta);
-          },
-        ),
-        1 => _photosForm(),
-        2 => _preview(),
-        _ => _done(),
-      },
-    ],
+  Widget build(BuildContext context) => SafeArea(
+    bottom: false,
+    child: ListView(
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+      children: [
+        ..._header(),
+        switch (_step) {
+          0 => FutureBuilder<Meta>(
+            future: _meta,
+            builder: (context, snapshot) {
+              if (snapshot.hasError) {
+                return StateMessage(
+                  icon: Icons.cloud_off_outlined,
+                  title: 'No pudimos cargar el formulario',
+                  message: userMessage(snapshot.error!),
+                  actionLabel: 'Reintentar',
+                  onAction: () => setState(() => _meta = _repo.meta()),
+                );
+              }
+              final meta = snapshot.data;
+              if (meta == null) {
+                return const Padding(
+                  padding: EdgeInsets.all(40),
+                  child: Center(child: CircularProgressIndicator()),
+                );
+              }
+              return _detailsForm(meta);
+            },
+          ),
+          1 => _photosForm(),
+          2 => _preview(),
+          _ => _done(),
+        },
+      ],
+    ),
   );
 
   List<Widget> _header() {
@@ -325,7 +329,10 @@ class _PublishScreenState extends State<PublishScreen> {
       UiText(subtitle, style: const TextStyle(color: upcxMuted)),
       if (_step < 2) ...[
         const SizedBox(height: 20),
-        Row(
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          spacing: 16,
+          runSpacing: 4,
           children: [
             UiText(
               'Paso ${_step + 1} de 2',
@@ -334,7 +341,6 @@ class _PublishScreenState extends State<PublishScreen> {
                 fontWeight: FontWeight.w800,
               ),
             ),
-            const Spacer(),
             UiText(
               _step == 0 ? 'Datos del aviso' : 'Fotos',
               style: const TextStyle(color: upcxMuted),

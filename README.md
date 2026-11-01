@@ -26,6 +26,8 @@ flutter build apk --debug --flavor qa --dart-define=API_URL=http://127.0.0.1:808
 adb install -r build/app/outputs/flutter-apk/app-qa-debug.apk
 ```
 
+Para medir rendimiento en el teléfono físico, usar `flutter run --profile --flavor qa --dart-define=API_URL=http://127.0.0.1:8080`. La variante `qaProfile` permite HTTP únicamente hacia `127.0.0.1` mediante el túnel USB. Los demás destinos conservan HTTPS; esta excepción local no se incluye en producción ni en QA release. El modo debug sirve para diagnosticar errores, pero sus tiempos no representan el rendimiento de entrega.
+
 ## Verificación
 
 ```bash
@@ -87,16 +89,16 @@ El selector está en Acceso y Perfil. Español latinoamericano es el valor inici
 `qa` instala `pe.edu.upc.upcx_mobile.qa` con nombre **UPC-X QA**, separado de `prod` (`pe.edu.upc.upcx_mobile`). Para revisión remota se compila con el entorno HTTPS correspondiente:
 
 ```bash
-flutter build apk --debug --flavor qa --dart-define=API_URL=https://api-staging.upcx.tech
+flutter build apk --debug --flavor qa --dart-define=API_URL="$QA_API_ORIGIN"
 ```
 
 Una entrega QA o producción firmada requiere las cuatro variables de entorno `UPCX_KEYSTORE_PATH`, `UPCX_KEYSTORE_PASSWORD`, `UPCX_KEY_ALIAS` y `UPCX_KEY_PASSWORD`, suministradas por el titular o el almacén de secretos del CI. Una compilación release falla claramente si falta alguna; las claves y credenciales temporales están excluidas de Git.
 
 ```bash
-flutter build apk --release --flavor qa --dart-define=API_URL=https://api-staging.upcx.tech --build-number=2
+flutter build apk --release --flavor qa --dart-define=API_URL="$QA_API_ORIGIN" --build-number=2
 flutter build apk --release --flavor prod --dart-define=API_URL=https://api.upcx.tech --build-number=2
 ```
 
 Salidas: `build/app/outputs/flutter-apk/app-qa-debug.apk`, `app-qa-release.apk` o `app-prod-release.apk`. El número de build debe crecer al distribuir. Compilar un artefacto no acredita su publicación ni instalación por testers; Firebase App Distribution depende de la configuración externa del workflow.
 
-El repositorio implementa Android. La variante iOS del informe es un prototipo y no un binario publicado. La interfaz, el texto ampliado, TalkBack, los permisos de fotos y los cambios entre primer y segundo plano todavía requieren validación en dispositivo físico. Los puntos de encuentro son sugerencias de UPC-X por sede; no acreditan autorización de la universidad.
+El repositorio implementa Android. La variante iOS del informe es un prototipo y no un binario publicado. El 27/10/2026 se inició la revisión física local en Samsung SM-S938B con Android 16 y API por USB, usando datos sintéticos: acceso por código, catálogo, búsqueda, navegación y teclado. Las regresiones automatizadas cubren texto al 200 %, navegación e insets. TalkBack, los permisos de fotos, una matriz mayor de dispositivos y la aceptación remota requieren validación adicional. Los puntos de encuentro son sugerencias de UPC-X por sede; no acreditan autorización de la universidad.

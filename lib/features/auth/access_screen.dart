@@ -1,6 +1,7 @@
 import '../../core/l10n/locale_controller.dart';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
@@ -66,118 +67,137 @@ class _AccessScreenState extends State<AccessScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    body: Column(
-      children: [
-        Container(
-          width: double.infinity,
-          color: upcxGranate,
-          child: SafeArea(
-            bottom: false,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(24, 32, 24, 36),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const UiText(
-                    'UPC-X',
-                    style: TextStyle(
-                      color: Colors.white70,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 1.2,
-                    ),
+  Widget build(BuildContext context) {
+    final compact =
+        MediaQuery.viewInsetsOf(context).bottom > 0 ||
+        MediaQuery.sizeOf(context).height < 600;
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: Scaffold(
+        body: Column(
+          children: [
+            Container(
+              width: double.infinity,
+              color: upcxGranate,
+              child: SafeArea(
+                bottom: false,
+                child: Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    24,
+                    compact ? 12 : 32,
+                    24,
+                    compact ? 12 : 36,
                   ),
-                  const SizedBox(height: 20),
-                  UiText(
-                    'Tu campus. Más posibilidades.',
-                    style: displayStyle(size: 34, color: Colors.white),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const UiText(
+                        'UPC-X',
+                        style: TextStyle(
+                          color: Colors.white70,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 1.2,
+                        ),
+                      ),
+                      if (!compact) ...[
+                        const SizedBox(height: 20),
+                        UiText(
+                          'Tu campus. Más posibilidades.',
+                          style: displayStyle(size: 34, color: Colors.white),
+                        ),
+                        const SizedBox(height: 12),
+                        const UiText(
+                          'Compra, vende y contrata con otros estudiantes de tu campus.',
+                          style: TextStyle(
+                            color: Colors.white70,
+                            fontSize: 15,
+                            height: 1.4,
+                          ),
+                        ),
+                      ],
+                    ],
                   ),
-                  const SizedBox(height: 12),
-                  const UiText(
-                    'Compra, vende y contrata con otros estudiantes de tu campus.',
-                    style: TextStyle(
-                      color: Colors.white70,
-                      fontSize: 15,
-                      height: 1.4,
-                    ),
-                  ),
-                ],
+                ),
               ),
             ),
-          ),
-        ),
-        Expanded(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(24, 28, 24, 24),
-            child: Form(
-              key: _form,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const LanguageSelector(),
-                  const SizedBox(height: 20),
-                  UiText(
-                    'Ingresa con tu correo UPC',
-                    style: Theme.of(context).textTheme.titleLarge,
+            Expanded(
+              child: SingleChildScrollView(
+                keyboardDismissBehavior:
+                    ScrollViewKeyboardDismissBehavior.onDrag,
+                padding: const EdgeInsets.fromLTRB(24, 28, 24, 24),
+                child: Form(
+                  key: _form,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const LanguageSelector(),
+                      const SizedBox(height: 20),
+                      UiText(
+                        'Ingresa con tu correo UPC',
+                        style: Theme.of(context).textTheme.titleLarge,
+                      ),
+                      const SizedBox(height: 16),
+                      TextFormField(
+                        controller: _email,
+                        keyboardType: TextInputType.emailAddress,
+                        autofillHints: const [AutofillHints.email],
+                        textInputAction: TextInputAction.done,
+                        autovalidateMode: AutovalidateMode.onUserInteraction,
+                        onFieldSubmitted: (_) => _submit(),
+                        decoration: localizedInputDecoration(
+                          context,
+                          labelText: 'Correo institucional',
+                          hintText: 'nombre@upc.edu.pe',
+                        ),
+                        validator: (value) {
+                          final email = (value ?? '').trim().toLowerCase();
+                          if (email.isEmpty) {
+                            return translate(
+                              'Ingresa tu correo institucional.',
+                            );
+                          }
+                          if (!email.endsWith('@upc.edu.pe')) {
+                            return translate('Usa un correo @upc.edu.pe.');
+                          }
+                          return null;
+                        },
+                      ),
+                      const SizedBox(height: 8),
+                      const UiText(
+                        'Te enviaremos un código de 6 dígitos a tu correo.',
+                        style: TextStyle(color: upcxMuted, fontSize: 13),
+                      ),
+                      if (_error != null) ...[
+                        const SizedBox(height: 16),
+                        InlineError(message: _error!),
+                      ],
+                      const SizedBox(height: 24),
+                      FilledButton(
+                        onPressed: _sending ? null : _submit,
+                        child: _sending
+                            ? const SizedBox.square(
+                                dimension: 22,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2.4,
+                                  color: Colors.white,
+                                ),
+                              )
+                            : const UiText('Enviar código'),
+                      ),
+                      const SizedBox(height: 16),
+                      const UiText(
+                        'Sin contraseña: entras con el código que llega a tu correo.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: upcxMuted, fontSize: 13),
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: 16),
-                  TextFormField(
-                    controller: _email,
-                    keyboardType: TextInputType.emailAddress,
-                    autofillHints: const [AutofillHints.email],
-                    textInputAction: TextInputAction.done,
-                    autovalidateMode: AutovalidateMode.onUserInteraction,
-                    onFieldSubmitted: (_) => _submit(),
-                    decoration: localizedInputDecoration(
-                      context,
-                      labelText: 'Correo institucional',
-                      hintText: 'nombre@upc.edu.pe',
-                    ),
-                    validator: (value) {
-                      final email = (value ?? '').trim().toLowerCase();
-                      if (email.isEmpty) {
-                        return translate('Ingresa tu correo institucional.');
-                      }
-                      if (!email.endsWith('@upc.edu.pe')) {
-                        return translate('Usa un correo @upc.edu.pe.');
-                      }
-                      return null;
-                    },
-                  ),
-                  const SizedBox(height: 8),
-                  const UiText(
-                    'Te enviaremos un código de 6 dígitos a tu correo.',
-                    style: TextStyle(color: upcxMuted, fontSize: 13),
-                  ),
-                  if (_error != null) ...[
-                    const SizedBox(height: 16),
-                    InlineError(message: _error!),
-                  ],
-                  const SizedBox(height: 24),
-                  FilledButton(
-                    onPressed: _sending ? null : _submit,
-                    child: _sending
-                        ? const SizedBox.square(
-                            dimension: 22,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2.4,
-                              color: Colors.white,
-                            ),
-                          )
-                        : const UiText('Enviar código'),
-                  ),
-                  const SizedBox(height: 16),
-                  const UiText(
-                    'Sin contraseña: entras con el código que llega a tu correo.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(color: upcxMuted, fontSize: 13),
-                  ),
-                ],
+                ),
               ),
             ),
-          ),
+          ],
         ),
-      ],
-    ),
-  );
+      ),
+    );
+  }
 }
