@@ -103,13 +103,13 @@ class _AccountDeletionScreenState extends State<AccountDeletionScreen> {
         body: SafeArea(
           child: ListView(
             keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-            padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
+            padding: const EdgeInsets.fromLTRB(upcxGutter, 4, upcxGutter, 16),
             children: [
               const UiText(
                 'Se cierra tu cuenta y se retiran tus avisos en oferta. No se puede deshacer.',
                 style: TextStyle(height: 1.5),
               ),
-              const SizedBox(height: 20),
+              const SizedBox(height: 16),
               const _Section(
                 title: 'Qué se borra',
                 body: 'Tu nombre, correo, contraseña, datos de perfil y número de pago; tus sesiones y códigos; tus favoritos, notificaciones y bloqueos. Tus avisos en oferta se retiran y sus fotos se borran.',

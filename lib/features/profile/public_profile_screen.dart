@@ -155,32 +155,32 @@ class _ProfileBody extends StatelessWidget {
       profile.cycle,
     ].whereType<String>().where((part) => part.isNotEmpty).join(' · ');
     return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+      padding: const EdgeInsets.fromLTRB(upcxGutter, 12, upcxGutter, 24),
       children: [
         Container(
-          padding: const EdgeInsets.all(20),
+          padding: const EdgeInsets.all(upcxGutter),
           decoration: BoxDecoration(
             color: Colors.white,
-            borderRadius: BorderRadius.circular(24),
+            borderRadius: BorderRadius.circular(upcxRadiusCard),
           ),
           child: Column(
             children: [
-              InitialsAvatar(name: profile.name, radius: 44),
-              const SizedBox(height: 16),
+              InitialsAvatar(name: profile.name, radius: 32),
+              const SizedBox(height: 8),
               Text(
                 profile.name,
                 textAlign: TextAlign.center,
-                style: displayStyle(size: 24),
+                style: displayStyle(size: 18),
               ),
               if (academic.isNotEmpty) ...[
-                const SizedBox(height: 6),
+                const SizedBox(height: 2),
                 Text(
                   academic,
                   textAlign: TextAlign.center,
-                  style: const TextStyle(color: upcxMuted),
+                  style: const TextStyle(color: upcxMuted, fontSize: 13),
                 ),
               ],
-              const SizedBox(height: 14),
+              const SizedBox(height: 12),
               const VerifiedPill(),
               if (profile.blockedByMe) ...[
                 const SizedBox(height: 12),
@@ -191,7 +191,7 @@ class _ProfileBody extends StatelessWidget {
                 ),
               ],
               if (onSafety != null) ...[
-                const SizedBox(height: 14),
+                const SizedBox(height: 12),
                 OutlinedButton.icon(
                   onPressed: onSafety,
                   icon: const Icon(Icons.flag_outlined),
@@ -201,45 +201,48 @@ class _ProfileBody extends StatelessWidget {
             ],
           ),
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 12),
         UiText(
           countLabel(
             profile.activeListingsCount,
             'aviso activo',
             'avisos activos',
           ),
-          style: const TextStyle(color: upcxMuted),
+          style: const TextStyle(color: upcxMuted, fontSize: 13),
         ),
-        const SizedBox(height: 12),
-        Row(
-          children: [
-            Expanded(
-              child: _StatCard(
-                icon: Icons.star_rounded,
-                iconColor: _starColor,
-                value: profile.reviewCount == 0
-                    ? 'Nuevo'
-                    : profile.rating.toStringAsFixed(1),
-                label: profile.reviewCount == 0
-                    ? 'Sin reseñas aún'
-                    : countLabel(profile.reviewCount, 'reseña', 'reseñas'),
+        const SizedBox(height: 8),
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: _StatCard(
+                  icon: Icons.star_rounded,
+                  iconColor: _starColor,
+                  value: profile.reviewCount == 0
+                      ? 'Nuevo'
+                      : profile.rating.toStringAsFixed(1),
+                  label: profile.reviewCount == 0
+                      ? 'Sin reseñas aún'
+                      : countLabel(profile.reviewCount, 'reseña', 'reseñas'),
+                ),
               ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: _StatCard(
-                icon: Icons.sell_outlined,
-                iconColor: upcxGranate,
-                value:
-                    '${own ? profile.completedDealsCount : profile.salesCount}',
-                label: own
-                    ? 'Operaciones completadas'
-                    : profile.salesCount == 1
-                    ? 'venta completada'
-                    : 'ventas completadas',
+              const SizedBox(width: 12),
+              Expanded(
+                child: _StatCard(
+                  icon: Icons.sell_outlined,
+                  iconColor: upcxGranate,
+                  value:
+                      '${own ? profile.completedDealsCount : profile.salesCount}',
+                  label: own
+                      ? 'Operaciones completadas'
+                      : profile.salesCount == 1
+                      ? 'venta completada'
+                      : 'ventas completadas',
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
         if (own) ...[
           const SizedBox(height: 16),
@@ -256,7 +259,7 @@ class _ProfileBody extends StatelessWidget {
             style: const TextStyle(color: upcxMuted, height: 1.4),
           ),
         ],
-        const SizedBox(height: 28),
+        const SizedBox(height: 24),
         UiText('Reseñas', style: Theme.of(context).textTheme.titleLarge),
         const SizedBox(height: 12),
         if (reviews.isEmpty)
@@ -296,19 +299,19 @@ class _StatCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.all(16),
+    padding: const EdgeInsets.all(12),
     decoration: BoxDecoration(
       color: Colors.white,
-      borderRadius: BorderRadius.circular(18),
+      borderRadius: BorderRadius.circular(upcxRadiusCard),
     ),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Icon(icon, color: iconColor),
-        const SizedBox(height: 10),
-        UiText(value, style: displayStyle(size: 22)),
+        const SizedBox(height: 4),
+        UiText(value, style: displayStyle(size: 18)),
         const SizedBox(height: 2),
-        UiText(label, style: const TextStyle(color: upcxMuted, fontSize: 13)),
+        UiText(label, style: const TextStyle(color: upcxMuted, fontSize: 12)),
       ],
     ),
   );
@@ -321,10 +324,10 @@ class _ReviewCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.all(16),
+    padding: const EdgeInsets.all(12),
     decoration: BoxDecoration(
       color: Colors.white,
-      borderRadius: BorderRadius.circular(18),
+      borderRadius: BorderRadius.circular(upcxRadiusCard),
     ),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -347,7 +350,7 @@ class _ReviewCard extends StatelessWidget {
           ],
         ),
         if (review.comment.isNotEmpty) ...[
-          const SizedBox(height: 10),
+          const SizedBox(height: 8),
           Text(review.comment, style: const TextStyle(height: 1.4)),
         ],
       ],

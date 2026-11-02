@@ -87,123 +87,155 @@ class _CatalogFiltersSheetState extends State<CatalogFiltersSheet> {
   Widget build(BuildContext context) {
     final meta = widget.meta;
     return SafeArea(
-      child: SingleChildScrollView(
-        padding: EdgeInsets.fromLTRB(
-          20,
-          8,
-          20,
-          20 + MediaQuery.viewInsetsOf(context).bottom,
+      child: Padding(
+        padding: EdgeInsets.only(
+          bottom: MediaQuery.viewInsetsOf(context).bottom,
         ),
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            UiText('Filtros', style: Theme.of(context).textTheme.headlineSmall),
-            const SizedBox(height: 20),
-            if (meta == null)
-              const Padding(
-                padding: EdgeInsets.only(bottom: 20),
-                child: UiText(
-                  'Campus, categoría, condición y tipo no están disponibles por ahora.',
-                  style: TextStyle(color: upcxMuted, height: 1.4),
+            Flexible(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(
+                  upcxGutter,
+                  0,
+                  upcxGutter,
+                  8,
                 ),
-              )
-            else ...[
-              _ChoiceGroup(
-                title: 'Campus',
-                options: meta.campuses,
-                labelOf: meta.label,
-                selected: _campus,
-                onSelected: (value) => setState(() => _campus = value),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    UiText('Filtros', style: displayStyle(size: 18)),
+                    const SizedBox(height: 12),
+                    if (meta == null)
+                      const Padding(
+                        padding: EdgeInsets.only(bottom: 16),
+                        child: UiText(
+                          'Campus, categoría, condición y tipo no están disponibles por ahora.',
+                          style: TextStyle(color: upcxMuted, height: 1.4),
+                        ),
+                      )
+                    else ...[
+                      _ChoiceGroup(
+                        title: 'Campus',
+                        options: meta.campuses,
+                        labelOf: meta.label,
+                        selected: _campus,
+                        onSelected: (value) => setState(() => _campus = value),
+                      ),
+                      const SizedBox(height: 8),
+                      _ChoiceGroup(
+                        title: 'Categoría',
+                        options: meta.categories,
+                        labelOf: meta.label,
+                        selected: _category,
+                        onSelected: (value) =>
+                            setState(() => _category = value),
+                      ),
+                      const SizedBox(height: 8),
+                      _ChoiceGroup(
+                        title: 'Condición',
+                        options: meta.conditions,
+                        labelOf: meta.label,
+                        selected: _condition,
+                        onSelected: (value) =>
+                            setState(() => _condition = value),
+                      ),
+                      const SizedBox(height: 8),
+                      _ChoiceGroup(
+                        title: 'Tipo',
+                        options: meta.types,
+                        labelOf: (value) =>
+                            meta.labels[value] ?? listingTypeLabel(value),
+                        selected: _type,
+                        onSelected: (value) => setState(() => _type = value),
+                      ),
+                      const SizedBox(height: 8),
+                    ],
+                    const UiText(
+                      'Precio (S/)',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 14,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextField(
+                            controller: _minPrice,
+                            keyboardType: const TextInputType.numberWithOptions(
+                              decimal: true,
+                            ),
+                            decoration: localizedInputDecoration(
+                              context,
+                              labelText: 'Mínimo',
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: TextField(
+                            controller: _maxPrice,
+                            keyboardType: const TextInputType.numberWithOptions(
+                              decimal: true,
+                            ),
+                            decoration: localizedInputDecoration(
+                              context,
+                              labelText: 'Máximo',
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (_priceError != null) ...[
+                      const SizedBox(height: 8),
+                      UiText(
+                        _priceError!,
+                        style: const TextStyle(color: upcxGranateDeep),
+                      ),
+                    ],
+                    const SizedBox(height: 16),
+                    _ChoiceGroup(
+                      title: 'Ordenar por',
+                      options: catalogSortOptions.keys.toList(),
+                      labelOf: (value) => catalogSortOptions[value] ?? value,
+                      includeAll: false,
+                      selected: _sort,
+                      onSelected: (value) => setState(() => _sort = value),
+                    ),
+                  ],
+                ),
               ),
-              const SizedBox(height: 20),
-              _ChoiceGroup(
-                title: 'Categoría',
-                options: meta.categories,
-                labelOf: meta.label,
-                selected: _category,
-                onSelected: (value) => setState(() => _category = value),
-              ),
-              const SizedBox(height: 20),
-              _ChoiceGroup(
-                title: 'Condición',
-                options: meta.conditions,
-                labelOf: meta.label,
-                selected: _condition,
-                onSelected: (value) => setState(() => _condition = value),
-              ),
-              const SizedBox(height: 20),
-              _ChoiceGroup(
-                title: 'Tipo',
-                options: meta.types,
-                labelOf: (value) =>
-                    meta.labels[value] ?? listingTypeLabel(value),
-                selected: _type,
-                onSelected: (value) => setState(() => _type = value),
-              ),
-              const SizedBox(height: 20),
-            ],
-            const UiText(
-              'Precio (S/)',
-              style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
             ),
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: _minPrice,
-                    keyboardType: const TextInputType.numberWithOptions(
-                      decimal: true,
-                    ),
-                    decoration: localizedInputDecoration(
-                      context,
-                      labelText: 'Mínimo',
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: TextField(
-                    controller: _maxPrice,
-                    keyboardType: const TextInputType.numberWithOptions(
-                      decimal: true,
-                    ),
-                    decoration: localizedInputDecoration(
-                      context,
-                      labelText: 'Máximo',
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            if (_priceError != null) ...[
-              const SizedBox(height: 8),
-              UiText(
-                _priceError!,
-                style: const TextStyle(color: upcxGranateDeep),
+            // Always in reach, however long the list of filters gets.
+            DecoratedBox(
+              decoration: const BoxDecoration(
+                border: Border(top: BorderSide(color: upcxLine)),
               ),
-            ],
-            const SizedBox(height: 20),
-            _ChoiceGroup(
-              title: 'Ordenar por',
-              options: catalogSortOptions.keys.toList(),
-              labelOf: (value) => catalogSortOptions[value] ?? value,
-              includeAll: false,
-              selected: _sort,
-              onSelected: (value) => setState(() => _sort = value),
-            ),
-            const SizedBox(height: 28),
-            Row(
-              children: [
-                TextButton(onPressed: _clear, child: const UiText('Limpiar')),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: FilledButton(
-                    onPressed: _apply,
-                    child: const UiText('Ver resultados'),
-                  ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: upcxGutter,
+                  vertical: 8,
                 ),
-              ],
+                child: Row(
+                  children: [
+                    TextButton(
+                      onPressed: _clear,
+                      child: const UiText('Limpiar'),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: FilledButton(
+                        onPressed: _apply,
+                        child: const UiText('Ver resultados'),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
           ],
         ),
@@ -237,12 +269,11 @@ class _ChoiceGroup extends StatelessWidget {
       children: [
         UiText(
           title,
-          style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
+          style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
         ),
-        const SizedBox(height: 10),
+        // Each chip's touch area already sets it apart from the title and rows.
         Wrap(
           spacing: 8,
-          runSpacing: 8,
           children: [
             for (final value in values)
               ChoiceChip(
@@ -258,6 +289,7 @@ class _ChoiceGroup extends StatelessWidget {
                 ),
                 labelStyle: TextStyle(
                   color: selected == value ? upcxGranate : upcxInk,
+                  fontSize: 13,
                   fontWeight: FontWeight.w600,
                 ),
               ),

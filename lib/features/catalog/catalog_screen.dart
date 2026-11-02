@@ -21,9 +21,9 @@ import 'catalog_filters_sheet.dart';
 
 const _gridDelegate = SliverGridDelegateWithFixedCrossAxisCount(
   crossAxisCount: 2,
-  mainAxisSpacing: 14,
-  crossAxisSpacing: 14,
-  childAspectRatio: 0.72,
+  mainAxisSpacing: 12,
+  crossAxisSpacing: 12,
+  childAspectRatio: 0.8,
 );
 
 class CatalogScreen extends StatelessWidget {
@@ -79,6 +79,8 @@ class _CatalogViewState extends State<_CatalogView> {
     final next = await showModalBottomSheet<CatalogFilters>(
       context: context,
       isScrollControlled: true,
+      useRootNavigator: true,
+      useSafeArea: true,
       showDragHandle: true,
       backgroundColor: Colors.white,
       builder: (_) =>
@@ -113,30 +115,36 @@ class _CatalogViewState extends State<_CatalogView> {
           SliverSafeArea(
             bottom: false,
             sliver: SliverPadding(
-              padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
+              padding: const EdgeInsets.fromLTRB(upcxGutter, 4, upcxGutter, 8),
               sliver: SliverList.list(
                 children: [
                   Row(
                     children: [
                       Expanded(
-                        child: UiText(
-                          name == null ? 'Hola' : 'Hola, ${firstName(name)}',
-                          style: displayStyle(size: 28),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            UiText(
+                              name == null
+                                  ? 'Hola'
+                                  : 'Hola, ${firstName(name)}',
+                              style: displayStyle(),
+                            ),
+                            const UiText(
+                              'Encuentra lo que necesitas en tu campus.',
+                              style: TextStyle(color: upcxMuted, fontSize: 13),
+                            ),
+                          ],
                         ),
                       ),
                       const NotificationsButton(),
                     ],
                   ),
-                  const SizedBox(height: 4),
-                  const UiText(
-                    'Encuentra lo que necesitas en tu campus.',
-                    style: TextStyle(color: upcxMuted),
-                  ),
-                  const SizedBox(height: 20),
-                  _searchRow(context, catalog),
                   const SizedBox(height: 12),
+                  _searchField(context, catalog),
+                  const SizedBox(height: 4),
                   _filterChips(context, catalog),
-                  const SizedBox(height: 24),
+                  const SizedBox(height: 4),
                   Row(
                     children: [
                       Expanded(
@@ -148,11 +156,13 @@ class _CatalogViewState extends State<_CatalogView> {
                       if (!(catalog.loading && empty))
                         UiText(
                           countLabel(catalog.total, 'resultado', 'resultados'),
-                          style: const TextStyle(color: upcxMuted),
+                          style: const TextStyle(
+                            color: upcxMuted,
+                            fontSize: 13,
+                          ),
                         ),
                     ],
                   ),
-                  const SizedBox(height: 12),
                 ],
               ),
             ),
@@ -180,7 +190,7 @@ class _CatalogViewState extends State<_CatalogView> {
           if (!empty)
             const SliverToBoxAdapter(
               child: Padding(
-                padding: EdgeInsets.fromLTRB(20, 16, 20, 32),
+                padding: EdgeInsets.fromLTRB(upcxGutter, 12, upcxGutter, 16),
                 child: _TipCard(),
               ),
             ),
@@ -189,34 +199,29 @@ class _CatalogViewState extends State<_CatalogView> {
     );
   }
 
-  Widget _searchRow(BuildContext context, CatalogController catalog) => Row(
-    children: [
-      Expanded(
-        child: TextField(
-          controller: _search,
-          textInputAction: TextInputAction.search,
-          onSubmitted: (text) =>
-              catalog.applyFilters(catalog.filters.withQuery(text.trim())),
-          decoration: localizedInputDecoration(
-            context,
-            labelText: 'Buscar en avisos',
-            hintText: 'Buscar en avisos',
-            prefixIcon: Icon(Icons.search),
+  Widget _searchField(BuildContext context, CatalogController catalog) =>
+      TextField(
+        controller: _search,
+        textInputAction: TextInputAction.search,
+        onSubmitted: (text) =>
+            catalog.applyFilters(catalog.filters.withQuery(text.trim())),
+        decoration: localizedInputDecoration(
+          context,
+          hintText: 'Buscar en avisos',
+          prefixIcon: const Icon(Icons.search),
+          suffixIcon: _FilterButton(
+            count: catalog.filters.activeCount,
+            onPressed: () => _openFilters(context),
           ),
         ),
-      ),
-      const SizedBox(width: 12),
-      _FilterButton(
-        count: catalog.filters.activeCount,
-        onPressed: () => _openFilters(context),
-      ),
-    ],
-  );
+      );
 
   Widget _filterChips(BuildContext context, CatalogController catalog) {
     final filters = catalog.filters;
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
+      // A long filter keeps sliding up to the edge of the screen.
+      clipBehavior: Clip.none,
       child: Row(
         children: [
           _FilterChipButton(
@@ -257,7 +262,7 @@ class _CatalogViewState extends State<_CatalogView> {
     if (catalog.loading && catalog.items.isEmpty) {
       return [
         SliverPadding(
-          padding: const EdgeInsets.symmetric(horizontal: 20),
+          padding: const EdgeInsets.symmetric(horizontal: upcxGutter),
           sliver: SliverGrid.builder(
             gridDelegate: _gridDelegate,
             itemCount: 4,
@@ -303,7 +308,7 @@ class _CatalogViewState extends State<_CatalogView> {
     }
     return [
       SliverPadding(
-        padding: const EdgeInsets.symmetric(horizontal: 20),
+        padding: const EdgeInsets.symmetric(horizontal: upcxGutter),
         sliver: SliverGrid.builder(
           gridDelegate: _gridDelegate,
           itemCount: catalog.items.length,
@@ -344,46 +349,21 @@ class _FilterButton extends StatelessWidget {
   final VoidCallback onPressed;
 
   @override
-  Widget build(BuildContext context) => Tooltip(
-    message: translate('Filtrar avisos'),
-    child: Stack(
-      clipBehavior: Clip.none,
-      children: [
-        Material(
-          color: Colors.white,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-            side: const BorderSide(color: upcxLine),
-          ),
-          child: InkWell(
-            borderRadius: BorderRadius.circular(16),
-            onTap: onPressed,
-            child: const SizedBox(
-              width: 56,
-              height: 56,
-              child: Icon(Icons.tune, color: upcxInk),
-            ),
-          ),
+  Widget build(BuildContext context) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      const SizedBox(height: 24, child: VerticalDivider(width: 1)),
+      IconButton(
+        tooltip: translate('Filtrar avisos'),
+        onPressed: onPressed,
+        icon: Badge.count(
+          count: count,
+          isLabelVisible: count > 0,
+          backgroundColor: upcxGranate,
+          child: const Icon(Icons.tune, color: upcxGranate),
         ),
-        if (count > 0)
-          Positioned(
-            right: -4,
-            top: -4,
-            child: CircleAvatar(
-              radius: 11,
-              backgroundColor: upcxGranate,
-              child: UiText(
-                '$count',
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ),
-          ),
-      ],
-    ),
+      ),
+    ],
   );
 }
 
@@ -401,32 +381,22 @@ class _FilterChipButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color = active ? upcxGranate : upcxInk;
-    return Material(
-      color: active ? upcxRose : Colors.white,
-      shape: StadiumBorder(
-        side: BorderSide(color: active ? upcxGranate : upcxLine),
-      ),
-      child: InkWell(
-        customBorder: const StadiumBorder(),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              UiText(
-                label,
-                style: TextStyle(color: color, fontWeight: FontWeight.w600),
-              ),
-              const SizedBox(width: 4),
-              Icon(
-                Icons.keyboard_arrow_down,
-                size: 18,
-                color: active ? upcxGranate : upcxMuted,
-              ),
-            ],
+    // Thirty-two points to the eye, forty-eight to the finger.
+    return ActionChip(
+      onPressed: onTap,
+      backgroundColor: active ? upcxRose : Colors.white,
+      side: BorderSide(color: active ? upcxGranate : upcxLine),
+      label: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          UiText(label, style: TextStyle(color: color)),
+          const SizedBox(width: 2),
+          Icon(
+            Icons.keyboard_arrow_down,
+            size: 16,
+            color: active ? upcxGranate : upcxMuted,
           ),
-        ),
+        ],
       ),
     );
   }
@@ -437,20 +407,20 @@ class _TipCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.all(16),
+    padding: const EdgeInsets.all(12),
     decoration: BoxDecoration(
       color: upcxSand,
-      borderRadius: BorderRadius.circular(18),
+      borderRadius: BorderRadius.circular(upcxRadiusCard),
     ),
     child: const Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Icon(Icons.lightbulb_outline, color: upcxGranate),
-        SizedBox(width: 12),
+        Icon(Icons.lightbulb_outline, color: upcxGranate, size: 20),
+        SizedBox(width: 8),
         Expanded(
           child: UiText(
             'Antes de quedar, acuerda el encuentro en un punto público del campus y revisa el producto.',
-            style: TextStyle(height: 1.4),
+            style: TextStyle(fontSize: 13),
           ),
         ),
       ],
