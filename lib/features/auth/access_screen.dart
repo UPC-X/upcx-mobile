@@ -10,7 +10,7 @@ import '../../core/l10n/language_selector.dart';
 import '../../core/session/session_controller.dart';
 import '../../core/theme/upcx_theme.dart';
 import '../../core/widgets/inline_error.dart';
-import 'verify_code_screen.dart';
+import 'auth_fields.dart';
 
 class _AccountDeletedNotice extends StatelessWidget {
   const _AccountDeletedNotice();
@@ -52,12 +52,14 @@ class AccessScreen extends StatefulWidget {
 class _AccessScreenState extends State<AccessScreen> {
   final _form = GlobalKey<FormState>();
   final _email = TextEditingController();
+  final _password = TextEditingController();
   bool _sending = false;
   String? _error;
 
   @override
   void dispose() {
     _email.dispose();
+    _password.dispose();
     super.dispose();
   }
 
@@ -71,16 +73,8 @@ class _AccessScreenState extends State<AccessScreen> {
       _error = null;
     });
     try {
-      final challengeId = await context.read<SessionController>().requestCode(
-        email,
-      );
-      if (!mounted) {
-        return;
-      }
-      context.push(
-        '/acceso/verificar',
-        extra: VerifyArgs(challengeId: challengeId, email: email),
-      );
+      // Once signed in, the router moves this screen to the catalog.
+      await context.read<SessionController>().signIn(email, _password.text);
     } catch (error) {
       if (mounted) {
         setState(() {
@@ -160,82 +154,76 @@ class _AccessScreenState extends State<AccessScreen> {
                 keyboardDismissBehavior:
                     ScrollViewKeyboardDismissBehavior.onDrag,
                 padding: const EdgeInsets.fromLTRB(24, 28, 24, 24),
-                child: Form(
-                  key: _form,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      const LanguageSelector(),
-                      const SizedBox(height: 20),
-                      if (accountDeleted) ...[
-                        const _AccountDeletedNotice(),
+                child: AutofillGroup(
+                  child: Form(
+                    key: _form,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        const LanguageSelector(),
                         const SizedBox(height: 20),
-                      ],
-                      UiText(
-                        'Ingresa con tu correo UPC',
-                        style: Theme.of(context).textTheme.titleLarge,
-                      ),
-                      const SizedBox(height: 16),
-                      TextFormField(
-                        controller: _email,
-                        keyboardType: TextInputType.emailAddress,
-                        autofillHints: const [AutofillHints.email],
-                        textInputAction: TextInputAction.done,
-                        autovalidateMode: AutovalidateMode.onUserInteraction,
-                        onFieldSubmitted: (_) => _submit(),
-                        decoration: localizedInputDecoration(
-                          context,
-                          labelText: 'Correo institucional',
-                          hintText: 'nombre@upc.edu.pe',
+                        if (accountDeleted) ...[
+                          const _AccountDeletedNotice(),
+                          const SizedBox(height: 20),
+                        ],
+                        UiText(
+                          'Ingresa con tu correo UPC',
+                          style: Theme.of(context).textTheme.titleLarge,
                         ),
-                        validator: (value) {
-                          final email = (value ?? '').trim().toLowerCase();
-                          if (email.isEmpty) {
-                            return translate(
-                              'Ingresa tu correo institucional.',
-                            );
-                          }
-                          if (!RegExp(r'^[^\s@]+@upc\.edu\.pe$')
-                              .hasMatch(email)) {
-                            return translate('Usa un correo @upc.edu.pe.');
-                          }
-                          return null;
-                        },
-                      ),
-                      const SizedBox(height: 8),
-                      const UiText(
-                        'Te enviaremos un código de 6 dígitos a tu correo.',
-                        style: TextStyle(color: upcxMuted, fontSize: 13),
-                      ),
-                      if (_error != null) ...[
                         const SizedBox(height: 16),
-                        InlineError(message: _error!),
+                        EmailField(controller: _email),
+                        const SizedBox(height: 16),
+                        PasswordField(
+                          controller: _password,
+                          label: 'Contraseña',
+                          creating: false,
+                          textInputAction: TextInputAction.done,
+                          onSubmitted: (_) => _submit(),
+                          validator: (value) => (value ?? '').isEmpty
+                              ? translate('Ingresa tu contraseña.')
+                              : null,
+                        ),
+                        if (_error != null) ...[
+                          const SizedBox(height: 16),
+                          InlineError(message: _error!),
+                        ],
+                        const SizedBox(height: 24),
+                        AccessButton(
+                          label: 'Entrar',
+                          busy: _sending,
+                          onPressed: _submit,
+                        ),
+                        const SizedBox(height: 8),
+                        TextButton(
+                          onPressed: () => context.push(
+                            '/acceso/recuperar',
+                            extra: _email.text.trim().toLowerCase(),
+                          ),
+                          child: const UiText(
+                            '¿Olvidaste tu contraseña o aún no tienes una?',
+                            textAlign: TextAlign.center,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        const UiText(
+                          '¿Primera vez en UPC-X?',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(color: upcxMuted, fontSize: 13),
+                        ),
+                        const SizedBox(height: 8),
+                        OutlinedButton(
+                          onPressed: () => context.push('/acceso/registro'),
+                          child: const UiText('Crear cuenta'),
+                        ),
+                        const SizedBox(height: 8),
+                        TextButton(
+                          onPressed: () => context.push('/terminos'),
+                          child: const UiText(
+                            'Información de uso y privacidad',
+                          ),
+                        ),
                       ],
-                      const SizedBox(height: 24),
-                      FilledButton(
-                        onPressed: _sending ? null : _submit,
-                        child: _sending
-                            ? const SizedBox.square(
-                                dimension: 22,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2.4,
-                                  color: Colors.white,
-                                ),
-                              )
-                            : const UiText('Enviar código'),
-                      ),
-                      const SizedBox(height: 16),
-                      const UiText(
-                        'Sin contraseña: entras con el código que llega a tu correo.',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(color: upcxMuted, fontSize: 13),
-                      ),
-                      const SizedBox(height: 8),
-                      TextButton(
-                        onPressed: () => context.push('/terminos'),
-                        child: const UiText('Información de uso y privacidad'),
-                      ),
-                    ],
+                    ),
                   ),
                 ),
               ),

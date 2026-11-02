@@ -49,20 +49,12 @@ class SessionController extends ChangeNotifier {
     }
   }
 
-  Future<String> requestCode(String email) async {
+  /// Sends no email: only registering and recovering access do.
+  Future<void> signIn(String email, String password) async {
     final result = await api.call(
-      '/auth/code',
+      '/auth/login',
       method: 'POST',
-      body: {'email': email},
-    );
-    return (result as Map)['challengeId'] as String;
-  }
-
-  Future<void> verifyCode(String challengeId, String code) async {
-    final result = await api.call(
-      '/auth/code/verify',
-      method: 'POST',
-      body: {'challengeId': challengeId, 'code': code},
+      body: {'email': email, 'password': password},
     );
     final token = (result as Map)['token'] as String;
     api.token = token;
@@ -75,6 +67,61 @@ class SessionController extends ChangeNotifier {
     }
     _enter();
   }
+
+  /// The acceptance counts once the code proves the mailbox is theirs.
+  Future<String> register({
+    required String name,
+    required String email,
+    required String password,
+  }) async {
+    final result = await api.call(
+      '/auth/register',
+      method: 'POST',
+      body: {
+        'name': name,
+        'email': email,
+        'password': password,
+        'termsVersion': currentTermsVersion,
+      },
+    );
+    return (result as Map)['challengeId'] as String;
+  }
+
+  Future<void> confirmEmail(String challengeId, String code) => api.call(
+    '/auth/verify',
+    method: 'POST',
+    body: {'challengeId': challengeId, 'code': code},
+  );
+
+  /// Carrying the previous challenge keeps the name and password of the sign-up.
+  Future<String> resendConfirmation(String email, String challengeId) async {
+    final result = await api.call(
+      '/auth/resend',
+      method: 'POST',
+      body: {'email': email, 'challengeId': challengeId},
+    );
+    return (result as Map)['challengeId'] as String;
+  }
+
+  Future<String> requestRecovery(String email) async {
+    final result = await api.call(
+      '/auth/forgot',
+      method: 'POST',
+      body: {'email': email},
+    );
+    return (result as Map)['challengeId'] as String;
+  }
+
+  /// Also closes every session of the account, including a lost phone's.
+  Future<void> resetPassword(
+    String challengeId,
+    String code,
+    String password,
+  ) => api.call(
+    '/auth/reset',
+    method: 'POST',
+    body: {'challengeId': challengeId, 'code': code, 'password': password},
+  );
 
   Future<void> updateProfile(Map<String, dynamic> body) async {
     final data = await api.call('/me/profile', method: 'PUT', body: body);

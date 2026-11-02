@@ -66,6 +66,8 @@ Guardados, Chats y Mis avisos cargan páginas con `X-Total-Count`; los corazones
 
 ## Sesión y distribución
 
+Se entra con correo y contraseña, sin gastar correo. Solo crear la cuenta, recuperar el acceso o eliminar la cuenta envían un código; quien no tiene contraseña la crea desde la recuperación, que además cierra las sesiones de otros dispositivos. La sesión sigue abierta hasta pasar 30 días sin usar la app.
+
 El token bearer se guarda con `flutter_secure_storage`, respaldado por el almacén seguro de Android; cerrar sesión lo revoca en la API. `API_URL` se define al compilar. El tráfico HTTP solo está permitido en el manifiesto de depuración; producción exige HTTPS.
 
 El APK de depuración es para revisión local. Una distribución de producción requiere la clave de firma del titular, que no forma parte del repositorio. No se ha publicado en Google Play.
@@ -82,7 +84,7 @@ En el detalle de un aviso ajeno, «Reportar aviso» envía el motivo y un detall
 
 ## Perfil, reputación e historial
 
-Perfil permite corregir el nombre provisional del acceso por código y editar campus, carrera, ciclo y número de cobro. Un número nuevo o cambiado tiene exactamente nueve dígitos; un valor legado puede conservarse, pero no compartirse hasta corregirlo. «Compartir número de cobro» es una acción explícita del vendedor dentro de un chat: envía un mensaje normal, con el mismo `clientId` al reintentar. El teléfono permanece privado en el perfil y nunca se añade al catálogo ni al perfil público.
+Perfil permite corregir el nombre y editar campus, carrera, ciclo y número de cobro. Un número nuevo o cambiado tiene exactamente nueve dígitos; un valor legado puede conservarse, pero no compartirse hasta corregirlo. «Compartir número de cobro» es una acción explícita del vendedor dentro de un chat: envía un mensaje normal, con el mismo `clientId` al reintentar. El teléfono permanece privado en el perfil y nunca se añade al catálogo ni al perfil público.
 
 «Mi reputación» muestra el total exacto de operaciones completadas como comprador o vendedor, promedio, valoraciones positivas (4 o 5 estrellas), desglose y reseñas paginadas. El servidor cuenta la última reseña por autor para el promedio y su desglose. Historial separa Compras y Ventas y abre el acuerdo original. «Mis consultas» permite seguir los tickets propios con paginación y estados del servidor.
 

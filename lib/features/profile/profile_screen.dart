@@ -143,7 +143,7 @@ class ProfileScreen extends StatelessWidget {
       builder: (dialogContext) => AlertDialog(
         title: const UiText('¿Cerrar sesión?'),
         content: const UiText(
-          'Para volver a entrar necesitarás un nuevo código enviado a tu correo.',
+          'Para volver a entrar usarás tu correo y tu contraseña.',
         ),
         actions: [
           TextButton(

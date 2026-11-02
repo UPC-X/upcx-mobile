@@ -5,6 +5,8 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../../features/auth/access_screen.dart';
+import '../../features/auth/recover_screen.dart';
+import '../../features/auth/register_screen.dart';
 import '../../features/auth/terms_acceptance_screen.dart';
 import '../../features/auth/verify_code_screen.dart';
 import '../../features/catalog/catalog_screen.dart';
@@ -58,6 +60,17 @@ GoRouter buildRouter(SessionController session) => GoRouter(
     ),
     GoRoute(path: '/', builder: (context, state) => const _Splash()),
     GoRoute(path: '/acceso', builder: (context, state) => const AccessScreen()),
+    GoRoute(
+      path: '/acceso/registro',
+      builder: (context, state) => const RegisterScreen(),
+    ),
+    GoRoute(
+      path: '/acceso/recuperar',
+      builder: (context, state) {
+        final email = state.extra;
+        return RecoverScreen(email: email is String ? email : '');
+      },
+    ),
     GoRoute(
       path: '/acceso/verificar',
       builder: (context, state) {

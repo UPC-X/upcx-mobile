@@ -84,31 +84,25 @@ void main() {
     expect(await tokens.read(), 'abc');
   });
 
-  test(
-    'verifying a code stores the mobile token and loads the profile',
-    () async {
-      final tokens = MemoryTokenStore();
-      final api = UpcxApi(
-        baseUrl: 'http://api.test',
-        client: MockClient((request) async {
-          if (request.url.path == '/api/auth/code/verify') {
-            return jsonResponse({'token': 'nuevo'});
-          }
-          expect(request.headers['Authorization'], 'Bearer nuevo');
-          return jsonResponse(profileJson);
-        }),
-      );
-      final session = SessionController(api: api, tokens: tokens);
+  test('signing in stores the mobile token and loads the profile', () async {
+    final tokens = MemoryTokenStore();
+    final api = UpcxApi(
+      baseUrl: 'http://api.test',
+      client: MockClient((request) async {
+        if (request.url.path == '/api/auth/login') {
+          return jsonResponse({'token': 'nuevo'});
+        }
+        expect(request.headers['Authorization'], 'Bearer nuevo');
+        return jsonResponse(profileJson);
+      }),
+    );
+    final session = SessionController(api: api, tokens: tokens);
 
-      await session.verifyCode(
-        '6f1c2a2e-0000-4000-8000-000000000000',
-        '123456',
-      );
+    await session.signIn('synthetic@upc.edu.pe', 'contraseña-sintética');
 
-      expect(session.status, SessionStatus.signedIn);
-      expect(await tokens.read(), 'nuevo');
-    },
-  );
+    expect(session.status, SessionStatus.signedIn);
+    expect(await tokens.read(), 'nuevo');
+  });
 
   test('a session rejected mid-use signs the user out', () async {
     final tokens = MemoryTokenStore();
@@ -304,7 +298,7 @@ void main() {
         api: UpcxApi(
           baseUrl: 'http://api.test',
           client: MockClient((request) async {
-            if (request.url.path.endsWith('/code/verify')) {
+            if (request.url.path.endsWith('/auth/login')) {
               return jsonResponse({'token': 'token-nuevo'});
             }
             return jsonResponse(profileJson);
@@ -313,7 +307,7 @@ void main() {
         tokens: MemoryTokenStore(),
       )..accountDeleted = true;
 
-      await session.verifyCode('challenge-1', '123456');
+      await session.signIn('synthetic@upc.edu.pe', 'contraseña-sintética');
 
       expect(session.accountDeleted, isFalse);
     });

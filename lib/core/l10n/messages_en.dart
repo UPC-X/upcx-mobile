@@ -24,6 +24,7 @@ const Map<String, String> englishMessages = {
   'Información del piloto': 'Pilot information',
   'Este resumen explica las funciones actuales. La política definitiva de privacidad y uso está pendiente de aprobación, incluidos responsable, conservación y eliminación de datos. Este resumen informativo no sustituye los términos definitivos del servicio.': 'This summary explains the current features. The final privacy and usage policy is awaiting approval, including the data controller, retention and deletion rules. This information summary does not replace the final terms of service.',
   'Reintenta en {seconds} s.': 'Try again in {seconds} s.',
+  'Reintenta en {minutes} min.': 'Try again in {minutes} min.',
   'Código para soporte: {id}': 'Support reference: {id}',
   'Inicio': 'Home',
   'Guardados': 'Saved',
@@ -117,16 +118,39 @@ const Map<String, String> englishMessages = {
       'No-shows declared by counterparts: ',
   'Cerrar sesión': 'Sign out',
   '¿Cerrar sesión?': 'Sign out?',
-  'Para volver a entrar necesitarás un nuevo código enviado a tu correo.':
-      'To sign in again, request a new code by email.',
+  'Para volver a entrar usarás tu correo y tu contraseña.':
+      'To sign back in, use your email and password.',
   'Tu campus. Más posibilidades.': 'Your campus. More possibilities.',
   'Compra, vende y contrata con otros estudiantes de tu campus.':
       'Buy, sell and find services from other students on your campus.',
   'Ingresa con tu correo UPC': 'Sign in with your UPC email',
-  'Te enviaremos un código de 6 dígitos a tu correo.':
-      'We will email you a 6-digit code.',
-  'Sin contraseña: entras con el código que llega a tu correo.':
-      'Sign in using the code sent to your email.',
+  'Contraseña': 'Password',
+  'Contraseña nueva': 'New password',
+  'Repite la contraseña': 'Repeat the password',
+  'Ingresa tu contraseña.': 'Enter your password.',
+  'Al menos 12 caracteres.': 'At least 12 characters.',
+  'La contraseña debe tener entre 12 y 72 caracteres.':
+      'The password must have between 12 and 72 characters.',
+  'Las contraseñas no coinciden.': 'The passwords do not match.',
+  'Mostrar contraseña': 'Show password',
+  'Ocultar contraseña': 'Hide password',
+  'Entrar': 'Sign in',
+  'Crear cuenta': 'Create account',
+  '¿Olvidaste tu contraseña o aún no tienes una?':
+      'Forgot your password, or do not have one yet?',
+  '¿Primera vez en UPC-X?': 'New to UPC-X?',
+  'Crea tu cuenta': 'Create your account',
+  'Solo te enviaremos un código para comprobar que este correo es tuyo. Después entras con tu contraseña.': 'We only email you a code to check that this address is yours. After that, you sign in with your password.',
+  'Ingresa tu nombre.': 'Enter your name.',
+  'Acepto los términos de uso vigentes': 'I accept the current terms of use',
+  'Acepta los términos de uso para crear tu cuenta.':
+      'Accept the terms of use to create your account.',
+  'Si no lo ves, revisa tu carpeta de spam antes de pedir otro.':
+      'If you cannot see it, check your spam folder before requesting another.',
+  'Crea o recupera tu contraseña': 'Create or recover your password',
+  'Te enviaremos un código para que elijas una contraseña. Al guardarla se cerrarán tus sesiones en otros dispositivos.': 'We will email you a code so you can choose a password. Saving it signs you out on your other devices.',
+  'Si {email} tiene cuenta, le enviamos un código de 6 dígitos. Vence en 10 minutos.': 'If {email} has an account, we sent it a 6-digit code. It expires in 10 minutes.',
+  'Guardar y entrar': 'Save and sign in',
   'Ingresa tu correo institucional.': 'Enter your institutional email.',
   'Usa un correo @upc.edu.pe.': 'Use an @upc.edu.pe email address.',
   'Enviar código': 'Send code',
