@@ -13,6 +13,46 @@ import 'package:upcx_mobile/features/catalog/catalog_screen.dart';
 import '../../support/fixtures.dart';
 
 void main() {
+  testWidgets('empty inventory explains the state and offers a first listing', (
+    tester,
+  ) async {
+    final api = UpcxApi(
+      client: MockClient(
+        (request) async =>
+            jsonResponse(request.url.path.endsWith('/meta') ? metaJson : []),
+      ),
+    );
+    final session = SessionController(api: api, tokens: MemoryTokenStore());
+    final saved = SavedController(api);
+    final summary = SummaryController(api);
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          Provider.value(value: api),
+          ChangeNotifierProvider.value(value: session),
+          ChangeNotifierProvider.value(value: saved),
+          ChangeNotifierProvider.value(value: summary),
+        ],
+        child: MaterialApp(
+          theme: buildUpcxTheme(),
+          home: const Scaffold(body: CatalogScreen()),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Todavía no hay avisos disponibles'), findsOneWidget);
+    expect(find.text('Publicar un aviso'), findsOneWidget);
+    expect(
+      find.text('Prueba con otra búsqueda o quita algunos filtros.'),
+      findsNothing,
+    );
+    await tester.pumpWidget(const SizedBox());
+    session.dispose();
+    saved.dispose();
+    summary.dispose();
+    api.close();
+  });
+
   testWidgets(
     'clearing an empty search resets the visible query and recovers results',
     (tester) async {

@@ -70,6 +70,7 @@ class _VerifyCodeScreenState extends State<VerifyCodeScreen> {
   }
 
   Future<void> _verify() async {
+    if (_busy) return;
     final code = _code.text.trim();
     if (!RegExp(r'^[0-9]{6}$').hasMatch(code)) {
       setState(() {
@@ -100,6 +101,7 @@ class _VerifyCodeScreenState extends State<VerifyCodeScreen> {
   }
 
   Future<void> _resend() async {
+    if (_busy || _cooldown > 0) return;
     setState(() {
       _busy = true;
       _error = null;
@@ -164,6 +166,7 @@ class _VerifyCodeScreenState extends State<VerifyCodeScreen> {
                 style: displayStyle(size: 30).copyWith(letterSpacing: 10),
                 decoration: localizedInputDecoration(
                   context,
+                  labelText: 'Código de verificación',
                   counterText: '',
                   hintText: '000000',
                 ),

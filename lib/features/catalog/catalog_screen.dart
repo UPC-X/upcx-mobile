@@ -281,11 +281,17 @@ class _CatalogViewState extends State<_CatalogView> {
         SliverFillRemaining(
           hasScrollBody: false,
           child: StateMessage(
-            icon: Icons.search_off,
-            title: 'Sin resultados',
-            message: 'Prueba con otra búsqueda o quita algunos filtros.',
-            actionLabel: canReset ? 'Limpiar filtros' : null,
-            onAction: canReset ? () => _clearFilters(catalog) : null,
+            icon: canReset ? Icons.search_off : Icons.storefront_outlined,
+            title: canReset
+                ? 'Sin resultados'
+                : 'Todavía no hay avisos disponibles',
+            message: canReset
+                ? 'Prueba con otra búsqueda o quita algunos filtros.'
+                : 'Puedes publicar un aviso para que otros estudiantes lo encuentren.',
+            actionLabel: canReset ? 'Limpiar filtros' : 'Publicar un aviso',
+            onAction: canReset
+                ? () => _clearFilters(catalog)
+                : () => context.go('/publicar'),
           ),
         ),
       ];

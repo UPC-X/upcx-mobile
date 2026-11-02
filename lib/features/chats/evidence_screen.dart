@@ -31,7 +31,8 @@ class EvidenceScreen extends StatefulWidget {
   State<EvidenceScreen> createState() => _EvidenceScreenState();
 }
 
-class _EvidenceScreenState extends State<EvidenceScreen> {
+class _EvidenceScreenState extends State<EvidenceScreen>
+    with WidgetsBindingObserver {
   late final UpcxApi _api;
   late final ConversationController _controller;
   final _picker = ImagePicker();
@@ -44,11 +45,15 @@ class _EvidenceScreenState extends State<EvidenceScreen> {
   PaymentEvidence? _replacing;
   String? _amountError;
   String? _referenceError;
+  String? _loadError;
   String? _error;
+  Timer? _poll;
+  bool _refreshing = false;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _api = context.read<UpcxApi>();
     _controller = ConversationController(
       api: _api,
@@ -57,10 +62,47 @@ class _EvidenceScreenState extends State<EvidenceScreen> {
       onMarkedRead: context.read<SummaryController?>()?.refreshAfterChange,
     )..addListener(_onChanged);
     unawaited(_loadAll());
+    _poll = Timer.periodic(
+      const Duration(seconds: 5),
+      (_) => _refreshVisible(),
+    );
+  }
+
+  Future<void> _refreshVisible() async {
+    if (!mounted ||
+        _refreshing ||
+        _controller.loading ||
+        _controller.acting ||
+        ModalRoute.of(context)?.isCurrent != true) {
+      return;
+    }
+    final lifecycle = WidgetsBinding.instance.lifecycleState;
+    if (lifecycle != null && lifecycle != AppLifecycleState.resumed) return;
+    _refreshing = true;
+    try {
+      await _controller.refresh();
+      if (mounted && !_controller.acting) {
+        await _controller.loadEvidences();
+        if (mounted && _loadError != null) {
+          setState(() => _loadError = null);
+        }
+      }
+    } catch (_) {
+      // Keep the last snapshot and the draft; a later foreground poll retries.
+    } finally {
+      _refreshing = false;
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) unawaited(_refreshVisible());
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _poll?.cancel();
     _controller
       ..removeListener(_onChanged)
       ..dispose();
@@ -70,13 +112,18 @@ class _EvidenceScreenState extends State<EvidenceScreen> {
   }
 
   Future<void> _loadAll() async {
-    await _controller.load();
+    // Finish the initial read before polling, so its delayed error cannot
+    // replace the result of a more recent successful refresh.
+    _refreshing = true;
     try {
+      await _controller.load();
       await _controller.loadEvidences();
     } catch (e) {
       if (mounted) {
-        setState(() => _error = userMessage(e));
+        setState(() => _loadError = userMessage(e));
       }
+    } finally {
+      _refreshing = false;
     }
   }
 
@@ -317,10 +364,13 @@ class _EvidenceScreenState extends State<EvidenceScreen> {
                     )
                   else if (canUpload)
                     _form(),
-                  if (_error != null) ...[
+                  for (final message in [
+                    _loadError,
+                    _error,
+                  ].whereType<String>()) ...[
                     const SizedBox(height: 14),
                     UiText(
-                      _error!,
+                      message,
                       style: const TextStyle(
                         color: upcxGranateDeep,
                         height: 1.4,

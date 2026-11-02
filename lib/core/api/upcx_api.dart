@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
@@ -41,6 +42,9 @@ class ApiResponse {
 }
 
 String userMessage(Object error) {
+  if (error is TimeoutException) {
+    return 'El servidor tardó demasiado en responder. Revisa si la operación se completó antes de reintentar.';
+  }
   if (error is! ApiException) {
     return 'No se pudo conectar. Revisa tu conexión e inténtalo otra vez.';
   }
@@ -81,19 +85,23 @@ class UpcxApi {
     Map<String, String>? query,
   }) async {
     final base = Uri.parse('$baseUrl/api$path');
-    final request = http.Request(
+    final abort = Completer<void>();
+    final request = http.AbortableRequest(
       method,
       query == null || query.isEmpty
           ? base
           : base.replace(queryParameters: query),
+      abortTrigger: abort.future,
     );
     request.headers.addAll(headers);
     if (body != null) {
       request.headers['Content-Type'] = 'application/json';
       request.body = jsonEncode(body);
     }
-    final response = await http.Response.fromStream(
-      await client.send(request).timeout(const Duration(seconds: 20)),
+    final response = await _receive(
+      request,
+      abort,
+      const Duration(seconds: 20),
     );
     final data = _decode(response.body);
     if (response.statusCode >= 400) {
@@ -124,15 +132,19 @@ class UpcxApi {
     String filePath, {
     Map<String, String> fields = const {},
   }) async {
-    final request = http.MultipartRequest(
+    final abort = Completer<void>();
+    final request = http.AbortableMultipartRequest(
       'POST',
       Uri.parse('$baseUrl/api$path'),
+      abortTrigger: abort.future,
     );
     request.headers.addAll(headers);
     request.fields.addAll(fields);
     request.files.add(await http.MultipartFile.fromPath('file', filePath));
-    final response = await http.Response.fromStream(
-      await client.send(request).timeout(const Duration(seconds: 30)),
+    final response = await _receive(
+      request,
+      abort,
+      const Duration(seconds: 30),
     );
     final data = _decode(response.body);
     if (response.statusCode >= 400) {
@@ -159,6 +171,24 @@ class UpcxApi {
   String absolute(String path) => '$baseUrl$path';
 
   void close() => client.close();
+
+  Future<http.Response> _receive(
+    http.BaseRequest request,
+    Completer<void> abort,
+    Duration limit,
+  ) =>
+      (() async {
+        final response = await client.send(request);
+        return http.Response.fromStream(response);
+      })().timeout(
+        limit,
+        onTimeout: () {
+          // The deadline includes headers and body; abort only this request, so other
+          // requests sharing the client and the current session remain usable.
+          if (!abort.isCompleted) abort.complete();
+          throw TimeoutException('Response deadline exceeded', limit);
+        },
+      );
 
   static dynamic _decode(String body) {
     if (body.isEmpty) {
