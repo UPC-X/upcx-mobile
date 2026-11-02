@@ -153,7 +153,12 @@ class _AccessScreenState extends State<AccessScreen> {
               child: SingleChildScrollView(
                 keyboardDismissBehavior:
                     ScrollViewKeyboardDismissBehavior.onDrag,
-                padding: const EdgeInsets.fromLTRB(24, 28, 24, 24),
+                padding: EdgeInsets.fromLTRB(
+                  24,
+                  28,
+                  24,
+                  24 + MediaQuery.viewPaddingOf(context).bottom,
+                ),
                 child: AutofillGroup(
                   child: Form(
                     key: _form,

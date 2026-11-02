@@ -47,21 +47,26 @@ class _CatalogView extends StatefulWidget {
 class _CatalogViewState extends State<_CatalogView> {
   final _scroll = ScrollController();
   final _search = TextEditingController();
+  late final _api = context.read<UpcxApi>();
 
   @override
   void initState() {
     super.initState();
     _scroll.addListener(_maybeLoadMore);
+    _api.blockChanges.addListener(_reload);
   }
 
   @override
   void dispose() {
+    _api.blockChanges.removeListener(_reload);
     _scroll
       ..removeListener(_maybeLoadMore)
       ..dispose();
     _search.dispose();
     super.dispose();
   }
+
+  void _reload() => unawaited(context.read<CatalogController>().load());
 
   void _maybeLoadMore() {
     if (_scroll.hasClients && _scroll.position.extentAfter < 600) {
@@ -340,7 +345,7 @@ class _FilterButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Tooltip(
-    message: 'Filtrar avisos',
+    message: translate('Filtrar avisos'),
     child: Stack(
       clipBehavior: Clip.none,
       children: [

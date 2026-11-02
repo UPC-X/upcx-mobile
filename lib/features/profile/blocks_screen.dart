@@ -64,10 +64,7 @@ class _BlocksScreenState extends State<BlocksScreen> {
       _error = null;
     });
     try {
-      await context.read<UpcxApi>().call(
-        '/students/${student.id}/block',
-        method: 'DELETE',
-      );
+      await context.read<UpcxApi>().setBlocked(student.id, blocked: false);
       if (mounted) {
         setState(() {
           _rows.remove(student);

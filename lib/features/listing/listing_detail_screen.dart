@@ -113,51 +113,47 @@ class _DetailView extends StatelessWidget {
     return Column(
       children: [
         Expanded(
-          child: ListView(
-            padding: EdgeInsets.zero,
-            children: [
-              SizedBox(
-                height: 330,
-                child: Stack(
-                  fit: StackFit.expand,
+          // Nothing scrolls under the clock, and the way back stays in reach.
+          child: SafeArea(
+            bottom: false,
+            child: Stack(
+              children: [
+                ListView(
+                  padding: EdgeInsets.zero,
                   children: [
-                    ListingPhoto(url: api.image(listing.imageId)),
-                    SafeArea(
-                      bottom: false,
-                      child: Padding(
-                        padding: const EdgeInsets.all(12),
-                        child: Row(
-                          children: [
-                            _RoundButton(
-                              icon: Icons.arrow_back,
-                              tooltip: translate('Volver'),
-                              onPressed: onBack,
-                            ),
-                            const Spacer(),
-                            _RoundButton(
-                              icon: isSaved
-                                  ? Icons.favorite
-                                  : Icons.favorite_border,
-                              tooltip: translate(
-                                isSaved
-                                    ? 'Quitar de guardados'
-                                    : 'Guardar aviso',
-                              ),
-                              color: upcxGranate,
-                              onPressed: () => toggleSaved(context, listing),
-                            ),
-                          ],
-                        ),
-                      ),
+                    SizedBox(
+                      height: 330,
+                      child: ListingPhoto(url: api.image(listing.imageId)),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
+                      child: _Content(listing: listing),
                     ),
                   ],
                 ),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
-                child: _Content(listing: listing),
-              ),
-            ],
+                Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Row(
+                    children: [
+                      _RoundButton(
+                        icon: Icons.arrow_back,
+                        tooltip: translate('Volver'),
+                        onPressed: onBack,
+                      ),
+                      const Spacer(),
+                      _RoundButton(
+                        icon: isSaved ? Icons.favorite : Icons.favorite_border,
+                        tooltip: translate(
+                          isSaved ? 'Quitar de guardados' : 'Guardar aviso',
+                        ),
+                        color: upcxGranate,
+                        onPressed: () => toggleSaved(context, listing),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
         _BottomBar(listing: listing, isSaved: isSaved, isMine: isMine),
@@ -572,6 +568,7 @@ class _RoundButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Material(
     color: Colors.white,
+    elevation: 2,
     shape: const CircleBorder(),
     child: IconButton(
       tooltip: translate(tooltip),

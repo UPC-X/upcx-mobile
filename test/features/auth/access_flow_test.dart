@@ -72,6 +72,30 @@ Future<void> _tap(WidgetTester tester, String label) async {
 }
 
 void main() {
+  testWidgets('the legal link clears the navigation bar of the phone', (
+    tester,
+  ) async {
+    tester.view.viewPadding = const FakeViewPadding(bottom: 144);
+    tester.view.padding = const FakeViewPadding(bottom: 144);
+    addTearDown(tester.view.resetViewPadding);
+    addTearDown(tester.view.resetPadding);
+    await _pumpApp(tester, _FakeAccess(), MemoryTokenStore());
+
+    await tester.drag(
+      find.byType(SingleChildScrollView).first,
+      const Offset(0, -2000),
+    );
+    await tester.pumpAndSettle();
+
+    final view = tester.view;
+    final barTop = (view.physicalSize.height - 144) / view.devicePixelRatio;
+    expect(
+      tester.getBottomLeft(find.text('Información de uso y privacidad')).dy,
+      lessThanOrEqualTo(barTop),
+    );
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('a password opens the app without sending any email', (
     tester,
   ) async {
