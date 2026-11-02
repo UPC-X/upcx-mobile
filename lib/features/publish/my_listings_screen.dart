@@ -138,39 +138,38 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
   Widget build(BuildContext context) {
     final api = context.read<UpcxApi>();
     return Scaffold(
+      appBar: AppBar(
+        leading: IconButton(
+          tooltip: translate('Volver'),
+          onPressed: () {
+            if (context.canPop()) {
+              context.pop();
+            } else {
+              context.go('/perfil');
+            }
+          },
+          icon: const Icon(Icons.arrow_back),
+        ),
+        title: const UiText('Mis avisos'),
+      ),
       body: SafeArea(
         child: RefreshIndicator(
           onRefresh: _load,
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+            padding: const EdgeInsets.fromLTRB(upcxGutter, 4, upcxGutter, 24),
             children: [
-              Row(
-                children: [
-                  IconButton(
-                    tooltip: translate('Volver'),
-                    onPressed: () {
-                      if (context.canPop()) {
-                        context.pop();
-                      } else {
-                        context.go('/perfil');
-                      }
-                    },
-                    icon: const Icon(Icons.arrow_back),
-                  ),
-                ],
-              ),
-              UiText('Mis avisos', style: displayStyle(size: 28)),
-              const SizedBox(height: 4),
               const UiText(
                 'Pausa, marca como vendidos o retira tus avisos.',
-                style: TextStyle(color: upcxMuted),
+                style: TextStyle(color: upcxMuted, fontSize: 13),
               ),
-              const SizedBox(height: 20),
+              const SizedBox(height: 12),
               DropdownButtonFormField<String>(
+                style: upcxFieldText,
                 initialValue: _status ?? 'all',
                 decoration: localizedInputDecoration(
                   context,
+                  contentPadding: upcxDropdownPadding,
                   labelText: 'Estado',
                 ),
                 items: const [
@@ -199,9 +198,9 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
               const SizedBox(height: 12),
               UiText(
                 countLabel(_total, 'aviso', 'avisos'),
-                style: const TextStyle(color: upcxMuted),
+                style: const TextStyle(color: upcxMuted, fontSize: 13),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 8),
               ..._content(api),
               if (_offset < _total)
                 TextButton(
@@ -225,7 +224,7 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
         for (var i = 0; i < 2; i++)
           const Padding(
             padding: EdgeInsets.only(bottom: 12),
-            child: SizedBox(height: 150, child: SkeletonBlock()),
+            child: SizedBox(height: 132, child: SkeletonBlock()),
           ),
       ];
     }
@@ -263,7 +262,7 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
     return [
       for (final listing in _items)
         Padding(
-          padding: const EdgeInsets.only(bottom: 14),
+          padding: const EdgeInsets.only(bottom: 12),
           child: _row(api, listing),
         ),
     ];
@@ -279,10 +278,10 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
       _ => null,
     };
     return Container(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(upcxRadiusCard),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -291,14 +290,14 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               ClipRRect(
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: BorderRadius.circular(upcxRadiusControl),
                 child: SizedBox(
-                  width: 84,
-                  height: 84,
+                  width: 72,
+                  height: 72,
                   child: ListingPhoto(url: api.image(listing.imageId)),
                 ),
               ),
-              const SizedBox(width: 14),
+              const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -312,7 +311,7 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
                     const SizedBox(height: 4),
                     UiText(
                       formatPrice(listing.price),
-                      style: displayStyle(size: 18),
+                      style: displayStyle(size: 16),
                     ),
                     const SizedBox(height: 6),
                     Wrap(
@@ -335,7 +334,7 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
             ],
           ),
           if (note != null) ...[
-            const SizedBox(height: 10),
+            const SizedBox(height: 8),
             UiText(note, style: const TextStyle(color: upcxMuted, height: 1.4)),
           ],
           if (active) ...[
@@ -454,7 +453,7 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
       side: BorderSide(color: tone.withValues(alpha: 0.4)),
       minimumSize: const Size(0, 40),
       padding: const EdgeInsets.symmetric(horizontal: 12),
-      textStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+      textStyle: Theme.of(context).textTheme.labelLarge?.copyWith(fontSize: 13),
     ),
   );
 }

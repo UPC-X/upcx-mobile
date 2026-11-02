@@ -1,7 +1,6 @@
 import '../../core/l10n/locale_controller.dart';
 
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/api/upcx_api.dart';
@@ -95,15 +94,15 @@ class _SupportScreenState extends State<SupportScreen> {
     return Scaffold(
       appBar: AppBar(title: const UiText('Soporte')),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+        padding: const EdgeInsets.fromLTRB(upcxGutter, 12, upcxGutter, 24),
         children: [
-          UiText('Estamos para ayudarte.', style: displayStyle(size: 26)),
+          UiText('Estamos para ayudarte.', style: displayStyle()),
           const SizedBox(height: 8),
           const UiText(
             'No incluyas contraseñas, códigos ni datos financieros.',
             style: TextStyle(color: upcxMuted, height: 1.4),
           ),
-          const SizedBox(height: 24),
+          const SizedBox(height: 16),
           if (receiptId != null)
             UiText(
               'Consulta recibida. Tu número es $receiptId y el estado es ${supportStatusLabel(_status ?? 'open')}.',
@@ -143,12 +142,6 @@ class _SupportScreenState extends State<SupportScreen> {
               child: UiText(_sending ? 'Enviando…' : 'Enviar consulta'),
             ),
           ],
-          const SizedBox(height: 12),
-          TextButton(
-            onPressed: () =>
-                context.canPop() ? context.pop() : context.go('/perfil'),
-            child: const UiText('Volver'),
-          ),
         ],
       ),
     );

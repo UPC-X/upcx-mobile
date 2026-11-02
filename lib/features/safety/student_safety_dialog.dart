@@ -151,10 +151,12 @@ class _StudentSafetyDialogState extends State<StudentSafetyDialog> {
             ],
             const SizedBox(height: 12),
             DropdownButtonFormField<String>(
+              style: upcxFieldText,
               initialValue: _reason,
               isExpanded: true,
               decoration: localizedInputDecoration(
                 context,
+                contentPadding: upcxDropdownPadding,
                 labelText: 'Motivo',
               ),
               items: [

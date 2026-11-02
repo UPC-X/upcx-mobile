@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/l10n/locale_controller.dart';
+import '../../core/theme/upcx_theme.dart';
 
 /// Public, offline information. This summary does not record legal consent.
 class TermsScreen extends StatelessWidget {
@@ -42,7 +43,7 @@ class TermsScreen extends StatelessWidget {
     appBar: AppBar(title: const UiText('Uso y privacidad')),
     body: SafeArea(
       child: ListView(
-        padding: const EdgeInsets.all(24),
+        padding: const EdgeInsets.all(upcxGutter),
         children: [
           for (final (title, body) in _sections) ...[
             Semantics(
@@ -54,7 +55,7 @@ class TermsScreen extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             UiText(body, style: const TextStyle(height: 1.5)),
-            const SizedBox(height: 24),
+            const SizedBox(height: 16),
           ],
         ],
       ),

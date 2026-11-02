@@ -75,9 +75,9 @@ class _SavedScreenState extends State<SavedScreen> {
         onRefresh: saved.load,
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+          padding: const EdgeInsets.fromLTRB(upcxGutter, 12, upcxGutter, 16),
           children: [
-            UiText('Guardados', style: displayStyle(size: 28)),
+            UiText('Guardados', style: displayStyle()),
             const SizedBox(height: 4),
             UiText(
               count == 0
@@ -85,9 +85,9 @@ class _SavedScreenState extends State<SavedScreen> {
                   : count == 1
                   ? '1 aviso guardado'
                   : '$count avisos guardados',
-              style: const TextStyle(color: upcxMuted),
+              style: const TextStyle(color: upcxMuted, fontSize: 13),
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 12),
             ..._content(context, saved),
             if (saved.hasMore)
               TextButton(
@@ -110,7 +110,7 @@ class _SavedScreenState extends State<SavedScreen> {
         for (var i = 0; i < 3; i++)
           const Padding(
             padding: EdgeInsets.only(bottom: 12),
-            child: SizedBox(height: 112, child: SkeletonBlock()),
+            child: SizedBox(height: 96, child: SkeletonBlock()),
           ),
       ];
     }
@@ -166,23 +166,23 @@ class _SavedRow extends StatelessWidget {
     final api = context.read<UpcxApi>();
     return Material(
       color: Colors.white,
-      borderRadius: BorderRadius.circular(20),
+      borderRadius: BorderRadius.circular(upcxRadiusCard),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onOpen,
         child: Padding(
-          padding: const EdgeInsets.all(10),
+          padding: const EdgeInsets.all(8),
           child: Row(
             children: [
               ClipRRect(
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: BorderRadius.circular(upcxRadiusControl),
                 child: SizedBox(
-                  width: 92,
-                  height: 92,
+                  width: 80,
+                  height: 80,
                   child: ListingPhoto(url: api.image(listing.imageId)),
                 ),
               ),
-              const SizedBox(width: 14),
+              const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -196,12 +196,12 @@ class _SavedRow extends StatelessWidget {
                     const SizedBox(height: 4),
                     UiText(
                       formatPrice(listing.price),
-                      style: displayStyle(size: 18),
+                      style: displayStyle(size: 16),
                     ),
-                    const SizedBox(height: 6),
+                    const SizedBox(height: 4),
                     Wrap(
                       spacing: 8,
-                      runSpacing: 6,
+                      runSpacing: 4,
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         StatusChip(status: listing.status),
