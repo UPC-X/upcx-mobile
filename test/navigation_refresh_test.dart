@@ -161,6 +161,7 @@ void main() {
       await tester.tap(find.text('Título gallery'));
       await tester.pumpAndSettle();
       expect(find.text('1/3'), findsOneWidget);
+      expect(tester.getCenter(find.text('1/3')).dx, 192);
       await tester.tap(find.byTooltip('Foto siguiente'));
       await tester.pumpAndSettle();
       expect(find.text('2/3'), findsOneWidget);
@@ -168,6 +169,7 @@ void main() {
       await tester.drag(find.byType(PageView), const Offset(-300, 0));
       await tester.pumpAndSettle();
       expect(find.text('3/3'), findsOneWidget);
+      expect(tester.getCenter(find.text('3/3')).dx, 192);
       expect(find.byTooltip('Foto siguiente'), findsNothing);
       await tester.tap(find.byTooltip('Foto anterior'));
       await tester.pumpAndSettle();

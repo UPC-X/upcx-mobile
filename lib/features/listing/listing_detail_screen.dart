@@ -226,7 +226,9 @@ class _ListingGalleryState extends State<_ListingGallery> {
                       icon: Icons.chevron_left,
                       tooltip: translate('Foto anterior'),
                       onPressed: () => _move(_current - 1),
-                    ),
+                    )
+                  else
+                    const SizedBox.square(dimension: 48),
                   const Spacer(),
                   Container(
                     padding: const EdgeInsets.symmetric(
@@ -248,7 +250,9 @@ class _ListingGalleryState extends State<_ListingGallery> {
                       icon: Icons.chevron_right,
                       tooltip: translate('Foto siguiente'),
                       onPressed: () => _move(_current + 1),
-                    ),
+                    )
+                  else
+                    const SizedBox.square(dimension: 48),
                 ],
               ),
             ),
