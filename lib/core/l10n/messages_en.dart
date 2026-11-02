@@ -140,8 +140,7 @@ const Map<String, String> englishMessages = {
       'Forgot your password, or do not have one yet?',
   '¿Primera vez en UPC-X?': 'New to UPC-X?',
   'Crea tu cuenta': 'Create your account',
-  'Solo te enviaremos un código para comprobar que este correo es tuyo. Después entras con tu contraseña.':
-      'We only email you a code to check that this address is yours. After that, you sign in with your password.',
+  'Solo te enviaremos un código para comprobar que este correo es tuyo. Después entras con tu contraseña.': 'We only email you a code to check that this address is yours. After that, you sign in with your password.',
   'Ingresa tu nombre.': 'Enter your name.',
   'Acepto los términos de uso vigentes': 'I accept the current terms of use',
   'Acepta los términos de uso para crear tu cuenta.':
@@ -149,10 +148,8 @@ const Map<String, String> englishMessages = {
   'Si no lo ves, revisa tu carpeta de spam antes de pedir otro.':
       'If you cannot see it, check your spam folder before requesting another.',
   'Crea o recupera tu contraseña': 'Create or recover your password',
-  'Te enviaremos un código para que elijas una contraseña. Al guardarla se cerrarán tus sesiones en otros dispositivos.':
-      'We will email you a code so you can choose a password. Saving it signs you out on your other devices.',
-  'Si {email} tiene cuenta, le enviamos un código de 6 dígitos. Vence en 10 minutos.':
-      'If {email} has an account, we sent it a 6-digit code. It expires in 10 minutes.',
+  'Te enviaremos un código para que elijas una contraseña. Al guardarla se cerrarán tus sesiones en otros dispositivos.': 'We will email you a code so you can choose a password. Saving it signs you out on your other devices.',
+  'Si {email} tiene cuenta, le enviamos un código de 6 dígitos. Vence en 10 minutos.': 'If {email} has an account, we sent it a 6-digit code. It expires in 10 minutes.',
   'Guardar y entrar': 'Save and sign in',
   'Ingresa tu correo institucional.': 'Enter your institutional email.',
   'Usa un correo @upc.edu.pe.': 'Use an @upc.edu.pe email address.',
