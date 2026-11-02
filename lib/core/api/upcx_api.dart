@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 class ApiException implements Exception {
@@ -84,15 +83,17 @@ class UpcxApi {
   void Function()? onUnauthorized;
   void Function()? onTermsRequired;
 
-  /// Grows with every block or unblock, for the lists that hide blocked people.
-  final blockChanges = ValueNotifier<int>(0);
+  final _blockChanges = StreamController<void>.broadcast();
+
+  /// One event per block or unblock, for the lists that hide blocked people.
+  Stream<void> get blockChanges => _blockChanges.stream;
 
   Future<void> setBlocked(String studentId, {required bool blocked}) async {
     await call(
       '/students/$studentId/block',
       method: blocked ? 'POST' : 'DELETE',
     );
-    blockChanges.value++;
+    _blockChanges.add(null);
   }
 
   Map<String, String> get headers => {
@@ -189,7 +190,10 @@ class UpcxApi {
   /// Full URL for a server path such as /api/payment-evidences/{id}/image.
   String absolute(String path) => '$baseUrl$path';
 
-  void close() => client.close();
+  void close() {
+    client.close();
+    unawaited(_blockChanges.close());
+  }
 
   void _signalRefusal(int status, String? code) {
     if (status == 401 && token != null) onUnauthorized?.call();

@@ -47,18 +47,18 @@ class _CatalogView extends StatefulWidget {
 class _CatalogViewState extends State<_CatalogView> {
   final _scroll = ScrollController();
   final _search = TextEditingController();
-  late final _api = context.read<UpcxApi>();
+  late final StreamSubscription<void> _blocks;
 
   @override
   void initState() {
     super.initState();
     _scroll.addListener(_maybeLoadMore);
-    _api.blockChanges.addListener(_reload);
+    _blocks = context.read<UpcxApi>().blockChanges.listen((_) => _reload());
   }
 
   @override
   void dispose() {
-    _api.blockChanges.removeListener(_reload);
+    unawaited(_blocks.cancel());
     _scroll
       ..removeListener(_maybeLoadMore)
       ..dispose();
