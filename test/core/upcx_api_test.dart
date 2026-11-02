@@ -177,6 +177,46 @@ void main() {
     expect(expired, isTrue);
   });
 
+  test('an email quota explains itself without a support code', () {
+    expect(
+      userMessage(
+        ApiException('Hoy ya no podemos.', 503, 'mail.daily_quota', null, 'r1'),
+      ),
+      'Hoy ya no podemos.',
+    );
+    expect(
+      userMessage(
+        ApiException('Se agotó el mes.', 503, 'mail.monthly_quota', null, 'r2'),
+      ),
+      'Se agotó el mes.\nEncuentra Ayuda en app.upcx.tech/ayuda.',
+    );
+    expect(
+      userMessage(
+        ApiException('No se pudo.', 503, 'mail.unavailable', null, 'r3'),
+      ),
+      'No se pudo.\nCódigo para soporte: r3',
+    );
+  });
+
+  test('only a refusal for the terms asks for them', () async {
+    var code = 'contact.closed';
+    var asked = 0;
+    final api = UpcxApi(
+      client: MockClient(
+        (request) async =>
+            http.Response(jsonEncode({'message': 'No.', 'code': code}), 403),
+      ),
+    )..onTermsRequired = () => asked++;
+
+    await expectLater(api.call('/x'), throwsA(isA<ApiException>()));
+    expect(asked, 0);
+
+    code = 'terms.acceptance_required';
+    await expectLater(api.call('/x'), throwsA(isA<ApiException>()));
+    expect(asked, 1);
+    api.close();
+  });
+
   test('image URLs point at the public image endpoint', () {
     final api = UpcxApi(
       baseUrl: 'http://api.test',

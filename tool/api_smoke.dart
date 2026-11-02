@@ -40,6 +40,23 @@ Future<void> main() async {
     if (me['email'] != accounts['buyerEmail']) {
       throw StateError('Wrong account');
     }
+    // The app must show the version of the terms that the API requires.
+    if (me['terms_version'] != currentTermsVersion) {
+      throw StateError('The app shows other terms than the API requires');
+    }
+    if (!Profile.fromJson(Map<String, dynamic>.from(me as Map)).termsAccepted) {
+      throw StateError('The account has not accepted the current terms');
+    }
+    final blocks = await client.send(
+      '/me/blocks',
+      query: {'limit': '20', 'offset': '0'},
+    );
+    if (int.tryParse(blocks.header('X-Total-Count') ?? '') == null) {
+      throw StateError('Blocks do not provide an exact total');
+    }
+    for (final row in blocks.data as List) {
+      BlockedStudent.fromJson(Map<String, dynamic>.from(row as Map));
+    }
     final threads = await client.call('/conversations') as List;
     ConversationDetail? completed;
     for (final t in threads) {

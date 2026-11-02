@@ -123,4 +123,13 @@ void main() {
     expect(dealOutcome(cancelled), 'Cancelado');
     expect(expiryText(cancelled), isNull);
   });
+
+  test('a closed contact says no proposals remain, whatever the listing', () {
+    final closed = ConversationDetail.fromJson({
+      ...conversationJson(deal: dealJson(status: 'cancelled')),
+      'contact_closed': true,
+    });
+
+    expect(nextStepText(closed), 'Esta conversación ya no admite propuestas.');
+  });
 }

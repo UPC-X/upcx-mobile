@@ -107,6 +107,12 @@ class ProfileScreen extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           OutlinedButton.icon(
+            onPressed: () => context.push('/perfil/bloqueos'),
+            icon: const Icon(Icons.block),
+            label: const UiText('Personas bloqueadas'),
+          ),
+          const SizedBox(height: 12),
+          OutlinedButton.icon(
             onPressed: () => context.push('/soporte/historial'),
             icon: const Icon(Icons.support_agent_outlined),
             label: const UiText('Soporte'),
@@ -120,6 +126,11 @@ class ProfileScreen extends StatelessWidget {
           OutlinedButton(
             onPressed: () => _confirmSignOut(context),
             child: const UiText('Cerrar sesión'),
+          ),
+          const SizedBox(height: 12),
+          TextButton(
+            onPressed: () => context.push('/perfil/eliminar-cuenta'),
+            child: const UiText('Eliminar mi cuenta'),
           ),
         ],
       ),

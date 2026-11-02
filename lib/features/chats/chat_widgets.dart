@@ -49,51 +49,74 @@ class DayDivider extends StatelessWidget {
 }
 
 class MessageBubble extends StatelessWidget {
-  const MessageBubble({super.key, required this.message, required this.mine});
+  const MessageBubble({
+    super.key,
+    required this.message,
+    required this.mine,
+    this.onReport,
+  });
 
   final ChatMessage message;
   final bool mine;
+
+  /// Reports a received message; absent on the student's own messages.
+  final VoidCallback? onReport;
 
   @override
   Widget build(BuildContext context) {
     const round = Radius.circular(20);
     const square = Radius.circular(6);
-    return Align(
-      alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 300),
-        child: Container(
-          margin: const EdgeInsets.only(bottom: 8),
-          padding: const EdgeInsets.fromLTRB(14, 10, 14, 8),
-          decoration: BoxDecoration(
-            color: mine ? upcxRose : Colors.white,
-            border: mine ? null : Border.all(color: upcxLine),
-            borderRadius: BorderRadius.only(
-              topLeft: round,
-              topRight: round,
-              bottomLeft: mine ? round : square,
-              bottomRight: mine ? square : round,
-            ),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Align(
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  message.content,
-                  style: const TextStyle(height: 1.4, color: upcxInk),
-                ),
-              ),
-              const SizedBox(height: 4),
-              UiText(
-                formatClock(message.createdAt),
-                style: const TextStyle(color: upcxMuted, fontSize: 11),
-              ),
-            ],
+    final bubble = ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 300),
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 8),
+        padding: const EdgeInsets.fromLTRB(14, 10, 14, 8),
+        decoration: BoxDecoration(
+          color: mine ? upcxRose : Colors.white,
+          border: mine ? null : Border.all(color: upcxLine),
+          borderRadius: BorderRadius.only(
+            topLeft: round,
+            topRight: round,
+            bottomLeft: mine ? round : square,
+            bottomRight: mine ? square : round,
           ),
         ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Text(
+                message.content,
+                style: const TextStyle(height: 1.4, color: upcxInk),
+              ),
+            ),
+            const SizedBox(height: 4),
+            UiText(
+              formatClock(message.createdAt),
+              style: const TextStyle(color: upcxMuted, fontSize: 11),
+            ),
+          ],
+        ),
       ),
+    );
+    return Align(
+      alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
+      child: onReport == null
+          ? bubble
+          : Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Flexible(child: bubble),
+                IconButton(
+                  tooltip: translate('Reportar este mensaje'),
+                  onPressed: onReport,
+                  iconSize: 18,
+                  color: upcxMuted,
+                  icon: const Icon(Icons.flag_outlined),
+                ),
+              ],
+            ),
     );
   }
 }

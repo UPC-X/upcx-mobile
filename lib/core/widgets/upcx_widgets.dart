@@ -377,12 +377,14 @@ class VerifiedPill extends StatelessWidget {
       children: [
         Icon(Icons.verified_user_outlined, size: 16, color: upcxTeal),
         SizedBox(width: 6),
-        UiText(
-          'Correo UPC verificado',
-          style: TextStyle(
-            color: upcxTeal,
-            fontWeight: FontWeight.w700,
-            fontSize: 13,
+        Flexible(
+          child: UiText(
+            'Correo UPC verificado',
+            style: TextStyle(
+              color: upcxTeal,
+              fontWeight: FontWeight.w700,
+              fontSize: 13,
+            ),
           ),
         ),
       ],

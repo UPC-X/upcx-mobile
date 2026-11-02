@@ -45,7 +45,7 @@ UPCX_TEST_HANDOFF=/ruta/privada.json dart run tool/api_smoke.dart
 
 ## Coordinación y cierre
 
-Requiere el contrato 0.8.0 de `upcx-api`. La API decide las reglas; la app las muestra y envía lo que cada paso necesita.
+Requiere el contrato 0.9.0 de `upcx-api`. La API decide las reglas; la app las muestra y envía lo que cada paso necesita.
 
 - A lo sumo un acuerdo abierto por conversación. Tras una cancelación (motivo opcional, hasta 300 caracteres) o una inasistencia se puede proponer otro en el mismo chat, hasta tres no concretados. El precio puede ser 0.
 - Cada paso envía el `dealId` que muestra la pantalla, y aceptar envía también su `revision`. Si la pantalla quedó desactualizada, la API responde 409 con un `code` y la app vuelve a leer el hilo.
@@ -69,6 +69,12 @@ Guardados, Chats y Mis avisos cargan páginas con `X-Total-Count`; los corazones
 El token bearer se guarda con `flutter_secure_storage`, respaldado por el almacén seguro de Android; cerrar sesión lo revoca en la API. `API_URL` se define al compilar. El tráfico HTTP solo está permitido en el manifiesto de depuración; producción exige HTTPS.
 
 El APK de depuración es para revisión local. Una distribución de producción requiere la clave de firma del titular, que no forma parte del repositorio. No se ha publicado en Google Play.
+
+## Seguridad y cuenta
+
+Desde el perfil de otra persona y desde la conversación, «Reportar o bloquear» envía un reporte con motivo y detalle opcional, y bloquea o desbloquea; cada mensaje recibido se puede reportar como referencia. La API decide con `contact_closed`: mientras esté activo, la conversación cambia el redactor por un aviso, no permite proponer ni aceptar, y deja cancelar, confirmar o cerrar un acuerdo abierto. Perfil lista a las personas bloqueadas y abre «Eliminar mi cuenta», que explica qué se borra y qué se conserva y confirma con un código enviado al correo.
+
+`currentTermsVersion` en `lib/core/models/models.dart` es la versión de los términos que muestra este build y debe coincidir con `CurrentTerms.VERSION` de la API; `tool/api_smoke.dart` lo comprueba. Si la sesión inicia sin aceptar la versión vigente, o la API responde `terms.acceptance_required`, la app abre la aceptación sobre la pantalla actual, sin perder lo escrito. «Ahora no» deja un aviso sobre la navegación.
 
 ## Reportes y soporte
 

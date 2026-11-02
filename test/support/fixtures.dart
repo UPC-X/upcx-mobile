@@ -45,3 +45,16 @@ const metaJson = <String, dynamic>{
 
 http.Response jsonResponse(Object body, [int status = 200]) =>
     http.Response(jsonEncode(body), status);
+
+/// What the signed-in shell reads on its own, so app-level tests only describe
+/// the requests they care about.
+http.Response shellResponse(http.Request request) => switch (request.url.path) {
+  '/api/auth/me' => jsonResponse(profileJson),
+  '/api/meta' => jsonResponse(metaJson),
+  '/api/me/summary' => jsonResponse({
+    'unread_notifications': 0,
+    'unread_conversations': 0,
+    'unread_messages': 0,
+  }),
+  _ => jsonResponse(const <Object>[]),
+};

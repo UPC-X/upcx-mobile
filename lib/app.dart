@@ -13,6 +13,7 @@ import 'core/session/saved_controller.dart';
 import 'core/session/session_controller.dart';
 import 'core/session/summary_controller.dart';
 import 'core/theme/upcx_theme.dart';
+import 'features/auth/terms_acceptance_screen.dart';
 import 'features/chats/inbox_controller.dart';
 
 class UpcxApp extends StatefulWidget {
@@ -41,6 +42,7 @@ class _UpcxAppState extends State<UpcxApp> {
   late final summary = SummaryController(widget.api);
   late final inbox = InboxController(widget.api, summary: summary);
   late final router = buildRouter(session);
+  bool _askingTerms = false;
 
   @override
   void initState() {
@@ -48,6 +50,7 @@ class _UpcxAppState extends State<UpcxApp> {
     locales.addListener(_onLocaleChanged);
     unawaited(locales.restore());
     session.addListener(_onSessionChanged);
+    router.routerDelegate.addListener(_askTerms);
     unawaited(session.restore());
   }
 
@@ -63,14 +66,34 @@ class _UpcxAppState extends State<UpcxApp> {
       saved.clear();
       inbox.clear();
       summary.clear();
+      _askingTerms = false;
     }
+    _askTerms();
   }
+
+  /// Puts the terms in front of the student, on top of whatever they were
+  /// doing so nothing they typed is lost. It runs after the router finishes the
+  /// current change, and waits for it to leave the access screens.
+  void _askTerms() => scheduleMicrotask(() {
+    if (!mounted || !session.termsPrompt) return;
+    final path = router.routerDelegate.currentConfiguration.uri.path;
+    if (path == '/' || path.startsWith('/acceso')) return;
+    session.termsPrompt = false;
+    if (_askingTerms) return;
+    _askingTerms = true;
+    unawaited(
+      router
+          .push<void>(termsAcceptancePath)
+          .whenComplete(() => _askingTerms = false),
+    );
+  });
 
   @override
   void dispose() {
     locales.removeListener(_onLocaleChanged);
     if (widget.locales == null) locales.dispose();
     session.removeListener(_onSessionChanged);
+    router.routerDelegate.removeListener(_askTerms);
     router.dispose();
     saved.dispose();
     inbox.dispose();
