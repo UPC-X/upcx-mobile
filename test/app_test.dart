@@ -34,7 +34,7 @@ void main() {
       await tester.pumpWidget(UpcxApp(api: api, tokens: MemoryTokenStore()));
       await tester.pumpAndSettle();
       await tester.enterText(
-        find.byType(TextFormField),
+        find.byType(TextFormField).first,
         'synthetic@upc.edu.pe',
       );
       await tester.ensureVisible(find.text('Información de uso y privacidad'));
@@ -47,7 +47,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(
         tester
-            .widget<TextFormField>(find.byType(TextFormField))
+            .widget<TextFormField>(find.byType(TextFormField).first)
             .controller!
             .text,
         'synthetic@upc.edu.pe',
@@ -57,7 +57,7 @@ void main() {
     },
   );
 
-  testWidgets('keyboard submit cannot request two codes while one is pending', (
+  testWidgets('keyboard submit cannot sign in twice while one is pending', (
     tester,
   ) async {
     final response = Completer<http.Response>();
@@ -70,7 +70,14 @@ void main() {
     );
     await tester.pumpWidget(UpcxApp(api: api, tokens: MemoryTokenStore()));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextFormField), 'synthetic@upc.edu.pe');
+    await tester.enterText(
+      find.byType(TextFormField).first,
+      'synthetic@upc.edu.pe',
+    );
+    await tester.enterText(
+      find.byType(TextFormField).last,
+      'contraseña-sintética',
+    );
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pump();
     await tester.testTextInput.receiveAction(TextInputAction.done);
@@ -105,14 +112,22 @@ void main() {
       expect(find.text('Sign in with your UPC email'), findsOneWidget);
       expect(store.language, 'en');
       await tester.enterText(
-        find.byType(TextFormField),
+        find.byType(TextFormField).first,
         'synthetic@upc.edu.pe',
       );
-      await tester.ensureVisible(find.text('Send code'));
+      await tester.ensureVisible(
+        find.text('Forgot your password, or do not have one yet?'),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.text('Forgot your password, or do not have one yet?'),
+      );
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Send code'));
       await tester.pumpAndSettle();
       expect(requestLanguage, 'en-US');
-      expect(find.text('Check your email'), findsOneWidget);
+      await tester.ensureVisible(find.text('Save and sign in'));
+      expect(find.text('Save and sign in'), findsOneWidget);
       await tester.pumpWidget(const SizedBox());
       locales.dispose();
     },
@@ -132,9 +147,9 @@ void main() {
       find.textContaining('Tu campus. Más posibilidades.'),
       findsOneWidget,
     );
-    expect(find.text('Enviar código'), findsOneWidget);
+    expect(find.text('Entrar'), findsOneWidget);
 
-    final context = tester.element(find.text('Enviar código'));
+    final context = tester.element(find.text('Entrar'));
     showDatePicker(
       context: context,
       initialDate: DateTime(2026, 10, 21),

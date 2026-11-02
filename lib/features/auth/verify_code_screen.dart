@@ -1,23 +1,29 @@
 import '../../core/l10n/locale_controller.dart';
 
-import 'dart:async';
-
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/api/upcx_api.dart';
 import '../../core/session/session_controller.dart';
 import '../../core/theme/upcx_theme.dart';
 import '../../core/widgets/inline_error.dart';
+import 'auth_fields.dart';
 
 class VerifyArgs {
-  const VerifyArgs({required this.challengeId, required this.email});
+  const VerifyArgs({
+    required this.challengeId,
+    required this.email,
+    required this.password,
+  });
 
   final String challengeId;
   final String email;
+
+  /// Kept in memory only, to sign in right after the code proves the mailbox.
+  final String password;
 }
 
+/// The one email a student needs: the code that proves the mailbox is theirs.
 class VerifyCodeScreen extends StatefulWidget {
   const VerifyCodeScreen({super.key, required this.args});
 
@@ -28,51 +34,25 @@ class VerifyCodeScreen extends StatefulWidget {
 }
 
 class _VerifyCodeScreenState extends State<VerifyCodeScreen> {
-  static const _resendSeconds = 60;
-
   final _code = TextEditingController();
   late String _challengeId = widget.args.challengeId;
-  Timer? _timer;
-  int _cooldown = _resendSeconds;
+
+  /// The code is spent once it matches, so a failed sign-in right after it
+  /// retries only the sign-in.
+  bool _confirmed = false;
   bool _busy = false;
   String? _error;
 
   @override
-  void initState() {
-    super.initState();
-    _startCooldown();
-  }
-
-  @override
   void dispose() {
-    _timer?.cancel();
     _code.dispose();
     super.dispose();
-  }
-
-  void _startCooldown() {
-    _cooldown = _resendSeconds;
-    _timer?.cancel();
-    _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
-      if (!mounted || _cooldown <= 1) {
-        timer.cancel();
-        if (mounted) {
-          setState(() {
-            _cooldown = 0;
-          });
-        }
-        return;
-      }
-      setState(() {
-        _cooldown--;
-      });
-    });
   }
 
   Future<void> _verify() async {
     if (_busy) return;
     final code = _code.text.trim();
-    if (!RegExp(r'^[0-9]{6}$').hasMatch(code)) {
+    if (!_confirmed && !sixDigits.hasMatch(code)) {
       setState(() {
         _error = 'Ingresa los 6 dígitos del código.';
       });
@@ -82,9 +62,14 @@ class _VerifyCodeScreenState extends State<VerifyCodeScreen> {
       _busy = true;
       _error = null;
     });
+    final session = context.read<SessionController>();
     try {
+      if (!_confirmed) {
+        await session.confirmEmail(_challengeId, code);
+        _confirmed = true;
+      }
       // Once signed in, the router moves this screen to the catalog.
-      await context.read<SessionController>().verifyCode(_challengeId, code);
+      await session.signIn(widget.args.email, widget.args.password);
     } catch (error) {
       if (mounted) {
         setState(() {
@@ -100,29 +85,28 @@ class _VerifyCodeScreenState extends State<VerifyCodeScreen> {
     }
   }
 
-  Future<void> _resend() async {
-    if (_busy || _cooldown > 0) return;
+  Future<bool> _resend() async {
+    if (_busy) return false;
     setState(() {
       _busy = true;
       _error = null;
     });
     try {
-      final challengeId = await context.read<SessionController>().requestCode(
-        widget.args.email,
-      );
-      if (!mounted) {
-        return;
-      }
+      final challengeId = await context
+          .read<SessionController>()
+          .resendConfirmation(widget.args.email, _challengeId);
+      if (!mounted) return false;
       setState(() {
         _challengeId = challengeId;
-        _startCooldown();
       });
+      return true;
     } catch (error) {
       if (mounted) {
         setState(() {
           _error = userMessage(error);
         });
       }
+      return false;
     } finally {
       if (mounted) {
         setState(() {
@@ -134,7 +118,7 @@ class _VerifyCodeScreenState extends State<VerifyCodeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final canResend = !_busy && _cooldown == 0;
+    const intro = TextStyle(color: upcxMuted, fontSize: 15, height: 1.4);
     return Scaffold(
       appBar: AppBar(),
       body: SafeArea(
@@ -147,57 +131,33 @@ class _VerifyCodeScreenState extends State<VerifyCodeScreen> {
               const SizedBox(height: 12),
               UiText(
                 'Enviamos un código de 6 dígitos a ${widget.args.email}. Vence en 10 minutos.',
-                style: const TextStyle(
-                  color: upcxMuted,
-                  fontSize: 15,
-                  height: 1.4,
-                ),
+                style: intro,
+              ),
+              const SizedBox(height: 8),
+              const UiText(
+                'Si no lo ves, revisa tu carpeta de spam antes de pedir otro.',
+                style: intro,
               ),
               const SizedBox(height: 28),
-              TextField(
+              CodeField(
                 controller: _code,
                 autofocus: true,
-                keyboardType: TextInputType.number,
-                textAlign: TextAlign.center,
-                maxLength: 6,
-                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                autofillHints: const [AutofillHints.oneTimeCode],
                 onSubmitted: (_) => _verify(),
-                style: displayStyle(size: 30).copyWith(letterSpacing: 10),
-                decoration: localizedInputDecoration(
-                  context,
-                  labelText: 'Código de verificación',
-                  counterText: '',
-                  hintText: '000000',
-                ),
               ),
               if (_error != null) ...[
                 const SizedBox(height: 16),
                 InlineError(message: _error!),
               ],
               const SizedBox(height: 24),
-              FilledButton(
-                onPressed: _busy ? null : _verify,
-                child: _busy
-                    ? const SizedBox.square(
-                        dimension: 22,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2.4,
-                          color: Colors.white,
-                        ),
-                      )
-                    : const UiText('Verificar y entrar'),
+              AccessButton(
+                label: 'Verificar y entrar',
+                busy: _busy,
+                onPressed: _verify,
               ),
               const SizedBox(height: 12),
-              Center(
-                child: TextButton(
-                  onPressed: canResend ? _resend : null,
-                  child: UiText(
-                    _cooldown > 0
-                        ? 'Reenviar código en $_cooldown s'
-                        : 'Reenviar código',
-                  ),
-                ),
+              ResendCodeButton(
+                enabled: !_busy && !_confirmed,
+                onResend: _resend,
               ),
             ],
           ),

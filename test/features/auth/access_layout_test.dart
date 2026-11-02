@@ -47,12 +47,12 @@ void main() {
       );
       await tester.pumpAndSettle();
       await tester.enterText(
-        find.byType(TextFormField),
+        find.byType(TextFormField).first,
         'synthetic@upc.edu.pe',
       );
-      await tester.ensureVisible(find.text('Enviar código'));
+      await tester.ensureVisible(find.text('Entrar'));
       await tester.pumpAndSettle();
-      expect(find.text('Enviar código').hitTestable(), findsOneWidget);
+      expect(find.text('Entrar').hitTestable(), findsOneWidget);
       expect(tester.takeException(), isNull);
       expect(find.text('synthetic@upc.edu.pe'), findsOneWidget);
       await tester.pumpWidget(const SizedBox());
@@ -94,9 +94,9 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
-    await tester.ensureVisible(find.text('Enviar código'));
+    await tester.ensureVisible(find.text('Entrar'));
     await tester.pumpAndSettle();
-    expect(find.text('Enviar código').hitTestable(), findsOneWidget);
+    expect(find.text('Entrar').hitTestable(), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
     session.dispose();
     locales.dispose();

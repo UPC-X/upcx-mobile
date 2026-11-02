@@ -80,7 +80,7 @@ void main() {
       expect(confirmed, {'challengeId': 'challenge-1', 'code': '123456'});
       expect(await tokens.read(), isNull);
       expect(find.text('Tu cuenta fue eliminada'), findsOneWidget);
-      expect(find.text('Enviar código'), findsOneWidget);
+      expect(find.text('Entrar'), findsOneWidget);
     },
   );
 

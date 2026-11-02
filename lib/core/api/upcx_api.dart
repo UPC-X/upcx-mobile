@@ -54,7 +54,9 @@ String userMessage(Object error) {
   return [
     error.message,
     if (error.retryAfterSeconds case final seconds? when seconds > 0)
-      'Reintenta en $seconds s.',
+      seconds > 120
+          ? 'Reintenta en ${(seconds / 60).ceil()} min.'
+          : 'Reintenta en $seconds s.',
     // The API sends students to Help, which only the website has.
     if (error.code == 'mail.monthly_quota')
       'Encuentra Ayuda en app.upcx.tech/ayuda.',

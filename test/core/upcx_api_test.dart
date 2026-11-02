@@ -63,6 +63,10 @@ void main() {
       expect(error.retryAfterSeconds, 37);
       expect(error.requestId, 'synthetic-request-id');
       expect(userMessage(error), 'Espera.\nReintenta en 37 s.');
+      expect(
+        userMessage(ApiException('Espera.', 429, null, 3412)),
+        'Espera.\nReintenta en 57 min.',
+      );
     } finally {
       api.close();
     }
@@ -78,7 +82,7 @@ void main() {
         }),
       )..language = 'en-US';
       await api.call(
-        '/auth/code',
+        '/auth/forgot',
         method: 'POST',
         body: {'email': 'synthetic@upc.edu.pe'},
       );
@@ -131,7 +135,7 @@ void main() {
 
     await expectLater(
       api.call(
-        '/auth/code/verify',
+        '/auth/verify',
         method: 'POST',
         body: {'challengeId': 'x', 'code': '000000'},
       ),
