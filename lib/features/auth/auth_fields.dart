@@ -133,7 +133,7 @@ class CodeField extends StatelessWidget {
     inputFormatters: [FilteringTextInputFormatter.digitsOnly],
     autofillHints: const [AutofillHints.oneTimeCode],
     onSubmitted: onSubmitted,
-    style: displayStyle(size: 30).copyWith(letterSpacing: 10),
+    style: displayStyle(size: 24).copyWith(letterSpacing: 8),
     decoration: localizedInputDecoration(
       context,
       labelText: 'Código de verificación',

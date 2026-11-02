@@ -129,7 +129,7 @@ class _NotificationsViewState extends State<_NotificationsView>
         onRefresh: controller.load,
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
+          padding: const EdgeInsets.fromLTRB(upcxGutter, 8, upcxGutter, 24),
           children: [
             Row(
               children: [
@@ -147,7 +147,7 @@ class _NotificationsViewState extends State<_NotificationsView>
                 ),
               ],
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 8),
             UpcxSegmented(
               labels: const ['Todas', 'Sin leer'],
               selected: controller.unreadOnly ? 1 : 0,
@@ -185,10 +185,10 @@ class _NotificationsViewState extends State<_NotificationsView>
                   padding: const EdgeInsets.only(bottom: 10),
                   child: Material(
                     color: item.isUnread ? upcxRose : Colors.white,
-                    borderRadius: BorderRadius.circular(18),
+                    borderRadius: BorderRadius.circular(upcxRadiusCard),
                     clipBehavior: Clip.antiAlias,
                     child: ListTile(
-                      contentPadding: const EdgeInsets.all(14),
+                      contentPadding: const EdgeInsets.all(12),
                       leading: Icon(
                         item.kind.startsWith('payment_evidence_')
                             ? Icons.receipt_long_outlined

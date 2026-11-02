@@ -85,7 +85,7 @@ class _BlocksScreenState extends State<BlocksScreen> {
       onRefresh: _load,
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.all(20),
+        padding: const EdgeInsets.all(upcxGutter),
         children: [
           const UiText(
             'Ni tú ni estas personas pueden contactarse. No les avisamos que las bloqueaste.',

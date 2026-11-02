@@ -5,6 +5,8 @@ import 'package:provider/provider.dart';
 import '../../core/api/upcx_api.dart';
 import '../../core/format.dart';
 import '../../core/l10n/locale_controller.dart';
+import '../../core/theme/upcx_theme.dart';
+import '../../core/widgets/upcx_segmented.dart';
 
 class HistoryScreen extends StatefulWidget {
   const HistoryScreen({super.key});
@@ -66,16 +68,15 @@ class _HistoryScreenState extends State<HistoryScreen> {
       onRefresh: _load,
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.all(20),
+        padding: const EdgeInsets.all(upcxGutter),
         children: [
-          SegmentedButton<String>(
-            segments: const [
-              ButtonSegment(value: 'buying', label: UiText('Compras')),
-              ButtonSegment(value: 'selling', label: UiText('Ventas')),
-            ],
-            selected: {_role},
-            onSelectionChanged: (values) {
-              _role = values.single;
+          UpcxSegmented(
+            labels: const ['Compras', 'Ventas'],
+            selected: _role == 'buying' ? 0 : 1,
+            onChanged: (index) {
+              final role = index == 0 ? 'buying' : 'selling';
+              if (role == _role) return;
+              _role = role;
               _load();
             },
           ),

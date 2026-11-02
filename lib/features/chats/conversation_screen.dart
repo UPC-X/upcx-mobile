@@ -253,7 +253,7 @@ class _ConversationScreenState extends State<ConversationScreen>
     final messages = detail.messages;
     return ListView(
       controller: _scroll,
-      padding: const EdgeInsets.fromLTRB(20, 4, 20, 16),
+      padding: const EdgeInsets.fromLTRB(upcxGutter, 4, upcxGutter, 12),
       children: [
         ListingHeader(
           title: detail.title,
@@ -415,6 +415,11 @@ class _ConversationScreenState extends State<ConversationScreen>
         : deal.isAgreed
         ? 'Reprogramar'
         : 'Editar propuesta';
+    // Both actions share one line on a phone.
+    final compact = OutlinedButton.styleFrom(
+      padding: const EdgeInsets.symmetric(horizontal: 8),
+      textStyle: Theme.of(context).textTheme.labelLarge?.copyWith(fontSize: 13),
+    );
     return Column(
       children: [
         Row(
@@ -422,8 +427,9 @@ class _ConversationScreenState extends State<ConversationScreen>
             if (!awaitingAcceptance) ...[
               Expanded(
                 child: OutlinedButton.icon(
+                  style: compact,
                   onPressed: canAgree ? () => _open('/acuerdo') : null,
-                  icon: const Icon(Icons.event_outlined, size: 20),
+                  icon: const Icon(Icons.event_outlined, size: 18),
                   label: UiText(agreeLabel),
                 ),
               ),
@@ -431,8 +437,9 @@ class _ConversationScreenState extends State<ConversationScreen>
             ],
             Expanded(
               child: OutlinedButton.icon(
+                style: compact,
                 onPressed: deal == null ? null : () => _open('/cierre'),
-                icon: const Icon(Icons.check, size: 20),
+                icon: const Icon(Icons.check, size: 18),
                 label: const UiText('Gestionar cierre'),
               ),
             ),
@@ -468,6 +475,7 @@ class _ConversationScreenState extends State<ConversationScreen>
           ),
           const UiText(
             'Solo se enviará a esta conversación cuando lo compartas.',
+            style: TextStyle(color: upcxMuted, fontSize: 12),
           ),
         ],
         TextButton.icon(
@@ -482,7 +490,7 @@ class _ConversationScreenState extends State<ConversationScreen>
   Widget _closedBar(ConversationDetail detail) => Container(
     width: double.infinity,
     color: upcxCream,
-    padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
+    padding: const EdgeInsets.fromLTRB(upcxGutter, 8, upcxGutter, 8),
     child: Semantics(
       liveRegion: true,
       child: Column(
@@ -507,7 +515,7 @@ class _ConversationScreenState extends State<ConversationScreen>
 
   Widget _composerBar() => Container(
     color: upcxCream,
-    padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+    padding: const EdgeInsets.symmetric(horizontal: upcxGutter, vertical: 8),
     child: Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -532,7 +540,7 @@ class _ConversationScreenState extends State<ConversationScreen>
                 icon: const Icon(Icons.attach_file),
               ),
             ),
-            const SizedBox(width: 10),
+            const SizedBox(width: 8),
             Expanded(
               child: TextField(
                 controller: _composer,
@@ -548,7 +556,7 @@ class _ConversationScreenState extends State<ConversationScreen>
                 ),
               ),
             ),
-            const SizedBox(width: 10),
+            const SizedBox(width: 8),
             _SendButton(
               enabled: _composer.text.trim().isNotEmpty && !_controller.sending,
               sending: _controller.sending,
@@ -576,7 +584,7 @@ class _Header extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(8, 8, 16, 8),
+    padding: const EdgeInsets.all(4),
     child: Row(
       children: [
         IconButton(
@@ -593,11 +601,11 @@ class _Header extends StatelessWidget {
                 name,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: displayStyle(size: 20),
+                style: displayStyle(size: 16),
               ),
               const UiText(
                 'Correo UPC verificado',
-                style: TextStyle(color: upcxMuted, fontSize: 13),
+                style: TextStyle(color: upcxMuted, fontSize: 12),
               ),
             ],
           ),
@@ -635,11 +643,11 @@ class _SendButton extends StatelessWidget {
     message: translate('Enviar'),
     excludeFromSemantics: true,
     child: SizedBox(
-      width: 52,
-      height: 52,
+      width: 48,
+      height: 48,
       child: FilledButton(
         style: FilledButton.styleFrom(
-          minimumSize: const Size(52, 52),
+          minimumSize: const Size(48, 48),
           padding: EdgeInsets.zero,
           shape: const CircleBorder(),
         ),

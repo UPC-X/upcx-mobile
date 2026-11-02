@@ -121,18 +121,23 @@ class _DetailView extends StatelessWidget {
                 ListView(
                   padding: EdgeInsets.zero,
                   children: [
-                    SizedBox(
-                      height: 330,
+                    AspectRatio(
+                      aspectRatio: 3 / 2,
                       child: ListingPhoto(url: api.image(listing.imageId)),
                     ),
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
+                      padding: const EdgeInsets.fromLTRB(
+                        upcxGutter,
+                        12,
+                        upcxGutter,
+                        16,
+                      ),
                       child: _Content(listing: listing),
                     ),
                   ],
                 ),
                 Padding(
-                  padding: const EdgeInsets.all(12),
+                  padding: const EdgeInsets.all(4),
                   child: Row(
                     children: [
                       _RoundButton(
@@ -156,7 +161,7 @@ class _DetailView extends StatelessWidget {
             ),
           ),
         ),
-        _BottomBar(listing: listing, isSaved: isSaved, isMine: isMine),
+        _BottomBar(listing: listing, isMine: isMine),
       ],
     );
   }
@@ -190,22 +195,23 @@ class _Content extends StatelessWidget {
               listing.typeLabel,
               style: const TextStyle(
                 color: upcxMuted,
-                fontWeight: FontWeight.w600,
+                fontSize: 13,
+                fontWeight: FontWeight.w500,
               ),
             ),
           ],
         ),
-        const SizedBox(height: 14),
-        Text(listing.title, style: displayStyle(size: 26)),
         const SizedBox(height: 8),
+        Text(listing.title, style: displayStyle(size: 20)),
+        const SizedBox(height: 4),
         UiText(
           formatPrice(listing.price),
-          style: displayStyle(size: 30, color: upcxGranate),
+          style: displayStyle(size: 24, color: upcxGranate),
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 12),
         Wrap(
-          spacing: 8,
-          runSpacing: 8,
+          spacing: 6,
+          runSpacing: 6,
           children: [
             _InfoPill(icon: Icons.place_outlined, label: listing.campus),
             _InfoPill(icon: Icons.sell_outlined, label: listing.category),
@@ -219,25 +225,25 @@ class _Content extends StatelessWidget {
           ],
         ),
         if (notice != null) ...[
-          const SizedBox(height: 16),
+          const SizedBox(height: 12),
           _Notice(message: notice),
         ],
         if (listing.underReview == true) ...[
-          const SizedBox(height: 16),
+          const SizedBox(height: 12),
           const _Notice(
             message: 'Este aviso está en revisión. Sigue visible y disponible.',
           ),
         ],
-        const SizedBox(height: 24),
-        UiText('Descripción', style: Theme.of(context).textTheme.titleMedium),
-        const SizedBox(height: 8),
-        Text(listing.description, style: const TextStyle(height: 1.5)),
-        const SizedBox(height: 24),
-        _SellerCard(listing: listing),
         const SizedBox(height: 16),
+        UiText('Descripción', style: Theme.of(context).textTheme.titleMedium),
+        const SizedBox(height: 4),
+        Text(listing.description),
+        const SizedBox(height: 16),
+        _SellerCard(listing: listing),
+        const SizedBox(height: 12),
         const _TipBox(),
         if (!isMine && !listing.isWithdrawn) ...[
-          const SizedBox(height: 8),
+          const SizedBox(height: 4),
           Align(
             alignment: Alignment.centerLeft,
             child: TextButton(
@@ -252,14 +258,9 @@ class _Content extends StatelessWidget {
 }
 
 class _BottomBar extends StatelessWidget {
-  const _BottomBar({
-    required this.listing,
-    required this.isSaved,
-    required this.isMine,
-  });
+  const _BottomBar({required this.listing, required this.isMine});
 
   final Listing listing;
-  final bool isSaved;
   final bool isMine;
 
   @override
@@ -271,35 +272,29 @@ class _BottomBar extends StatelessWidget {
     child: SafeArea(
       top: false,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
-        child: isMine
-            ? OutlinedButton(
-                onPressed: () => context.push('/aviso/${listing.id}/editar'),
-                child: const UiText('Editar aviso'),
-              )
-            : Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed: () => toggleSaved(context, listing),
-                      child: UiText(isSaved ? 'Guardado' : 'Guardar aviso'),
-                    ),
+        padding: const EdgeInsets.symmetric(
+          horizontal: upcxGutter,
+          vertical: 8,
+        ),
+        // Saving stays in the heart above; this bar has one job.
+        child: SizedBox(
+          width: double.infinity,
+          child: isMine
+              ? OutlinedButton(
+                  onPressed: () => context.push('/aviso/${listing.id}/editar'),
+                  child: const UiText('Editar aviso'),
+                )
+              : FilledButton(
+                  onPressed: listing.isAvailable
+                      ? () => _contact(context)
+                      : null,
+                  child: UiText(
+                    listing.isAvailable
+                        ? 'Contactar a ${firstName(listing.sellerName)}'
+                        : listingStatusLabel(listing.status),
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: FilledButton(
-                      onPressed: listing.isAvailable
-                          ? () => _contact(context)
-                          : null,
-                      child: UiText(
-                        listing.isAvailable
-                            ? 'Contactar a ${firstName(listing.sellerName)}'
-                            : listingStatusLabel(listing.status),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
+                ),
+        ),
       ),
     ),
   );
@@ -335,16 +330,16 @@ class _SellerCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Material(
     color: Colors.white,
-    borderRadius: BorderRadius.circular(20),
+    borderRadius: BorderRadius.circular(upcxRadiusCard),
     clipBehavior: Clip.antiAlias,
     child: InkWell(
       onTap: () => context.push('/estudiantes/${listing.sellerId}'),
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(12),
         child: Row(
           children: [
-            InitialsAvatar(name: listing.sellerName),
-            const SizedBox(width: 14),
+            InitialsAvatar(name: listing.sellerName, radius: 20),
+            const SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -353,7 +348,7 @@ class _SellerCard extends StatelessWidget {
                     listing.sellerName,
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
-                  const SizedBox(height: 6),
+                  const SizedBox(height: 4),
                   const VerifiedPill(),
                 ],
               ),
@@ -371,20 +366,20 @@ class _TipBox extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.all(16),
+    padding: const EdgeInsets.all(12),
     decoration: BoxDecoration(
       color: upcxTealSoft,
-      borderRadius: BorderRadius.circular(18),
+      borderRadius: BorderRadius.circular(upcxRadiusCard),
     ),
     child: const Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Icon(Icons.shield_outlined, color: upcxTeal),
-        SizedBox(width: 12),
+        Icon(Icons.shield_outlined, color: upcxTeal, size: 20),
+        SizedBox(width: 8),
         Expanded(
           child: UiText(
             'Pacta siempre en zonas concurridas de la sede y paga al recibir el producto.',
-            style: TextStyle(color: upcxInk, height: 1.4),
+            style: TextStyle(color: upcxInk, fontSize: 13),
           ),
         ),
       ],
@@ -469,8 +464,13 @@ class _ReportDialogState extends State<_ReportDialog> {
       mainAxisSize: MainAxisSize.min,
       children: [
         DropdownButtonFormField<String>(
+          style: upcxFieldText,
           initialValue: _reason,
-          decoration: localizedInputDecoration(context, labelText: 'Motivo'),
+          decoration: localizedInputDecoration(
+            context,
+            contentPadding: upcxDropdownPadding,
+            labelText: 'Motivo',
+          ),
           items: [
             for (final entry in reportReasons.entries)
               DropdownMenuItem(value: entry.key, child: UiText(entry.value)),
@@ -516,12 +516,12 @@ class _Notice extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.all(14),
+    padding: const EdgeInsets.all(12),
     decoration: BoxDecoration(
       color: upcxSand,
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: BorderRadius.circular(upcxRadiusControl),
     ),
-    child: UiText(message, style: const TextStyle(height: 1.4)),
+    child: UiText(message, style: const TextStyle(fontSize: 13)),
   );
 }
 
@@ -533,19 +533,19 @@ class _InfoPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
     decoration: BoxDecoration(
       color: upcxSand,
-      borderRadius: BorderRadius.circular(999),
+      borderRadius: BorderRadius.circular(upcxRadiusBadge),
     ),
     child: Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(icon, size: 16, color: upcxMuted),
-        const SizedBox(width: 6),
+        Icon(icon, size: 14, color: upcxMuted),
+        const SizedBox(width: 4),
         UiText(
           label,
-          style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+          style: const TextStyle(fontWeight: FontWeight.w500, fontSize: 12),
         ),
       ],
     ),
@@ -566,14 +566,18 @@ class _RoundButton extends StatelessWidget {
   final Color color;
 
   @override
-  Widget build(BuildContext context) => Material(
-    color: Colors.white,
-    elevation: 2,
-    shape: const CircleBorder(),
-    child: IconButton(
-      tooltip: translate(tooltip),
-      onPressed: onPressed,
-      icon: Icon(icon, color: color),
+  Widget build(BuildContext context) => IconButton(
+    tooltip: translate(tooltip),
+    onPressed: onPressed,
+    style: IconButton.styleFrom(
+      backgroundColor: Colors.white,
+      elevation: 2,
+      shadowColor: Colors.black38,
+      fixedSize: const Size.square(40),
+      minimumSize: const Size.square(40),
+      padding: EdgeInsets.zero,
+      iconSize: 20,
     ),
+    icon: Icon(icon, color: color),
   );
 }

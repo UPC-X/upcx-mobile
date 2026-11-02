@@ -33,7 +33,7 @@ class DayDivider extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 12),
+    padding: const EdgeInsets.symmetric(vertical: 8),
     child: Center(
       child: UiText(
         label.toUpperCase(),
@@ -64,13 +64,13 @@ class MessageBubble extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const round = Radius.circular(20);
-    const square = Radius.circular(6);
+    const round = Radius.circular(upcxRadiusCard);
+    const square = Radius.circular(4);
     final bubble = ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: 300),
       child: Container(
-        margin: const EdgeInsets.only(bottom: 8),
-        padding: const EdgeInsets.fromLTRB(14, 10, 14, 8),
+        margin: const EdgeInsets.only(bottom: 6),
+        padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
         decoration: BoxDecoration(
           color: mine ? upcxRose : Colors.white,
           border: mine ? null : Border.all(color: upcxLine),
@@ -91,7 +91,7 @@ class MessageBubble extends StatelessWidget {
                 style: const TextStyle(height: 1.4, color: upcxInk),
               ),
             ),
-            const SizedBox(height: 4),
+            const SizedBox(height: 2),
             UiText(
               formatClock(message.createdAt),
               style: const TextStyle(color: upcxMuted, fontSize: 11),
@@ -143,10 +143,10 @@ class InfoPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
     width: double.infinity,
-    padding: const EdgeInsets.all(16),
+    padding: const EdgeInsets.all(12),
     decoration: BoxDecoration(
       color: background,
-      borderRadius: BorderRadius.circular(18),
+      borderRadius: BorderRadius.circular(upcxRadiusCard),
     ),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -154,21 +154,21 @@ class InfoPanel extends StatelessWidget {
         Row(
           children: [
             Icon(icon, color: tone, size: 20),
-            const SizedBox(width: 10),
+            const SizedBox(width: 8),
             Expanded(
               child: UiText(
                 title,
                 style: TextStyle(
                   color: tone,
-                  fontWeight: FontWeight.w800,
-                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                  fontSize: 14,
                 ),
               ),
             ),
           ],
         ),
-        const SizedBox(height: 8),
-        UiText(body, style: const TextStyle(color: upcxInk, height: 1.4)),
+        const SizedBox(height: 4),
+        UiText(body, style: const TextStyle(color: upcxInk)),
         if (children.isNotEmpty) ...[const SizedBox(height: 12), ...children],
       ],
     ),
@@ -195,19 +195,19 @@ class ListingHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Material(
     color: Colors.white,
-    borderRadius: BorderRadius.circular(20),
+    borderRadius: BorderRadius.circular(upcxRadiusCard),
     clipBehavior: Clip.antiAlias,
     child: InkWell(
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.all(8),
         child: Row(
           children: [
             ClipRRect(
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: BorderRadius.circular(upcxRadiusControl),
               child: SizedBox(
-                width: 72,
-                height: 72,
+                width: 56,
+                height: 56,
                 child: imageUrl == null
                     ? const ColoredBox(
                         color: upcxSand,
@@ -216,7 +216,7 @@ class ListingHeader extends StatelessWidget {
                     : ListingPhoto(url: imageUrl!),
               ),
             ),
-            const SizedBox(width: 14),
+            const SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -227,12 +227,10 @@ class ListingHeader extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
-                  const SizedBox(height: 4),
-                  UiText(formatPrice(price), style: displayStyle(size: 18)),
-                  const SizedBox(height: 2),
+                  UiText(formatPrice(price), style: displayStyle(size: 16)),
                   UiText(
                     campus,
-                    style: const TextStyle(color: upcxMuted, fontSize: 13),
+                    style: const TextStyle(color: upcxMuted, fontSize: 12),
                   ),
                 ],
               ),
@@ -251,17 +249,19 @@ class CampusNotice extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => const Padding(
-    padding: EdgeInsets.symmetric(vertical: 12, horizontal: 8),
+    padding: EdgeInsets.symmetric(vertical: 8),
     child: Row(
-      mainAxisAlignment: MainAxisAlignment.center,
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Icon(Icons.verified_user_outlined, size: 16, color: upcxMuted),
+        Padding(
+          padding: EdgeInsets.only(top: 1),
+          child: Icon(Icons.verified_user_outlined, size: 14, color: upcxMuted),
+        ),
         SizedBox(width: 6),
-        Flexible(
+        Expanded(
           child: UiText(
             'Pacta siempre en zonas concurridas de la sede y paga al recibir el producto. UPC-X no verifica pagos.',
-            textAlign: TextAlign.center,
-            style: TextStyle(color: upcxMuted, fontSize: 13),
+            style: TextStyle(color: upcxMuted, fontSize: 12),
           ),
         ),
       ],

@@ -61,14 +61,23 @@ class _TermsAcceptanceScreenState extends State<TermsAcceptanceScreen> {
   Widget build(BuildContext context) => PopScope(
     canPop: !_busy,
     child: Scaffold(
-      appBar: AppBar(title: const UiText('Acepta los términos de uso')),
+      appBar: AppBar(
+        // Reached by a redirect, it may have no back arrow next to it.
+        titleSpacing: upcxGutter,
+        title: const UiText('Acepta los términos de uso'),
+      ),
       body: SafeArea(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Expanded(
               child: ListView(
-                padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
+                padding: const EdgeInsets.fromLTRB(
+                  upcxGutter,
+                  4,
+                  upcxGutter,
+                  12,
+                ),
                 children: [
                   for (final paragraph in _paragraphs) ...[
                     UiText(paragraph, style: const TextStyle(height: 1.5)),
@@ -85,7 +94,7 @@ class _TermsAcceptanceScreenState extends State<TermsAcceptanceScreen> {
               ),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
+              padding: const EdgeInsets.fromLTRB(upcxGutter, 4, upcxGutter, 12),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -131,7 +140,7 @@ class TermsBanner extends StatelessWidget {
   Widget build(BuildContext context) => ColoredBox(
     color: upcxRose,
     child: Padding(
-      padding: const EdgeInsets.fromLTRB(16, 10, 8, 2),
+      padding: const EdgeInsets.fromLTRB(upcxGutter, 8, 8, 0),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,

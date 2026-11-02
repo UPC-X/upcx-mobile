@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../../core/api/upcx_api.dart';
 import '../../core/format.dart';
 import '../../core/l10n/locale_controller.dart';
+import '../../core/theme/upcx_theme.dart';
 import 'support_screen.dart';
 
 class SupportRequestsScreen extends StatefulWidget {
@@ -62,7 +63,7 @@ class _SupportRequestsScreenState extends State<SupportRequestsScreen> {
       onRefresh: _load,
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.all(20),
+        padding: const EdgeInsets.all(upcxGutter),
         children: [
           FilledButton.icon(
             onPressed: () async {
@@ -78,7 +79,7 @@ class _SupportRequestsScreenState extends State<SupportRequestsScreen> {
           for (final ticket in _tickets)
             Card(
               child: Padding(
-                padding: const EdgeInsets.all(16),
+                padding: const EdgeInsets.all(12),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [

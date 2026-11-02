@@ -18,119 +18,82 @@ class ProfileScreen extends StatelessWidget {
     final me = context.select<SessionController, Profile?>(
       (session) => session.me,
     );
-    final details = me == null
-        ? ''
-        : [
-            me.campus,
-            me.career,
-            me.cycle,
-          ].whereType<String>().where((part) => part.isNotEmpty).join(' · ');
     return SafeArea(
       bottom: false,
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+        padding: const EdgeInsets.fromLTRB(upcxGutter, 4, upcxGutter, 8),
         children: [
           Row(
             children: [
-              Expanded(child: UiText('Perfil', style: displayStyle(size: 28))),
+              Expanded(child: UiText('Perfil', style: displayStyle())),
               const NotificationsButton(),
             ],
           ),
-          const SizedBox(height: 20),
-          if (me != null) ...[
-            Container(
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(24),
+          const SizedBox(height: 4),
+          if (me != null) ...[_ProfileCard(me: me), const SizedBox(height: 12)],
+          const _Group(
+            children: [
+              _Row(
+                icon: Icons.inventory_2_outlined,
+                label: 'Mis avisos',
+                route: '/mis-avisos',
               ),
-              child: Column(
-                children: [
-                  InitialsAvatar(name: me.name, radius: 40),
-                  const SizedBox(height: 14),
-                  Text(
-                    me.name,
-                    textAlign: TextAlign.center,
-                    style: displayStyle(size: 22),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    me.email,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(color: upcxMuted),
-                  ),
-                  if (details.isNotEmpty) ...[
-                    const SizedBox(height: 4),
-                    Text(
-                      details,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(color: upcxMuted),
-                    ),
-                  ],
-                  const SizedBox(height: 14),
-                  const VerifiedPill(),
-                ],
+              _Row(
+                icon: Icons.history,
+                label: 'Historial de compras y ventas',
+                route: '/historial',
               ),
-            ),
-            const SizedBox(height: 24),
-          ],
-          OutlinedButton.icon(
-            onPressed: () => context.push('/perfil/editar'),
-            icon: const Icon(Icons.edit_outlined),
-            label: const UiText('Editar perfil'),
+              _Row(
+                icon: Icons.star_outline,
+                label: 'Mi reputación',
+                route: '/reputacion',
+              ),
+            ],
           ),
           const SizedBox(height: 12),
-          OutlinedButton.icon(
-            onPressed: () => context.push('/reputacion'),
-            icon: const Icon(Icons.star_outline),
-            label: const UiText('Mi reputación'),
+          const _Group(
+            children: [
+              _Row(
+                icon: Icons.edit_outlined,
+                label: 'Editar perfil',
+                route: '/perfil/editar',
+              ),
+              _LanguageRow(),
+              _Row(
+                icon: Icons.block,
+                label: 'Personas bloqueadas',
+                route: '/perfil/bloqueos',
+              ),
+            ],
           ),
           const SizedBox(height: 12),
-          OutlinedButton.icon(
-            onPressed: () => context.push('/historial'),
-            icon: const Icon(Icons.history),
-            label: const UiText('Historial de compras y ventas'),
+          const _Group(
+            children: [
+              _Row(
+                icon: Icons.support_agent_outlined,
+                label: 'Soporte',
+                route: '/soporte/historial',
+              ),
+              _Row(
+                icon: Icons.description_outlined,
+                label: 'Información de uso y privacidad',
+                route: '/terminos',
+              ),
+            ],
           ),
-          const SizedBox(height: 12),
-          const LanguageSelector(),
-          const SizedBox(height: 12),
-          OutlinedButton.icon(
-            onPressed: () => context.push('/notificaciones'),
-            icon: const Icon(Icons.notifications_outlined),
-            label: const UiText('Notificaciones'),
-          ),
-          const SizedBox(height: 12),
-          OutlinedButton.icon(
-            onPressed: () => context.push('/mis-avisos'),
-            icon: const Icon(Icons.inventory_2_outlined),
-            label: const UiText('Mis avisos'),
-          ),
-          const SizedBox(height: 12),
-          OutlinedButton.icon(
-            onPressed: () => context.push('/perfil/bloqueos'),
-            icon: const Icon(Icons.block),
-            label: const UiText('Personas bloqueadas'),
-          ),
-          const SizedBox(height: 12),
-          OutlinedButton.icon(
-            onPressed: () => context.push('/soporte/historial'),
-            icon: const Icon(Icons.support_agent_outlined),
-            label: const UiText('Soporte'),
-          ),
-          const SizedBox(height: 12),
-          OutlinedButton(
-            onPressed: () => context.push('/terminos'),
-            child: const UiText('Información de uso y privacidad'),
-          ),
-          const SizedBox(height: 12),
-          OutlinedButton(
+          const SizedBox(height: 4),
+          TextButton.icon(
             onPressed: () => _confirmSignOut(context),
-            child: const UiText('Cerrar sesión'),
+            icon: const Icon(Icons.logout, size: 18),
+            label: const UiText('Cerrar sesión'),
           ),
-          const SizedBox(height: 12),
           TextButton(
             onPressed: () => context.push('/perfil/eliminar-cuenta'),
-            child: const UiText('Eliminar mi cuenta'),
+            style: TextButton.styleFrom(foregroundColor: upcxMuted),
+            child: const UiText(
+              'Eliminar mi cuenta',
+              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
+            ),
           ),
         ],
       ),
@@ -161,4 +124,122 @@ class ProfileScreen extends StatelessWidget {
       await context.read<SessionController>().signOut();
     }
   }
+}
+
+class _ProfileCard extends StatelessWidget {
+  const _ProfileCard({required this.me});
+
+  final Profile me;
+
+  @override
+  Widget build(BuildContext context) {
+    final details = [
+      me.campus,
+      me.career,
+      me.cycle,
+    ].whereType<String>().where((part) => part.isNotEmpty).join(' · ');
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(upcxRadiusCard),
+      ),
+      child: Row(
+        children: [
+          InitialsAvatar(name: me.name, radius: 28),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(me.name, style: displayStyle(size: 16)),
+                const SizedBox(height: 2),
+                Text(
+                  me.email,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: upcxMuted, fontSize: 13),
+                ),
+                if (details.isNotEmpty) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    details,
+                    style: const TextStyle(color: upcxMuted, fontSize: 12),
+                  ),
+                ],
+                const SizedBox(height: 6),
+                const VerifiedPill(),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// One white card with thin lines between its rows.
+class _Group extends StatelessWidget {
+  const _Group({required this.children});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => Material(
+    color: Colors.white,
+    borderRadius: BorderRadius.circular(upcxRadiusCard),
+    clipBehavior: Clip.antiAlias,
+    child: Column(
+      children: [
+        for (var index = 0; index < children.length; index++) ...[
+          if (index > 0) const Divider(indent: 46),
+          children[index],
+        ],
+      ],
+    ),
+  );
+}
+
+class _Row extends StatelessWidget {
+  const _Row({required this.icon, required this.label, required this.route});
+
+  final IconData icon;
+  final String label;
+  final String route;
+
+  @override
+  Widget build(BuildContext context) => ListTile(
+    leading: Icon(icon, size: 22),
+    title: UiText(label),
+    trailing: const Icon(Icons.chevron_right, size: 20, color: upcxMuted),
+    onTap: () => context.push(route),
+  );
+}
+
+class _LanguageRow extends StatelessWidget {
+  const _LanguageRow();
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: double.infinity,
+    padding: const EdgeInsets.symmetric(horizontal: 12),
+    child: Wrap(
+      alignment: WrapAlignment.spaceBetween,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
+          child: const Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.language, size: 22, color: upcxMuted),
+              SizedBox(width: 12),
+              UiText('Idioma', style: TextStyle(fontWeight: FontWeight.w500)),
+            ],
+          ),
+        ),
+        const LanguageSelector(),
+      ],
+    ),
+  );
 }

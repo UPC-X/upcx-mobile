@@ -49,13 +49,13 @@ class PublishPhotos extends StatelessWidget {
           if (photos.length < maxPhotos) _AddTile(onTap: onAdd),
         ],
       ),
-      const SizedBox(height: 10),
+      const SizedBox(height: 8),
       UiText(
         'La primera foto es la portada. Puedes subir hasta $maxPhotos.',
         style: const TextStyle(color: upcxMuted, fontSize: 13),
       ),
       if (error != null) ...[
-        const SizedBox(height: 10),
+        const SizedBox(height: 8),
         UiText(
           error!,
           style: const TextStyle(color: upcxGranateDeep, height: 1.4),
@@ -89,23 +89,25 @@ class _PhotoTile extends StatelessWidget {
       width: _tileSize,
       height: _tileSize,
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(upcxRadiusControl),
         child: Stack(
           fit: StackFit.expand,
           children: [
             image,
             Positioned(
-              top: 4,
-              right: 4,
-              child: Material(
-                color: Colors.white,
-                shape: const CircleBorder(),
-                child: IconButton(
-                  tooltip: translate('Quitar foto'),
-                  visualDensity: VisualDensity.compact,
-                  onPressed: onRemove,
-                  icon: const Icon(Icons.close, size: 18),
+              top: 0,
+              right: 0,
+              child: IconButton(
+                tooltip: translate('Quitar foto'),
+                onPressed: onRemove,
+                style: IconButton.styleFrom(
+                  backgroundColor: Colors.white,
+                  fixedSize: const Size.square(30),
+                  minimumSize: const Size.square(30),
+                  padding: EdgeInsets.zero,
+                  iconSize: 16,
                 ),
+                icon: const Icon(Icons.close),
               ),
             ),
             Positioned(
@@ -144,8 +146,8 @@ class _Band extends StatelessWidget {
       label,
       style: const TextStyle(
         color: Colors.white,
-        fontSize: 11,
-        fontWeight: FontWeight.w700,
+        fontSize: 12,
+        fontWeight: FontWeight.w600,
       ),
     ),
   );
@@ -159,9 +161,9 @@ class _AddTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Material(
     color: upcxRose,
-    borderRadius: BorderRadius.circular(16),
+    borderRadius: BorderRadius.circular(upcxRadiusControl),
     child: InkWell(
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(upcxRadiusControl),
       onTap: onTap,
       child: const SizedBox(
         width: _tileSize,
@@ -169,13 +171,13 @@ class _AddTile extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(Icons.add_a_photo_outlined, color: upcxGranate, size: 28),
-            SizedBox(height: 6),
+            Icon(Icons.add_a_photo_outlined, color: upcxGranate, size: 24),
+            SizedBox(height: 4),
             UiText(
               'Agregar',
               style: TextStyle(
                 color: upcxGranate,
-                fontWeight: FontWeight.w700,
+                fontWeight: FontWeight.w600,
                 fontSize: 12,
               ),
             ),

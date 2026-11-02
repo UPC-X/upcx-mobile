@@ -82,7 +82,7 @@ void main() {
     await _pumpApp(tester, _FakeAccess(), MemoryTokenStore());
 
     await tester.drag(
-      find.byType(SingleChildScrollView).first,
+      find.byType(CustomScrollView).first,
       const Offset(0, -2000),
     );
     await tester.pumpAndSettle();

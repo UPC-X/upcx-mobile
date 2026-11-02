@@ -127,15 +127,12 @@ class _RecoverScreenState extends State<RecoverScreen> {
     body: SafeArea(
       child: SingleChildScrollView(
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-        padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
+        padding: const EdgeInsets.fromLTRB(upcxGutter, 4, upcxGutter, 16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            UiText(
-              'Crea o recupera tu contraseña',
-              style: displayStyle(size: 30),
-            ),
-            const SizedBox(height: 12),
+            UiText('Crea o recupera tu contraseña', style: displayStyle()),
+            const SizedBox(height: 4),
             if (_challengeId == null) ..._emailStep() else ..._passwordStep(),
           ],
         ),
@@ -148,7 +145,7 @@ class _RecoverScreenState extends State<RecoverScreen> {
       'Te enviaremos un código para que elijas una contraseña. Al guardarla se cerrarán tus sesiones en otros dispositivos.',
       style: _intro,
     ),
-    const SizedBox(height: 24),
+    const SizedBox(height: 16),
     Form(
       key: _emailForm,
       child: EmailField(
@@ -158,10 +155,10 @@ class _RecoverScreenState extends State<RecoverScreen> {
       ),
     ),
     if (_error != null) ...[
-      const SizedBox(height: 16),
+      const SizedBox(height: 12),
       InlineError(message: _error!),
     ],
-    const SizedBox(height: 24),
+    const SizedBox(height: 16),
     AccessButton(label: 'Enviar código', busy: _busy, onPressed: _send),
   ];
 
@@ -175,9 +172,9 @@ class _RecoverScreenState extends State<RecoverScreen> {
       'Si no lo ves, revisa tu carpeta de spam antes de pedir otro.',
       style: _intro,
     ),
-    const SizedBox(height: 24),
-    CodeField(controller: _code, autofocus: true),
     const SizedBox(height: 16),
+    CodeField(controller: _code, autofocus: true),
+    const SizedBox(height: 12),
     AutofillGroup(
       child: Form(
         key: _passwordForm,
@@ -190,7 +187,7 @@ class _RecoverScreenState extends State<RecoverScreen> {
               helperText: 'Al menos 12 caracteres.',
               validator: newPasswordError,
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 12),
             PasswordField(
               controller: _confirmation,
               label: 'Repite la contraseña',
@@ -205,10 +202,10 @@ class _RecoverScreenState extends State<RecoverScreen> {
       ),
     ),
     if (_error != null) ...[
-      const SizedBox(height: 16),
+      const SizedBox(height: 12),
       InlineError(message: _error!),
     ],
-    const SizedBox(height: 24),
+    const SizedBox(height: 16),
     AccessButton(label: 'Guardar y entrar', busy: _busy, onPressed: _save),
     const SizedBox(height: 12),
     ResendCodeButton(enabled: !_busy && !_saved, onResend: _resend),
@@ -220,5 +217,5 @@ class _RecoverScreenState extends State<RecoverScreen> {
     ),
   ];
 
-  static const _intro = TextStyle(color: upcxMuted, fontSize: 15, height: 1.4);
+  static const _intro = TextStyle(color: upcxMuted);
 }
