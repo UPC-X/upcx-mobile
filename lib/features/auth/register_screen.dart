@@ -78,20 +78,20 @@ class _RegisterScreenState extends State<RegisterScreen> {
     body: SafeArea(
       child: SingleChildScrollView(
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-        padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
+        padding: const EdgeInsets.fromLTRB(upcxGutter, 4, upcxGutter, 16),
         child: AutofillGroup(
           child: Form(
             key: _form,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                UiText('Crea tu cuenta', style: displayStyle(size: 30)),
-                const SizedBox(height: 12),
+                UiText('Crea tu cuenta', style: displayStyle()),
+                const SizedBox(height: 4),
                 const UiText(
                   'Solo te enviaremos un código para comprobar que este correo es tuyo. Después entras con tu contraseña.',
-                  style: TextStyle(color: upcxMuted, fontSize: 15, height: 1.4),
+                  style: TextStyle(color: upcxMuted),
                 ),
-                const SizedBox(height: 24),
+                const SizedBox(height: 16),
                 TextFormField(
                   controller: _name,
                   textCapitalization: TextCapitalization.words,
@@ -106,16 +106,16 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       ? translate('Ingresa tu nombre.')
                       : null,
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 12),
                 EmailField(controller: _email),
-                const SizedBox(height: 16),
+                const SizedBox(height: 12),
                 PasswordField(
                   controller: _password,
                   label: 'Contraseña',
                   helperText: 'Al menos 12 caracteres.',
                   validator: newPasswordError,
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 12),
                 PasswordField(
                   controller: _confirmation,
                   label: 'Repite la contraseña',
@@ -147,7 +147,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   const SizedBox(height: 8),
                   InlineError(message: _error!),
                 ],
-                const SizedBox(height: 16),
+                const SizedBox(height: 12),
                 AccessButton(
                   label: 'Crear cuenta',
                   busy: _busy,

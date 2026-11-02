@@ -22,7 +22,7 @@ class _AccountDeletedNotice extends StatelessWidget {
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: upcxTealSoft,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(upcxRadiusControl),
       ),
       child: const Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -99,49 +99,60 @@ class _AccessScreenState extends State<AccessScreen> {
     final compact =
         MediaQuery.viewInsetsOf(context).bottom > 0 ||
         MediaQuery.sizeOf(context).height <
-            600 * MediaQuery.textScalerOf(context).scale(1);
+            680 * MediaQuery.textScalerOf(context).scale(1);
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
       child: Scaffold(
+        // Shows through the rounded corners of the form.
+        backgroundColor: upcxHeroBottom,
         body: Column(
           children: [
             Container(
               width: double.infinity,
-              color: upcxGranate,
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [upcxHeroTop, upcxHeroBottom],
+                ),
+              ),
               child: SafeArea(
                 bottom: false,
                 child: Padding(
                   padding: EdgeInsets.fromLTRB(
-                    24,
-                    compact ? 12 : 32,
-                    24,
+                    upcxGutter,
+                    4,
+                    upcxGutter,
                     compact ? 12 : 36,
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const UiText(
-                        'UPC-X',
-                        style: TextStyle(
-                          color: Colors.white70,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 1.2,
-                        ),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          UiText(
+                            'UPC-X',
+                            style: displayStyle(size: 20, color: Colors.white),
+                          ),
+                          const SizedBox(width: 8),
+                          const Flexible(child: LanguageSelector(onDark: true)),
+                        ],
                       ),
                       if (!compact) ...[
                         const SizedBox(height: 20),
                         UiText(
-                          'Tu campus. Más posibilidades.',
-                          style: displayStyle(size: 34, color: Colors.white),
+                          'Tu campus.',
+                          style: displayStyle(size: 28, color: Colors.white),
                         ),
-                        const SizedBox(height: 12),
+                        UiText(
+                          'Más posibilidades.',
+                          style: displayStyle(size: 28, color: upcxHeroAccent),
+                        ),
+                        const SizedBox(height: 8),
                         const UiText(
                           'Compra, vende y contrata con otros estudiantes de tu campus.',
-                          style: TextStyle(
-                            color: Colors.white70,
-                            fontSize: 15,
-                            height: 1.4,
-                          ),
+                          style: TextStyle(color: upcxHeroSoft, fontSize: 13),
                         ),
                       ],
                     ],
@@ -150,86 +161,112 @@ class _AccessScreenState extends State<AccessScreen> {
               ),
             ),
             Expanded(
-              child: SingleChildScrollView(
-                keyboardDismissBehavior:
-                    ScrollViewKeyboardDismissBehavior.onDrag,
-                padding: EdgeInsets.fromLTRB(
-                  24,
-                  28,
-                  24,
-                  24 + MediaQuery.viewPaddingOf(context).bottom,
+              child: Material(
+                color: upcxCream,
+                borderRadius: const BorderRadius.vertical(
+                  top: Radius.circular(upcxRadiusSheet),
                 ),
-                child: AutofillGroup(
-                  child: Form(
-                    key: _form,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        const LanguageSelector(),
-                        const SizedBox(height: 20),
-                        if (accountDeleted) ...[
-                          const _AccountDeletedNotice(),
-                          const SizedBox(height: 20),
-                        ],
-                        UiText(
-                          'Ingresa con tu correo UPC',
-                          style: Theme.of(context).textTheme.titleLarge,
+                clipBehavior: Clip.antiAlias,
+                child: CustomScrollView(
+                  keyboardDismissBehavior:
+                      ScrollViewKeyboardDismissBehavior.onDrag,
+                  slivers: [
+                    SliverFillRemaining(
+                      hasScrollBody: false,
+                      child: Padding(
+                        padding: EdgeInsets.fromLTRB(
+                          upcxGutter,
+                          20,
+                          upcxGutter,
+                          8 + MediaQuery.viewPaddingOf(context).bottom,
                         ),
-                        const SizedBox(height: 16),
-                        EmailField(controller: _email),
-                        const SizedBox(height: 16),
-                        PasswordField(
-                          controller: _password,
-                          label: 'Contraseña',
-                          creating: false,
-                          textInputAction: TextInputAction.done,
-                          onSubmitted: (_) => _submit(),
-                          validator: (value) => (value ?? '').isEmpty
-                              ? translate('Ingresa tu contraseña.')
-                              : null,
-                        ),
-                        if (_error != null) ...[
-                          const SizedBox(height: 16),
-                          InlineError(message: _error!),
-                        ],
-                        const SizedBox(height: 24),
-                        AccessButton(
-                          label: 'Entrar',
-                          busy: _sending,
-                          onPressed: _submit,
-                        ),
-                        const SizedBox(height: 8),
-                        TextButton(
-                          onPressed: () => context.push(
-                            '/acceso/recuperar',
-                            extra: _email.text.trim().toLowerCase(),
+                        child: AutofillGroup(
+                          child: Form(
+                            key: _form,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                if (accountDeleted) ...[
+                                  const _AccountDeletedNotice(),
+                                  const SizedBox(height: 16),
+                                ],
+                                UiText(
+                                  'Ingresa con tu correo UPC',
+                                  style: Theme.of(context).textTheme.titleLarge,
+                                ),
+                                const SizedBox(height: 12),
+                                EmailField(controller: _email),
+                                const SizedBox(height: 12),
+                                PasswordField(
+                                  controller: _password,
+                                  label: 'Contraseña',
+                                  creating: false,
+                                  textInputAction: TextInputAction.done,
+                                  onSubmitted: (_) => _submit(),
+                                  validator: (value) => (value ?? '').isEmpty
+                                      ? translate('Ingresa tu contraseña.')
+                                      : null,
+                                ),
+                                if (_error != null) ...[
+                                  const SizedBox(height: 12),
+                                  InlineError(message: _error!),
+                                ],
+                                const SizedBox(height: 16),
+                                AccessButton(
+                                  label: 'Entrar',
+                                  busy: _sending,
+                                  onPressed: _submit,
+                                ),
+                                const SizedBox(height: 4),
+                                TextButton(
+                                  onPressed: () => context.push(
+                                    '/acceso/recuperar',
+                                    extra: _email.text.trim().toLowerCase(),
+                                  ),
+                                  child: const UiText(
+                                    '¿Olvidaste tu contraseña o aún no tienes una?',
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(fontSize: 13),
+                                  ),
+                                ),
+                                // Signing up waits at the foot when there is room.
+                                const Spacer(),
+                                const SizedBox(height: 8),
+                                const UiText(
+                                  '¿Primera vez en UPC-X?',
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    color: upcxMuted,
+                                    fontSize: 13,
+                                  ),
+                                ),
+                                const SizedBox(height: 8),
+                                OutlinedButton(
+                                  onPressed: () =>
+                                      context.push('/acceso/registro'),
+                                  child: const UiText('Crear cuenta'),
+                                ),
+                                const SizedBox(height: 4),
+                                TextButton(
+                                  onPressed: () => context.push('/terminos'),
+                                  style: TextButton.styleFrom(
+                                    foregroundColor: upcxMuted,
+                                  ),
+                                  child: const UiText(
+                                    'Información de uso y privacidad',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
-                          child: const UiText(
-                            '¿Olvidaste tu contraseña o aún no tienes una?',
-                            textAlign: TextAlign.center,
-                          ),
                         ),
-                        const SizedBox(height: 8),
-                        const UiText(
-                          '¿Primera vez en UPC-X?',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(color: upcxMuted, fontSize: 13),
-                        ),
-                        const SizedBox(height: 8),
-                        OutlinedButton(
-                          onPressed: () => context.push('/acceso/registro'),
-                          child: const UiText('Crear cuenta'),
-                        ),
-                        const SizedBox(height: 8),
-                        TextButton(
-                          onPressed: () => context.push('/terminos'),
-                          child: const UiText(
-                            'Información de uso y privacidad',
-                          ),
-                        ),
-                      ],
+                      ),
                     ),
-                  ),
+                  ],
                 ),
               ),
             ),

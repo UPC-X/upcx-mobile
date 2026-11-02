@@ -105,9 +105,7 @@ void main() {
         UpcxApp(api: api, tokens: MemoryTokenStore(), locales: locales),
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Español'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('English').last);
+      await tester.tap(find.text('English'));
       await tester.pumpAndSettle();
       expect(find.text('Sign in with your UPC email'), findsOneWidget);
       expect(store.language, 'en');
@@ -135,6 +133,10 @@ void main() {
   testWidgets('visitors get access and Spanish date and time pickers', (
     tester,
   ) async {
+    tester.view.physicalSize = const Size(384, 832);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
     final api = UpcxApi(
       baseUrl: 'http://api.test',
       client: MockClient((request) async => http.Response('{}', 200)),
@@ -143,10 +145,8 @@ void main() {
     await tester.pumpWidget(UpcxApp(api: api, tokens: MemoryTokenStore()));
     await tester.pumpAndSettle();
 
-    expect(
-      find.textContaining('Tu campus. Más posibilidades.'),
-      findsOneWidget,
-    );
+    expect(find.text('Tu campus.'), findsOneWidget);
+    expect(find.text('Más posibilidades.'), findsOneWidget);
     expect(find.text('Entrar'), findsOneWidget);
 
     final context = tester.element(find.text('Entrar'));

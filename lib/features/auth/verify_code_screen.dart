@@ -118,17 +118,17 @@ class _VerifyCodeScreenState extends State<VerifyCodeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    const intro = TextStyle(color: upcxMuted, fontSize: 15, height: 1.4);
+    const intro = TextStyle(color: upcxMuted);
     return Scaffold(
       appBar: AppBar(),
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
+          padding: const EdgeInsets.fromLTRB(upcxGutter, 4, upcxGutter, 16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              UiText('Revisa tu correo', style: displayStyle(size: 30)),
-              const SizedBox(height: 12),
+              UiText('Revisa tu correo', style: displayStyle()),
+              const SizedBox(height: 4),
               UiText(
                 'Enviamos un código de 6 dígitos a ${widget.args.email}. Vence en 10 minutos.',
                 style: intro,
@@ -138,17 +138,17 @@ class _VerifyCodeScreenState extends State<VerifyCodeScreen> {
                 'Si no lo ves, revisa tu carpeta de spam antes de pedir otro.',
                 style: intro,
               ),
-              const SizedBox(height: 28),
+              const SizedBox(height: 24),
               CodeField(
                 controller: _code,
                 autofocus: true,
                 onSubmitted: (_) => _verify(),
               ),
               if (_error != null) ...[
-                const SizedBox(height: 16),
+                const SizedBox(height: 12),
                 InlineError(message: _error!),
               ],
-              const SizedBox(height: 24),
+              const SizedBox(height: 16),
               AccessButton(
                 label: 'Verificar y entrar',
                 busy: _busy,

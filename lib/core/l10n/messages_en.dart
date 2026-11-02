@@ -120,7 +120,6 @@ const Map<String, String> englishMessages = {
   '¿Cerrar sesión?': 'Sign out?',
   'Para volver a entrar usarás tu correo y tu contraseña.':
       'To sign back in, use your email and password.',
-  'Tu campus. Más posibilidades.': 'Your campus. More possibilities.',
   'Compra, vende y contrata con otros estudiantes de tu campus.':
       'Buy, sell and find services from other students on your campus.',
   'Ingresa con tu correo UPC': 'Sign in with your UPC email',
@@ -735,6 +734,8 @@ const Map<String, String> englishMessages = {
   'Eliminar definitivamente': 'Delete for good',
   'Enviar otro código': 'Send another code',
   'Tu cuenta fue eliminada': 'Your account was deleted',
+  'Tu campus.': 'Your campus.',
+  'Más posibilidades.': 'More possibilities.',
   'Hola': 'Hi',
   'Hola, {name}': 'Hi, {name}',
   'Contactar a {name}': 'Contact {name}',
