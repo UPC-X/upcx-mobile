@@ -17,15 +17,19 @@ class TermsScreen extends StatelessWidget {
     ),
     (
       'Datos y visibilidad',
-      'La app guarda tu perfil, avisos, fotos, favoritos, conversaciones, acuerdos, constancias, reseñas y solicitudes de soporte. El nombre y la reputación se muestran a otros estudiantes. Las fotos de avisos tienen una dirección pública; evita incluir datos sensibles.',
+      'La app guarda tu perfil, avisos, fotos, favoritos, conversaciones, acuerdos, constancias, reseñas, reportes, bloqueos y solicitudes de soporte. El nombre y la reputación se muestran a otros estudiantes. Las fotos de avisos tienen una dirección pública; evita incluir datos sensibles.',
     ),
     (
       'Conversaciones y constancias privadas',
       'Los mensajes y las constancias solo están disponibles para quienes participan en la conversación. No adjuntes contraseñas, PIN, códigos de acceso ni documentos de identidad. Los puntos de encuentro son sugerencias, sin validación oficial de la universidad.',
     ),
     (
+      'Reportar y bloquear',
+      'Puedes reportar o bloquear a otra persona desde su perfil o desde la conversación. El reporte queda registrado para su revisión, sin sanción automática ni aviso a la persona reportada. Con un bloqueo, ninguno de los dos puede escribirse ni acordar, y el historial sigue visible.',
+    ),
+    (
       'Tu cuenta y soporte',
-      'Desde Perfil puedes editar tus datos, consultar tus solicitudes de soporte y cerrar sesión. La app todavía no ofrece eliminación de cuenta. Un número de recepción confirma que se registró una consulta; no garantiza respuesta inmediata.',
+      'Desde Perfil puedes editar tus datos, consultar tus solicitudes de soporte, cerrar sesión y eliminar tu cuenta con un código enviado a tu correo. Un número de recepción confirma que se registró una consulta; no garantiza respuesta inmediata.',
     ),
     (
       'Información del piloto',

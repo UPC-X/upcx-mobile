@@ -267,6 +267,8 @@ class ConversationDetail {
     required this.reviews,
     required this.dealHistory,
     this.deal,
+    this.contactClosed = false,
+    this.blockedByMe = false,
   });
 
   factory ConversationDetail.fromJson(Map<String, dynamic> json) =>
@@ -288,6 +290,8 @@ class ConversationDetail {
             ? null
             : Deal.fromJson(Map<String, dynamic>.from(json['deal'] as Map)),
         dealHistory: _rows(json['deal_history'], Deal.fromJson),
+        contactClosed: json['contact_closed'] as bool? ?? false,
+        blockedByMe: json['blocked_by_me'] as bool? ?? false,
       );
 
   final String id;
@@ -315,6 +319,14 @@ class ConversationDetail {
   /// Every deal of the thread, newest first.
   final List<Deal> dealHistory;
 
+  /// The participants can no longer write or agree: a block between them or a
+  /// deleted account. The history stays visible and an open deal can still be
+  /// cancelled, confirmed or closed. It does not reveal who blocked whom.
+  final bool contactClosed;
+
+  /// Whether this student is the one who blocked the other.
+  final bool blockedByMe;
+
   ConversationDetail withMessages(List<ChatMessage> value) =>
       ConversationDetail(
         id: id,
@@ -332,6 +344,8 @@ class ConversationDetail {
         reviews: reviews,
         dealHistory: dealHistory,
         deal: deal,
+        contactClosed: contactClosed,
+        blockedByMe: blockedByMe,
       );
 
   bool isBuyer(String myId) => myId == buyerId;
@@ -368,6 +382,7 @@ class ConversationDetail {
   /// A new coordination opens once the previous one closed, while the listing
   /// is available and attempts remain.
   bool get canPropose =>
+      !contactClosed &&
       !(deal?.isOpen ?? false) &&
       attemptsLeft > 0 &&
       listingStatus == 'available';
@@ -376,7 +391,8 @@ class ConversationDetail {
   /// the delivery, and while the listing is still free for it.
   bool get canReschedule {
     final current = deal;
-    return current != null &&
+    return !contactClosed &&
+        current != null &&
         current.isOpen &&
         !current.anyConfirmed &&
         (listingStatus == 'available' || current.holdsReservation);
@@ -386,7 +402,8 @@ class ConversationDetail {
   /// meeting is ahead and the listing is free.
   bool canAccept(String myId, DateTime now) {
     final current = deal;
-    return current != null &&
+    return !contactClosed &&
+        current != null &&
         current.awaitsAcceptanceFrom(buyer: isBuyer(myId)) &&
         current.meetingAt.isAfter(now) &&
         listingStatus == 'available';

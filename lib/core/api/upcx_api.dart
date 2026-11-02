@@ -41,6 +41,9 @@ class ApiResponse {
   }
 }
 
+/// Refusals whose cause the API already explains: a support code adds nothing.
+const _explainedFailures = {'mail.daily_quota', 'mail.monthly_quota'};
+
 String userMessage(Object error) {
   if (error is TimeoutException) {
     return 'El servidor tardó demasiado en responder. Revisa si la operación se completó antes de reintentar.';
@@ -52,7 +55,12 @@ String userMessage(Object error) {
     error.message,
     if (error.retryAfterSeconds case final seconds? when seconds > 0)
       'Reintenta en $seconds s.',
-    if (error.status >= 500 && error.requestId != null)
+    // The API sends students to Help, which only the website has.
+    if (error.code == 'mail.monthly_quota')
+      'Encuentra Ayuda en app.upcx.tech/ayuda.',
+    if (error.status >= 500 &&
+        error.requestId != null &&
+        !_explainedFailures.contains(error.code))
       'Código para soporte: ${error.requestId}',
   ].join('\n');
 }
@@ -71,6 +79,7 @@ class UpcxApi {
   String? token;
   String language = 'es-419';
   void Function()? onUnauthorized;
+  void Function()? onTermsRequired;
 
   Map<String, String> get headers => {
     'X-UPCX-Client': 'mobile',
@@ -105,9 +114,7 @@ class UpcxApi {
     );
     final data = _decode(response.body);
     if (response.statusCode >= 400) {
-      if (response.statusCode == 401 && token != null) {
-        onUnauthorized?.call();
-      }
+      _signalRefusal(response.statusCode, _code(data));
       throw ApiException(
         _message(data, response.statusCode, 'Solicitud rechazada.'),
         response.statusCode,
@@ -148,9 +155,7 @@ class UpcxApi {
     );
     final data = _decode(response.body);
     if (response.statusCode >= 400) {
-      if (response.statusCode == 401 && token != null) {
-        onUnauthorized?.call();
-      }
+      _signalRefusal(response.statusCode, _code(data));
       throw ApiException(
         _message(data, response.statusCode, 'No se pudo subir el archivo.'),
         response.statusCode,
@@ -171,6 +176,11 @@ class UpcxApi {
   String absolute(String path) => '$baseUrl$path';
 
   void close() => client.close();
+
+  void _signalRefusal(int status, String? code) {
+    if (status == 401 && token != null) onUnauthorized?.call();
+    if (code == 'terms.acceptance_required') onTermsRequired?.call();
+  }
 
   Future<http.Response> _receive(
     http.BaseRequest request,

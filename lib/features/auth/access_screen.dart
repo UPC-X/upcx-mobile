@@ -12,6 +12,36 @@ import '../../core/theme/upcx_theme.dart';
 import '../../core/widgets/inline_error.dart';
 import 'verify_code_screen.dart';
 
+class _AccountDeletedNotice extends StatelessWidget {
+  const _AccountDeletedNotice();
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    liveRegion: true,
+    child: Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: upcxTealSoft,
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: const Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          UiText(
+            'Tu cuenta fue eliminada',
+            style: TextStyle(fontWeight: FontWeight.w700),
+          ),
+          SizedBox(height: 4),
+          UiText(
+            'Cerramos tu sesión. Si quieres volver, puedes registrarte otra vez con tu correo.',
+            style: TextStyle(height: 1.4),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
 class AccessScreen extends StatefulWidget {
   const AccessScreen({super.key});
 
@@ -68,9 +98,14 @@ class _AccessScreenState extends State<AccessScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final accountDeleted = context.select<SessionController, bool>(
+      (session) => session.accountDeleted,
+    );
+    // The large title would leave the form no room on a small or enlarged screen.
     final compact =
         MediaQuery.viewInsetsOf(context).bottom > 0 ||
-        MediaQuery.sizeOf(context).height < 600;
+        MediaQuery.sizeOf(context).height <
+            600 * MediaQuery.textScalerOf(context).scale(1);
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
       child: Scaffold(
@@ -132,6 +167,10 @@ class _AccessScreenState extends State<AccessScreen> {
                     children: [
                       const LanguageSelector(),
                       const SizedBox(height: 20),
+                      if (accountDeleted) ...[
+                        const _AccountDeletedNotice(),
+                        const SizedBox(height: 20),
+                      ],
                       UiText(
                         'Ingresa con tu correo UPC',
                         style: Theme.of(context).textTheme.titleLarge,

@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../../features/auth/access_screen.dart';
+import '../../features/auth/terms_acceptance_screen.dart';
 import '../../features/auth/verify_code_screen.dart';
 import '../../features/catalog/catalog_screen.dart';
 import '../../features/chats/closure_screen.dart';
@@ -15,6 +16,8 @@ import '../../features/chats/inbox_controller.dart';
 import '../../features/chats/inbox_screen.dart';
 import '../../features/listing/listing_detail_screen.dart';
 import '../../features/notifications/notifications_screen.dart';
+import '../../features/profile/account_deletion_screen.dart';
+import '../../features/profile/blocks_screen.dart';
 import '../../features/profile/profile_screen.dart';
 import '../../features/profile/edit_profile_screen.dart';
 import '../../features/profile/history_screen.dart';
@@ -32,7 +35,7 @@ import '../widgets/upcx_widgets.dart';
 
 GoRouter buildRouter(SessionController session) => GoRouter(
   initialLocation: '/inicio',
-  refreshListenable: session,
+  refreshListenable: session.statusChanges,
   redirect: (context, state) {
     final path = state.matchedLocation;
     final onAccess = path.startsWith('/acceso');
@@ -48,6 +51,10 @@ GoRouter buildRouter(SessionController session) => GoRouter(
     GoRoute(
       path: '/terminos',
       builder: (context, state) => const TermsScreen(),
+    ),
+    GoRoute(
+      path: termsAcceptancePath,
+      builder: (context, state) => const TermsAcceptanceScreen(),
     ),
     GoRoute(path: '/', builder: (context, state) => const _Splash()),
     GoRoute(path: '/acceso', builder: (context, state) => const AccessScreen()),
@@ -88,6 +95,14 @@ GoRouter buildRouter(SessionController session) => GoRouter(
     GoRoute(
       path: '/perfil/editar',
       builder: (context, state) => const EditProfileScreen(),
+    ),
+    GoRoute(
+      path: '/perfil/bloqueos',
+      builder: (context, state) => const BlocksScreen(),
+    ),
+    GoRoute(
+      path: '/perfil/eliminar-cuenta',
+      builder: (context, state) => const AccountDeletionScreen(),
     ),
     GoRoute(
       path: '/historial',
@@ -250,16 +265,28 @@ class _MainShellState extends State<_MainShell> with WidgetsBindingObserver {
     final unread = context.select<SummaryController, int>(
       (summary) => summary.value.unreadConversations,
     );
+    final termsPending = context.select<SessionController, bool>(
+      (session) => session.me?.termsAccepted == false,
+    );
     final shell = widget.shell;
     return Scaffold(
       body: shell,
-      bottomNavigationBar: UpcxBottomBar(
-        currentIndex: shell.currentIndex,
-        chatBadge: unread,
-        onTap: (index) {
-          shell.goBranch(index, initialLocation: index == shell.currentIndex);
-          _refresh();
-        },
+      bottomNavigationBar: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (termsPending) const TermsBanner(),
+          UpcxBottomBar(
+            currentIndex: shell.currentIndex,
+            chatBadge: unread,
+            onTap: (index) {
+              shell.goBranch(
+                index,
+                initialLocation: index == shell.currentIndex,
+              );
+              _refresh();
+            },
+          ),
+        ],
       ),
     );
   }

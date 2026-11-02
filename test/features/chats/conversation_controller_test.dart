@@ -523,4 +523,59 @@ void main() {
       expect(controller.detail!.deal!.isAgreed, isTrue);
     },
   );
+
+  group('a contact closed meanwhile', () {
+    ConversationController closing(int status, String code) {
+      var closed = false;
+      return ConversationController(
+        api: UpcxApi(
+          client: MockClient((request) async {
+            if (request.method == 'POST') {
+              closed = code == 'contact.closed';
+              return jsonResponse({
+                'message': 'Rechazado.',
+                'code': code,
+              }, status);
+            }
+            if (request.url.path.endsWith('/messages')) return jsonResponse([]);
+            return jsonResponse({
+              ...conversationJson(),
+              'contact_closed': closed,
+            });
+          }),
+        ),
+        conversationId: 'conv-1',
+        myId: 'buyer-1',
+      );
+    }
+
+    test('shows after a refused message', () async {
+      final controller = closing(403, 'contact.closed');
+      await controller.load();
+      expect(controller.detail!.contactClosed, isFalse);
+
+      expect(await controller.send('Hola'), 'Rechazado.');
+
+      expect(controller.detail!.contactClosed, isTrue);
+    });
+
+    test('shows after a refused step of the deal', () async {
+      final controller = closing(403, 'contact.closed');
+      await controller.load();
+
+      expect(await controller.act('/deal/propose', body: {}), 'Rechazado.');
+
+      expect(controller.detail!.contactClosed, isTrue);
+    });
+
+    test('other refusals of access leave the screen as it is', () async {
+      final controller = closing(403, 'terms.acceptance_required');
+      await controller.load();
+      final shown = controller.detail;
+
+      expect(await controller.act('/deal/propose', body: {}), 'Rechazado.');
+
+      expect(controller.detail, same(shown));
+    });
+  });
 }

@@ -246,12 +246,18 @@ class _DealScreenState extends State<DealScreen> {
         if (!editable)
           InfoPanel(
             icon: Icons.lock_outline,
-            title: open
+            title: detail.contactClosed
+                ? 'Conversación cerrada'
+                : open
                 ? 'No se puede reprogramar'
                 : deal == null
                 ? 'Aviso no disponible'
                 : dealStatusTitle(deal.status),
-            body: open
+            body: detail.contactClosed && open
+                ? closedDealText
+                : detail.contactClosed
+                ? 'Esta conversación ya no admite propuestas.'
+                : open
                 ? deal.anyConfirmed
                       ? 'Ya hay una confirmación de entrega; el encuentro no '
                             'puede cambiar.'

@@ -1,13 +1,17 @@
 import '../../core/l10n/locale_controller.dart';
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/api/upcx_api.dart';
 import '../../core/format.dart';
 import '../../core/models/models.dart';
+import '../../core/session/session_controller.dart';
 import '../../core/theme/upcx_theme.dart';
 import '../../core/widgets/upcx_widgets.dart';
+import '../safety/student_safety_dialog.dart';
 
 const _starColor = Color(0xffb7791f);
 
@@ -27,9 +31,14 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
   bool _loadingMore = false;
   String? _moreError;
 
+  /// Nobody reports or blocks their own account.
+  late final bool _isSelf;
+
   @override
   void initState() {
     super.initState();
+    _isSelf =
+        widget.own || widget.id == context.read<SessionController>().me?.id;
     _profile = _fetch();
   }
 
@@ -70,6 +79,18 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
     });
   }
 
+  void _openSafety(PublicProfile profile) => unawaited(
+    showStudentSafety(
+      context,
+      studentId: profile.id,
+      name: profile.name,
+      blocked: profile.blockedByMe,
+      onBlockChanged: (_) {
+        if (mounted) _retry();
+      },
+    ),
+  );
+
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
@@ -100,6 +121,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
           loadingMore: _loadingMore,
           moreError: _moreError,
           onMore: () => _loadMore(profile),
+          onSafety: _isSelf ? null : () => _openSafety(profile),
         );
       },
     ),
@@ -114,6 +136,7 @@ class _ProfileBody extends StatelessWidget {
     required this.loadingMore,
     required this.moreError,
     required this.onMore,
+    required this.onSafety,
   });
 
   final PublicProfile profile;
@@ -122,6 +145,7 @@ class _ProfileBody extends StatelessWidget {
   final bool loadingMore;
   final String? moreError;
   final VoidCallback onMore;
+  final VoidCallback? onSafety;
 
   @override
   Widget build(BuildContext context) {
@@ -158,6 +182,22 @@ class _ProfileBody extends StatelessWidget {
               ],
               const SizedBox(height: 14),
               const VerifiedPill(),
+              if (profile.blockedByMe) ...[
+                const SizedBox(height: 12),
+                UiText(
+                  'Bloqueaste a ${profile.name}.',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: upcxMuted),
+                ),
+              ],
+              if (onSafety != null) ...[
+                const SizedBox(height: 14),
+                OutlinedButton.icon(
+                  onPressed: onSafety,
+                  icon: const Icon(Icons.flag_outlined),
+                  label: const UiText('Reportar o bloquear'),
+                ),
+              ],
             ],
           ),
         ),

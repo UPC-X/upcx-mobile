@@ -154,6 +154,9 @@ class ConversationController extends ChangeNotifier {
       _pendingClientId = null;
       return null;
     } catch (e) {
+      if (e is ApiException && e.code == 'contact.closed') {
+        await _reloadAfter(e);
+      }
       return userMessage(e);
     } finally {
       sending = false;
@@ -229,9 +232,12 @@ class ConversationController extends ChangeNotifier {
   }
 
   /// After a refused step the deal may have changed on another device or by
-  /// the other participant. Access errors leave the screen as it is.
+  /// the other participant, and a contact closed meanwhile must show. Other
+  /// access errors leave the screen as it is.
   Future<void> _reloadAfter(Object error, {bool withEvidences = false}) async {
-    if (error is ApiException && const [401, 403, 404].contains(error.status)) {
+    if (error is ApiException &&
+        error.code != 'contact.closed' &&
+        const [401, 403, 404].contains(error.status)) {
       return;
     }
     try {

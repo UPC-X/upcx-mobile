@@ -14,6 +14,7 @@ import '../../core/theme/upcx_theme.dart';
 import '../../core/widgets/upcx_widgets.dart';
 import '../publish/listing_repository.dart';
 import '../profile/edit_profile_screen.dart';
+import '../safety/student_safety_dialog.dart';
 import 'chat_widgets.dart';
 import 'conversation_controller.dart';
 import 'deal_rules.dart';
@@ -176,6 +177,21 @@ class _ConversationScreenState extends State<ConversationScreen>
     );
   }
 
+  void _openSafety(ConversationDetail detail, {String? messageId}) {
+    final me = _controller.myId;
+    unawaited(
+      showStudentSafety(
+        context,
+        studentId: detail.isBuyer(me) ? detail.sellerId : detail.buyerId,
+        name: detail.counterpartName(me),
+        blocked: detail.blockedByMe,
+        conversationId: detail.id,
+        messageId: messageId,
+        onBlockChanged: (_) => unawaited(_controller.refresh()),
+      ),
+    );
+  }
+
   void _back() {
     if (context.canPop()) {
       context.pop();
@@ -197,6 +213,7 @@ class _ConversationScreenState extends State<ConversationScreen>
                   ? 'Chat'
                   : detail.counterpartName(_controller.myId),
               onBack: _back,
+              onSafety: detail == null ? null : () => _openSafety(detail),
               onProfile: detail == null
                   ? null
                   : () => context.push(
@@ -204,7 +221,13 @@ class _ConversationScreenState extends State<ConversationScreen>
                     ),
             ),
             Expanded(child: _body(detail)),
-            if (detail != null) SafeArea(top: false, child: _composerBar()),
+            if (detail != null)
+              SafeArea(
+                top: false,
+                child: detail.contactClosed
+                    ? _closedBar(detail)
+                    : _composerBar(),
+              ),
           ],
         ),
       ),
@@ -255,7 +278,13 @@ class _ConversationScreenState extends State<ConversationScreen>
               dayTitle(messages[i - 1].createdAt) !=
                   dayTitle(messages[i].createdAt))
             DayDivider(label: dayTitle(messages[i].createdAt)),
-          MessageBubble(message: messages[i], mine: messages[i].senderId == me),
+          MessageBubble(
+            message: messages[i],
+            mine: messages[i].senderId == me,
+            onReport: messages[i].senderId == me
+                ? null
+                : () => _openSafety(detail, messageId: messages[i].id),
+          ),
         ],
         const SizedBox(height: 8),
         _dealPanel(detail),
@@ -299,7 +328,9 @@ class _ConversationScreenState extends State<ConversationScreen>
     }
     if (deal.awaitsAcceptanceFrom(buyer: detail.isBuyer(me))) {
       final canAccept = detail.canAccept(me, DateTime.now());
-      final blocker = deal.meetingAt.isAfter(DateTime.now())
+      final blocker = detail.contactClosed
+          ? closedDealText
+          : deal.meetingAt.isAfter(DateTime.now())
           ? 'El aviso ya no está disponible para aceptar este encuentro.'
           : 'La fecha del encuentro ya pasó. Reprográmalo o cancélalo.';
       return InfoPanel(
@@ -338,7 +369,9 @@ class _ConversationScreenState extends State<ConversationScreen>
       return InfoPanel(
         icon: Icons.schedule,
         title: 'Propuesta enviada',
-        body: '${dealSummary(deal)}\nEsperando que $name acepte.',
+        body: detail.contactClosed
+            ? '${dealSummary(deal)}\n$closedDealText'
+            : '${dealSummary(deal)}\nEsperando que $name acepte.',
         tone: upcxGranateDeep,
         background: upcxRose,
       );
@@ -405,7 +438,7 @@ class _ConversationScreenState extends State<ConversationScreen>
             ),
           ],
         ),
-        if (!detail.isBuyer(_controller.myId)) ...[
+        if (!detail.isBuyer(_controller.myId) && !detail.contactClosed) ...[
           Builder(
             builder: (context) {
               final phone = context.watch<SessionController>().me?.paymentPhone;
@@ -445,6 +478,32 @@ class _ConversationScreenState extends State<ConversationScreen>
       ],
     );
   }
+
+  Widget _closedBar(ConversationDetail detail) => Container(
+    width: double.infinity,
+    color: upcxCream,
+    padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
+    child: Semantics(
+      liveRegion: true,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          UiText(
+            detail.blockedByMe
+                ? 'Bloqueaste a ${detail.counterpartName(_controller.myId)}, así que ya no pueden escribirse. El historial sigue disponible.'
+                : 'Esta conversación ya no admite mensajes. El historial sigue disponible.',
+            style: const TextStyle(color: upcxMuted, fontSize: 13, height: 1.4),
+          ),
+          if (detail.blockedByMe)
+            TextButton(
+              onPressed: () => _openSafety(detail),
+              child: const UiText('Gestionar el bloqueo'),
+            ),
+        ],
+      ),
+    ),
+  );
 
   Widget _composerBar() => Container(
     color: upcxCream,
@@ -506,11 +565,13 @@ class _Header extends StatelessWidget {
   const _Header({
     required this.name,
     required this.onBack,
+    required this.onSafety,
     required this.onProfile,
   });
 
   final String name;
   final VoidCallback onBack;
+  final VoidCallback? onSafety;
   final VoidCallback? onProfile;
 
   @override
@@ -541,6 +602,12 @@ class _Header extends StatelessWidget {
             ],
           ),
         ),
+        if (onSafety != null)
+          IconButton(
+            tooltip: translate('Reportar o bloquear'),
+            onPressed: onSafety,
+            icon: const Icon(Icons.flag_outlined),
+          ),
         if (onProfile != null)
           IconButton(
             tooltip: translate('Ver perfil'),
