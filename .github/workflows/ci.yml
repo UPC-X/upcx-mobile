@@ -23,6 +23,8 @@ jobs:
       - run: flutter pub get
       - run: dart format --output=none --set-exit-if-changed lib test tool
       - run: flutter analyze
+      # The API smoke runs on plain Dart, so the API client cannot depend on Flutter.
+      - run: dart compile kernel tool/api_smoke.dart -o "$RUNNER_TEMP/api_smoke.dill"
       - run: flutter test
       # Compile-only address: signed distribution must use the verified staging receipt origin.
       - run: flutter build apk --debug --flavor qa --dart-define=API_URL=https://staging.invalid
