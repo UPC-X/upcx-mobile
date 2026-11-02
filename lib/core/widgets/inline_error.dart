@@ -11,10 +11,10 @@ class InlineError extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.all(14),
+    padding: const EdgeInsets.all(12),
     decoration: BoxDecoration(
       color: upcxRose,
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: BorderRadius.circular(upcxRadiusControl),
     ),
     child: UiText(
       message,

@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../theme/upcx_theme.dart';
 
-/// The grey pill with one white selected option, used for types and filters.
+/// The grey track with one white selected option, used for types and filters.
 class UpcxSegmented extends StatelessWidget {
   const UpcxSegmented({
     super.key,
@@ -19,13 +19,20 @@ class UpcxSegmented extends StatelessWidget {
   final ValueChanged<int> onChanged;
   final List<IconData>? icons;
 
+  /// Gap between the track and the white pill; still part of the touch area.
+  static const _inset = 4.0;
+
+  static const _textStyle = TextStyle(
+    fontSize: 13,
+    fontWeight: FontWeight.w600,
+  );
+
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
       final locale = Localizations.localeOf(context);
-      final labelStyle = DefaultTextStyle.of(context).style
-          .merge(const TextStyle(fontWeight: FontWeight.w700));
-      final optionWidth = (constraints.maxWidth - 8) / labels.length;
+      final labelStyle = DefaultTextStyle.of(context).style.merge(_textStyle);
+      final optionWidth = constraints.maxWidth / labels.length - _inset * 2;
       final stacked = labels.any((label) {
         final painter = TextPainter(
           text: TextSpan(text: translate(label), style: labelStyle),
@@ -33,7 +40,7 @@ class UpcxSegmented extends StatelessWidget {
           textScaler: MediaQuery.textScalerOf(context),
           locale: locale,
         )..layout();
-        final requiredWidth = painter.width + (icons == null ? 0 : 24);
+        final requiredWidth = painter.width + (icons == null ? 0 : 20);
         painter.dispose();
         return requiredWidth > optionWidth;
       });
@@ -43,58 +50,57 @@ class UpcxSegmented extends StatelessWidget {
             button: true,
             selected: i == selected,
             child: InkWell(
-              borderRadius: BorderRadius.circular(14),
               onTap: () => onChanged(i),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 160),
-                constraints: const BoxConstraints(minHeight: 48),
-                padding: EdgeInsets.symmetric(
-                  horizontal: stacked ? 12 : 0,
-                  vertical: 12,
-                ),
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: i == selected ? Colors.white : Colors.transparent,
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    if (icons != null) ...[
-                      Icon(
-                        icons![i],
-                        size: 18,
-                        color: i == selected ? upcxGranate : upcxMuted,
-                      ),
-                      const SizedBox(width: 6),
-                    ],
-                    Flexible(
-                      child: UiText(
-                        labels[i],
-                        maxLines: stacked ? null : 1,
-                        overflow: stacked
-                            ? TextOverflow.clip
-                            : TextOverflow.ellipsis,
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          color: i == selected ? upcxGranate : upcxInk,
-                          fontWeight: FontWeight.w700,
+              child: Padding(
+                padding: const EdgeInsets.all(_inset),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 160),
+                  constraints: const BoxConstraints(minHeight: 40),
+                  padding: EdgeInsets.symmetric(
+                    horizontal: stacked ? 8 : 0,
+                    vertical: 8,
+                  ),
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: i == selected ? Colors.white : Colors.transparent,
+                    borderRadius: BorderRadius.circular(upcxRadiusBadge),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      if (icons != null) ...[
+                        Icon(
+                          icons![i],
+                          size: 16,
+                          color: i == selected ? upcxGranate : upcxMuted,
+                        ),
+                        const SizedBox(width: 4),
+                      ],
+                      Flexible(
+                        child: UiText(
+                          labels[i],
+                          maxLines: stacked ? null : 1,
+                          overflow: stacked
+                              ? TextOverflow.clip
+                              : TextOverflow.ellipsis,
+                          textAlign: TextAlign.center,
+                          style: _textStyle.copyWith(
+                            color: i == selected ? upcxGranate : upcxInk,
+                          ),
                         ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),
           ),
       ];
-      return Container(
-        padding: const EdgeInsets.all(4),
-        decoration: BoxDecoration(
-          color: upcxSand,
-          borderRadius: BorderRadius.circular(18),
-        ),
+      return Material(
+        color: upcxSand,
+        borderRadius: BorderRadius.circular(upcxRadiusControl),
+        clipBehavior: Clip.antiAlias,
         child: stacked
             ? Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
