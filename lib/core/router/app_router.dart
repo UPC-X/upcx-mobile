@@ -34,6 +34,7 @@ import '../../features/support/terms_screen.dart';
 import '../session/session_controller.dart';
 import '../session/summary_controller.dart';
 import '../widgets/upcx_widgets.dart';
+import 'tab_activity.dart';
 
 GoRouter buildRouter(SessionController session) => GoRouter(
   initialLocation: '/inicio',
@@ -228,6 +229,7 @@ class _MainShell extends StatefulWidget {
 
 class _MainShellState extends State<_MainShell> with WidgetsBindingObserver {
   Timer? _poll;
+  final _tabs = TabActivity();
 
   @override
   void initState() {
@@ -247,10 +249,10 @@ class _MainShellState extends State<_MainShell> with WidgetsBindingObserver {
     _poll = Timer.periodic(const Duration(seconds: 30), (_) => _refresh());
   }
 
-  void _refresh() {
+  void _refresh({int? destination}) {
     if (!mounted) return;
     unawaited(context.read<SummaryController>().refresh());
-    if (widget.shell.currentIndex == 3 &&
+    if ((destination ?? widget.shell.currentIndex) == 3 &&
         ModalRoute.of(context)?.isCurrent == true) {
       unawaited(context.read<InboxController>().refresh());
     }
@@ -259,6 +261,7 @@ class _MainShellState extends State<_MainShell> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
+      _tabs.visit(widget.shell.currentIndex);
       _refresh();
       _startPolling();
     } else {
@@ -269,6 +272,7 @@ class _MainShellState extends State<_MainShell> with WidgetsBindingObserver {
   @override
   void dispose() {
     _poll?.cancel();
+    _tabs.dispose();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -283,7 +287,10 @@ class _MainShellState extends State<_MainShell> with WidgetsBindingObserver {
     );
     final shell = widget.shell;
     return Scaffold(
-      body: shell,
+      body: ChangeNotifierProvider<TabActivity>.value(
+        value: _tabs,
+        child: shell,
+      ),
       bottomNavigationBar: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -292,11 +299,13 @@ class _MainShellState extends State<_MainShell> with WidgetsBindingObserver {
             currentIndex: shell.currentIndex,
             chatBadge: unread,
             onTap: (index) {
+              FocusManager.instance.primaryFocus?.unfocus();
               shell.goBranch(
                 index,
                 initialLocation: index == shell.currentIndex,
               );
-              _refresh();
+              _tabs.visit(index);
+              _refresh(destination: index);
             },
           ),
         ],

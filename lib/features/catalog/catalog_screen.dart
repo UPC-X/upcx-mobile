@@ -9,6 +9,7 @@ import 'package:provider/provider.dart';
 import '../../core/api/upcx_api.dart';
 import '../../core/format.dart';
 import '../../core/models/models.dart';
+import '../../core/router/tab_activity.dart';
 import '../../core/session/saved_controller.dart';
 import '../../core/session/session_controller.dart';
 import '../../core/theme/upcx_theme.dart';
@@ -48,17 +49,27 @@ class _CatalogViewState extends State<_CatalogView> {
   final _scroll = ScrollController();
   final _search = TextEditingController();
   late final StreamSubscription<void> _blocks;
+  TabActivity? _tabs;
 
   @override
   void initState() {
     super.initState();
     _scroll.addListener(_maybeLoadMore);
     _blocks = context.read<UpcxApi>().blockChanges.listen((_) => _reload());
+    _tabs = context.read<TabActivity?>();
+    _tabs?.addListener(_onTabVisit);
+  }
+
+  void _onTabVisit() {
+    if (_tabs?.index == 0) {
+      unawaited(context.read<CatalogController>().refresh());
+    }
   }
 
   @override
   void dispose() {
     unawaited(_blocks.cancel());
+    _tabs?.removeListener(_onTabVisit);
     _scroll
       ..removeListener(_maybeLoadMore)
       ..dispose();
@@ -317,7 +328,10 @@ class _CatalogViewState extends State<_CatalogView> {
             return ListingCard(
               listing: listing,
               saved: saved.isSaved(listing.id, fallback: listing.isFavorite),
-              onOpen: () => context.push('/aviso/${listing.id}'),
+              onOpen: () async {
+                await context.push('/aviso/${listing.id}');
+                if (context.mounted) await catalog.refresh();
+              },
               onToggleSaved: () => toggleSaved(context, listing),
             );
           },

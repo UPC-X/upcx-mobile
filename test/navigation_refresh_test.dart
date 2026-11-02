@@ -1,0 +1,191 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:upcx_mobile/app.dart';
+import 'package:upcx_mobile/core/api/token_store.dart';
+import 'package:upcx_mobile/core/api/upcx_api.dart';
+import 'package:upcx_mobile/core/l10n/locale_controller.dart';
+import 'package:upcx_mobile/core/widgets/upcx_widgets.dart';
+
+import 'support/chat_fixtures.dart';
+import 'support/fixtures.dart';
+
+class _Language implements LocaleStore {
+  @override
+  Future<String?> read() async => 'es';
+  @override
+  Future<void> write(String language) async {}
+}
+
+Future<LocaleController> _open(
+  WidgetTester tester,
+  http.Response Function(http.Request) respond,
+) async {
+  tester.view.physicalSize = const Size(384, 832);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  final api = UpcxApi(
+    client: MockClient(
+      (request) async => request.url.path == '/api/auth/me'
+          ? jsonResponse({...profileJson, 'id': 'buyer-1'})
+          : respond(request),
+    ),
+  );
+  final tokens = MemoryTokenStore();
+  await tokens.write('synthetic-session');
+  final locales = LocaleController(store: _Language());
+  addTearDown(() async {
+    await tester.pumpWidget(const SizedBox());
+    locales.dispose();
+    currentLanguage = 'es';
+  });
+  await tester.pumpWidget(UpcxApp(api: api, tokens: tokens, locales: locales));
+  await tester.pumpAndSettle();
+  return locales;
+}
+
+Future<void> _tab(WidgetTester tester, String label) async {
+  await tester.tap(
+    find.descendant(of: find.byType(UpcxBottomBar), matching: find.text(label)),
+  );
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  testWidgets(
+    'returning to a chat keeps the draft without reopening the keyboard',
+    (tester) async {
+      await _open(tester, (request) {
+        final path = request.url.path;
+        if (path == '/api/conversations') {
+          return jsonResponse([summaryJson('conv-1')]);
+        }
+        if (path == '/api/conversations/conv-1') {
+          return jsonResponse(conversationJson());
+        }
+        if (path.endsWith('/messages')) return jsonResponse([]);
+        if (path == '/api/listings/list-1') {
+          return jsonResponse(listingJson('list-1'));
+        }
+        return shellResponse(request);
+      });
+      await _tab(tester, 'Chats');
+      await tester.tap(find.text('Libro de cálculo'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'Borrador conservado');
+      await tester.pump();
+      expect(tester.testTextInput.isVisible, isTrue);
+      await tester.tap(find.text('Libro de cálculo'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Volver'));
+      await tester.pumpAndSettle();
+      expect(
+        find.widgetWithText(TextField, 'Borrador conservado'),
+        findsOneWidget,
+      );
+      expect(tester.testTextInput.isVisible, isFalse);
+    },
+  );
+
+  testWidgets('revisiting tabs refreshes listings and chats immediately', (
+    tester,
+  ) async {
+    var fresh = false;
+    await _open(tester, (request) {
+      if (request.url.path.endsWith('/listings')) {
+        return jsonResponse([listingJson(fresh ? 'new' : 'old')]);
+      }
+      if (request.url.path.endsWith('/conversations')) {
+        return jsonResponse([
+          summaryJson(
+            'conv',
+            unread: fresh ? 1 : 0,
+            title: fresh ? 'Conversación actualizada' : 'Conversación anterior',
+          ),
+        ]);
+      }
+      return shellResponse(request);
+    });
+    expect(find.text('Título old'), findsOneWidget);
+    await _tab(tester, 'Chats');
+    expect(find.text('Conversación anterior'), findsOneWidget);
+    await _tab(tester, 'Perfil');
+    fresh = true;
+    await _tab(tester, 'Chats');
+    expect(find.text('Conversación actualizada'), findsOneWidget);
+    expect(find.text('Conversación anterior'), findsNothing);
+    await _tab(tester, 'Inicio');
+    expect(find.text('Título new'), findsOneWidget);
+    expect(find.text('Título old'), findsNothing);
+  });
+
+  testWidgets('returning from a detail refreshes the retained catalog', (
+    tester,
+  ) async {
+    var fresh = false;
+    await _open(tester, (request) {
+      if (request.url.path == '/api/listings') {
+        return jsonResponse([listingJson(fresh ? 'new' : 'old')]);
+      }
+      if (request.url.path == '/api/listings/old') {
+        return jsonResponse(listingJson('old'));
+      }
+      return shellResponse(request);
+    });
+    await tester.tap(find.text('Título old'));
+    await tester.pumpAndSettle();
+    fresh = true;
+    await tester.tap(find.byTooltip('Volver'));
+    await tester.pumpAndSettle();
+    expect(find.text('Título new'), findsOneWidget);
+    expect(find.text('Título old'), findsNothing);
+  });
+
+  testWidgets(
+    'all listing photos are reachable by swipe and accessible buttons',
+    (tester) async {
+      final semantics = tester.ensureSemantics();
+      await _open(tester, (request) {
+        if (request.url.path == '/api/listings') {
+          return jsonResponse([listingJson('gallery')]);
+        }
+        if (request.url.path == '/api/listings/gallery') {
+          return jsonResponse({
+            ...listingJson('gallery'),
+            'image_ids': ['first-photo', 'second-photo', 'third-photo'],
+          });
+        }
+        return shellResponse(request);
+      });
+      await tester.tap(find.text('Título gallery'));
+      await tester.pumpAndSettle();
+      expect(find.text('1/3'), findsOneWidget);
+      await tester.tap(find.byTooltip('Foto siguiente'));
+      await tester.pumpAndSettle();
+      expect(find.text('2/3'), findsOneWidget);
+      expect(find.bySemanticsLabel('Foto 2 de 3'), findsOneWidget);
+      await tester.drag(find.byType(PageView), const Offset(-300, 0));
+      await tester.pumpAndSettle();
+      expect(find.text('3/3'), findsOneWidget);
+      expect(find.byTooltip('Foto siguiente'), findsNothing);
+      await tester.tap(find.byTooltip('Foto anterior'));
+      await tester.pumpAndSettle();
+      expect(find.text('2/3'), findsOneWidget);
+      semantics.dispose();
+    },
+  );
+
+  testWidgets('the publish accessibility label follows language changes', (
+    tester,
+  ) async {
+    final locales = await _open(tester, shellResponse);
+    final semantics = tester.ensureSemantics();
+    expect(find.bySemanticsLabel('Publicar'), findsOneWidget);
+    await locales.setLanguage('en');
+    await tester.pumpAndSettle();
+    expect(find.bySemanticsLabel('Publish'), findsOneWidget);
+    expect(find.bySemanticsLabel('Publicar'), findsNothing);
+    semantics.dispose();
+  });
+}

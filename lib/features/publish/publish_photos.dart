@@ -9,8 +9,6 @@ import '../../core/theme/upcx_theme.dart';
 import '../../core/widgets/upcx_widgets.dart';
 import 'publish_draft.dart';
 
-const _tileSize = 104.0;
-
 /// Up to five photos; the first one is the cover shown in the catalog.
 class PublishPhotos extends StatelessWidget {
   const PublishPhotos({
@@ -34,20 +32,32 @@ class PublishPhotos extends StatelessWidget {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      Wrap(
-        spacing: 10,
-        runSpacing: 10,
-        children: [
-          for (var i = 0; i < photos.length; i++)
-            _PhotoTile(
-              slot: photos[i],
-              api: api,
-              cover: i == 0,
-              onRemove: () => onRemove(i),
-              onMakeCover: i == 0 ? null : () => onMakeCover(i),
-            ),
-          if (photos.length < maxPhotos) _AddTile(onTap: onAdd),
-        ],
+      LayoutBuilder(
+        builder: (context, constraints) {
+          final size = (constraints.maxWidth - 20) / 3;
+          return Wrap(
+            spacing: 10,
+            runSpacing: 10,
+            children: [
+              for (var i = 0; i < photos.length; i++)
+                SizedBox.square(
+                  dimension: size,
+                  child: _PhotoTile(
+                    slot: photos[i],
+                    api: api,
+                    cover: i == 0,
+                    onRemove: () => onRemove(i),
+                    onMakeCover: i == 0 ? null : () => onMakeCover(i),
+                  ),
+                ),
+              if (photos.length < maxPhotos)
+                SizedBox.square(
+                  dimension: size,
+                  child: _AddTile(onTap: onAdd),
+                ),
+            ],
+          );
+        },
       ),
       const SizedBox(height: 8),
       UiText(
@@ -85,47 +95,40 @@ class _PhotoTile extends StatelessWidget {
     final image = slot.imageId != null
         ? ListingPhoto(url: api.image(slot.imageId!))
         : Image.file(File(slot.path!), fit: BoxFit.cover);
-    return SizedBox(
-      width: _tileSize,
-      height: _tileSize,
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(upcxRadiusControl),
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            image,
-            Positioned(
-              top: 0,
-              right: 0,
-              child: IconButton(
-                tooltip: translate('Quitar foto'),
-                onPressed: onRemove,
-                style: IconButton.styleFrom(
-                  backgroundColor: Colors.white,
-                  fixedSize: const Size.square(30),
-                  minimumSize: const Size.square(30),
-                  padding: EdgeInsets.zero,
-                  iconSize: 16,
-                ),
-                icon: const Icon(Icons.close),
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(upcxRadiusControl),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          image,
+          Positioned(
+            top: 0,
+            right: 0,
+            child: IconButton(
+              tooltip: translate('Quitar foto'),
+              onPressed: onRemove,
+              style: IconButton.styleFrom(
+                backgroundColor: Colors.white,
+                fixedSize: const Size.square(30),
+                minimumSize: const Size.square(30),
+                padding: EdgeInsets.zero,
+                iconSize: 16,
               ),
+              icon: const Icon(Icons.close),
             ),
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              child: cover
-                  ? const _Band(label: 'Portada', color: upcxGranate)
-                  : InkWell(
-                      onTap: onMakeCover,
-                      child: const _Band(
-                        label: 'Hacer portada',
-                        color: upcxInk,
-                      ),
-                    ),
-            ),
-          ],
-        ),
+          ),
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            child: cover
+                ? const _Band(label: 'Portada', color: upcxGranate)
+                : InkWell(
+                    onTap: onMakeCover,
+                    child: const _Band(label: 'Hacer portada', color: upcxInk),
+                  ),
+          ),
+        ],
       ),
     );
   }
@@ -139,11 +142,12 @@ class _Band extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-    height: 26,
+    padding: const EdgeInsets.symmetric(vertical: 4),
     alignment: Alignment.center,
     color: color.withValues(alpha: 0.88),
     child: UiText(
       label,
+      textAlign: TextAlign.center,
       style: const TextStyle(
         color: Colors.white,
         fontSize: 12,
@@ -165,24 +169,20 @@ class _AddTile extends StatelessWidget {
     child: InkWell(
       borderRadius: BorderRadius.circular(upcxRadiusControl),
       onTap: onTap,
-      child: const SizedBox(
-        width: _tileSize,
-        height: _tileSize,
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(Icons.add_a_photo_outlined, color: upcxGranate, size: 24),
-            SizedBox(height: 4),
-            UiText(
-              'Agregar',
-              style: TextStyle(
-                color: upcxGranate,
-                fontWeight: FontWeight.w600,
-                fontSize: 12,
-              ),
+      child: const Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(Icons.add_a_photo_outlined, color: upcxGranate, size: 24),
+          SizedBox(height: 4),
+          UiText(
+            'Agregar',
+            style: TextStyle(
+              color: upcxGranate,
+              fontWeight: FontWeight.w600,
+              fontSize: 12,
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     ),
   );

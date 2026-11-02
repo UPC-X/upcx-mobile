@@ -120,6 +120,33 @@ class _ClosureScreenState extends State<ClosureScreen>
     }
   }
 
+  Future<void> _confirmDelivery(Deal deal) async {
+    FocusManager.instance.primaryFocus?.unfocus();
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const UiText('¿Confirmar la entrega?'),
+        content: const UiText(
+          'Confirma solo si la entrega ya ocurrió. Esta confirmación no se '
+          'puede deshacer. La operación se completará cuando ambos confirmen.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const UiText('Volver'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const UiText('Confirmar entrega'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true && mounted) {
+      await _run('/deal/confirm', {'dealId': deal.id});
+    }
+  }
+
   Future<void> _confirmNoShow(Deal deal, String name) async {
     final confirmed = await showDialog<bool>(
       context: context,
@@ -169,6 +196,7 @@ class _ClosureScreenState extends State<ClosureScreen>
   /// Opens a child screen and reads the thread again when it closes, since a
   /// past deal may have been reviewed there.
   void _open(String path) {
+    FocusManager.instance.primaryFocus?.unfocus();
     unawaited(
       context.push<void>('$_base$path').then((_) => _controller.refresh()),
     );
@@ -313,9 +341,7 @@ class _ClosureScreenState extends State<ClosureScreen>
           ),
         if (!previous && deal.isAgreed && !deal.confirmedBy(buyer: buyer))
           FilledButton(
-            onPressed: acting
-                ? null
-                : () => _run('/deal/confirm', {'dealId': deal.id}),
+            onPressed: acting ? null : () => _confirmDelivery(deal),
             child: const UiText('Confirmar entrega'),
           ),
         if (!previous && noShowFrom != null) ...[
@@ -402,6 +428,9 @@ class _ClosureScreenState extends State<ClosureScreen>
         children: [
           for (var star = 1; star <= 5; star++)
             IconButton(
+              alignment: Alignment.centerLeft,
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
               tooltip: translate(countLabel(star, 'estrella', 'estrellas')),
               onPressed: () => setState(() => _rating = star),
               icon: Icon(
@@ -459,9 +488,10 @@ class _StepRow extends StatelessWidget {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        UiText(label, style: const TextStyle(fontWeight: FontWeight.w600)),
         UiText(
-          '$label · ${formatDate(when)} ${formatClock(when)}',
-          style: const TextStyle(fontWeight: FontWeight.w600),
+          '${formatDate(when)} · ${formatClock(when)}',
+          style: const TextStyle(color: upcxMuted, fontSize: 12),
         ),
         if (reason != null && reason!.isNotEmpty)
           UiText(

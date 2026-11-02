@@ -111,6 +111,33 @@ final _cancelled = dealJson(
 final _completed = dealJson(id: 'd1', status: 'completed');
 
 void main() {
+  testWidgets('handover is sent only after an explicit confirmation', (
+    tester,
+  ) async {
+    final sent = await _show(
+      tester,
+      const ClosureScreen(conversationId: 'conv-1'),
+      (request) async => jsonResponse(conversationJson(deal: dealJson())),
+    );
+    await tester.tap(find.text('Confirmar entrega'));
+    await tester.pumpAndSettle();
+    expect(find.text('¿Confirmar la entrega?'), findsOneWidget);
+    expect(sent, isEmpty);
+    await tester.tap(_inDialog('Volver'));
+    await tester.pumpAndSettle();
+    expect(sent, isEmpty);
+    await tester.tap(find.text('Confirmar entrega'));
+    await tester.pumpAndSettle();
+    await tester.tap(_inDialog('Confirmar entrega'));
+    await tester.pumpAndSettle();
+    expect(sent, [
+      [
+        'POST /api/conversations/conv-1/deal/confirm',
+        {'dealId': 'deal-1'},
+      ],
+    ]);
+  });
+
   testWidgets(
     'closeout receives the other confirmation without leaving and pauses in background',
     (tester) async {

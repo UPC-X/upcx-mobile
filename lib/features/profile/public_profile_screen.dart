@@ -235,7 +235,9 @@ class _ProfileBody extends StatelessWidget {
                   value:
                       '${own ? profile.completedDealsCount : profile.salesCount}',
                   label: own
-                      ? 'Operaciones completadas'
+                      ? profile.completedDealsCount == 1
+                            ? 'Operación completada'
+                            : 'Operaciones completadas'
                       : profile.salesCount == 1
                       ? 'venta completada'
                       : 'ventas completadas',
@@ -246,7 +248,13 @@ class _ProfileBody extends StatelessWidget {
         ),
         if (own) ...[
           const SizedBox(height: 16),
-          UiText('${profile.positiveReviews} valoraciones positivas'),
+          UiText(
+            countLabel(
+              profile.positiveReviews,
+              'valoración positiva',
+              'valoraciones positivas',
+            ),
+          ),
           const SizedBox(height: 8),
           for (var stars = 5; stars >= 1; stars--)
             UiText('$stars ★: ${profile.ratingBreakdown['$stars'] ?? 0}'),

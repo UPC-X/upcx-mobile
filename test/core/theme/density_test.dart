@@ -452,8 +452,11 @@ void main() {
             expect(tester.takeException(), isNull, reason: 'tab $tab');
           }
 
+          await tester.ensureVisible(find.byType(ListingCard).first);
+          await tester.pumpAndSettle();
           await tester.tap(find.byType(ListingCard).first);
           await tester.pumpAndSettle();
+          expect(find.byType(PageView), findsOneWidget);
           expect(tester.takeException(), isNull);
         });
       }

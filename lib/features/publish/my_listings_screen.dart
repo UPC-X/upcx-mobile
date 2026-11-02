@@ -165,6 +165,7 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
               ),
               const SizedBox(height: 12),
               DropdownButtonFormField<String>(
+                borderRadius: BorderRadius.circular(upcxRadiusControl),
                 style: upcxFieldText,
                 initialValue: _status ?? 'all',
                 decoration: localizedInputDecoration(
@@ -339,87 +340,83 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
           ],
           if (active) ...[
             const SizedBox(height: 12),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
+            _actionRows([
+              _compact(
+                busy: busy,
+                label: 'Editar',
+                icon: Icons.edit_outlined,
+                onPressed: () async {
+                  await context.push('/aviso/${listing.id}/editar');
+                  unawaited(_load());
+                },
+              ),
+              // A continuous offer is never reserved nor sold.
+              if (listing.isAvailable && !listing.continuous)
                 _compact(
                   busy: busy,
-                  label: 'Editar',
-                  icon: Icons.edit_outlined,
+                  label: 'Reservar',
+                  icon: Icons.lock_outline,
                   onPressed: () async {
-                    await context.push('/aviso/${listing.id}/editar');
+                    await context.push('/aviso/${listing.id}/reservar');
                     unawaited(_load());
                   },
                 ),
-                // A continuous offer is never reserved nor sold.
-                if (listing.isAvailable && !listing.continuous)
-                  _compact(
-                    busy: busy,
-                    label: 'Reservar',
-                    icon: Icons.lock_outline,
-                    onPressed: () async {
-                      await context.push('/aviso/${listing.id}/reservar');
-                      unawaited(_load());
-                    },
+              _compact(
+                busy: busy,
+                label: listing.isPaused ? 'Reactivar' : 'Pausar',
+                icon: listing.isPaused
+                    ? Icons.play_arrow_outlined
+                    : Icons.pause,
+                onPressed: () => _apply(
+                  listing,
+                  () => _repo.setStatus(
+                    listing.id,
+                    listing.isPaused ? 'available' : 'paused',
                   ),
-                _compact(
-                  busy: busy,
-                  label: listing.isPaused ? 'Reactivar' : 'Pausar',
-                  icon: listing.isPaused
-                      ? Icons.play_arrow_outlined
-                      : Icons.pause,
-                  onPressed: () => _apply(
-                    listing,
-                    () => _repo.setStatus(
-                      listing.id,
-                      listing.isPaused ? 'available' : 'paused',
-                    ),
-                    listing.isPaused ? 'Aviso reactivado' : 'Aviso pausado',
-                  ),
+                  listing.isPaused ? 'Aviso reactivado' : 'Aviso pausado',
                 ),
-                if (!listing.continuous)
-                  _compact(
-                    busy: busy,
-                    label: 'Marcar vendido',
-                    icon: Icons.sell_outlined,
-                    onPressed: () async {
-                      final ok = await _confirm(
-                        title: '¿Marcar como vendido?',
-                        message: 'El aviso dejará de aceptar contactos. Podrás crear otro con sus datos y fotos.',
-                        action: 'Marcar vendido',
-                      );
-                      if (ok && mounted) {
-                        await _apply(
-                          listing,
-                          () => _repo.setStatus(listing.id, 'sold'),
-                          'Aviso marcado como vendido',
-                        );
-                      }
-                    },
-                  ),
+              ),
+              if (!listing.continuous)
                 _compact(
                   busy: busy,
-                  label: 'Retirar',
-                  icon: Icons.delete_outline,
-                  tone: upcxGranateDeep,
+                  label: 'Marcar vendido',
+                  icon: Icons.sell_outlined,
                   onPressed: () async {
                     final ok = await _confirm(
-                      title: '¿Retirar este aviso?',
-                      message: 'Dejará de verse en el catálogo. Podrás crear otro aviso con sus datos y fotos.',
-                      action: 'Retirar',
+                      title: '¿Marcar como vendido?',
+                      message: 'El aviso dejará de aceptar contactos. Podrás crear otro con sus datos y fotos.',
+                      action: 'Marcar vendido',
                     );
                     if (ok && mounted) {
                       await _apply(
                         listing,
-                        () => _repo.withdraw(listing.id),
-                        'Aviso retirado',
+                        () => _repo.setStatus(listing.id, 'sold'),
+                        'Aviso marcado como vendido',
                       );
                     }
                   },
                 ),
-              ],
-            ),
+              _compact(
+                busy: busy,
+                label: 'Retirar',
+                icon: Icons.delete_outline,
+                tone: upcxGranateDeep,
+                onPressed: () async {
+                  final ok = await _confirm(
+                    title: '¿Retirar este aviso?',
+                    message: 'Dejará de verse en el catálogo. Podrás crear otro aviso con sus datos y fotos.',
+                    action: 'Retirar',
+                  );
+                  if (ok && mounted) {
+                    await _apply(
+                      listing,
+                      () => _repo.withdraw(listing.id),
+                      'Aviso retirado',
+                    );
+                  }
+                },
+              ),
+            ]),
           ],
           if (listing.isSold || listing.isWithdrawn) ...[
             const SizedBox(height: 12),
@@ -443,17 +440,38 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
     required String label,
     required IconData icon,
     required VoidCallback onPressed,
-    Color tone = upcxGranate,
+    Color tone = upcxInk,
   }) => OutlinedButton.icon(
     onPressed: busy ? null : onPressed,
     icon: Icon(icon, size: 18),
     label: UiText(label),
     style: OutlinedButton.styleFrom(
       foregroundColor: tone,
-      side: BorderSide(color: tone.withValues(alpha: 0.4)),
-      minimumSize: const Size(0, 40),
-      padding: const EdgeInsets.symmetric(horizontal: 12),
+      side: BorderSide(color: tone == upcxInk ? upcxLine : tone),
+      minimumSize: const Size(0, 48),
+      padding: const EdgeInsets.symmetric(horizontal: 8),
       textStyle: Theme.of(context).textTheme.labelLarge?.copyWith(fontSize: 13),
     ),
+  );
+
+  Widget _actionRows(List<Widget> actions) => Column(
+    children: [
+      for (var i = 0; i < actions.length; i += 2) ...[
+        if (i > 0) const SizedBox(height: 8),
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(child: actions[i]),
+              const SizedBox(width: 8),
+              if (i + 1 < actions.length)
+                Expanded(child: actions[i + 1])
+              else
+                const Spacer(),
+            ],
+          ),
+        ),
+      ],
+    ],
   );
 }

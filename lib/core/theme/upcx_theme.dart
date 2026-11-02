@@ -31,7 +31,7 @@ const upcxRadiusChip = 10.0;
 const upcxRadiusBadge = 8.0;
 
 /// A dropdown's line is taller than a text field's; this evens out their height.
-const upcxDropdownPadding = EdgeInsets.symmetric(horizontal: 14, vertical: 12);
+const upcxDropdownPadding = EdgeInsets.symmetric(horizontal: 16, vertical: 12);
 
 /// For dropdowns, which would otherwise take the bold title style.
 const upcxFieldText = TextStyle(
@@ -132,6 +132,15 @@ ThemeData buildUpcxTheme() {
   const fieldIconBox = BoxConstraints(minWidth: 44, minHeight: 44);
   return base.copyWith(
     textTheme: text,
+    buttonTheme: base.buttonTheme.copyWith(alignedDropdown: true),
+    cardTheme: CardThemeData(
+      margin: const EdgeInsets.only(bottom: 8),
+      elevation: 0,
+      color: Colors.white,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(upcxRadiusCard),
+      ),
+    ),
     iconTheme: base.iconTheme.copyWith(size: 22),
     iconButtonTheme: IconButtonThemeData(
       style: IconButton.styleFrom(iconSize: 22),
@@ -228,6 +237,7 @@ ThemeData buildUpcxTheme() {
       space: 1,
     ),
     dialogTheme: DialogThemeData(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
       backgroundColor: Colors.white,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       titleTextStyle: displayStyle(size: 18),

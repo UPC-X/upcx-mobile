@@ -176,6 +176,7 @@ class _EvidenceScreenState extends State<EvidenceScreen>
     if (file == null || _amountError != null || _referenceError != null) {
       return;
     }
+    FocusManager.instance.primaryFocus?.unfocus();
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -187,11 +188,11 @@ class _EvidenceScreenState extends State<EvidenceScreen>
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const UiText('Seguir revisando'),
+            child: const UiText('Revisar'),
           ),
           FilledButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const UiText('Compartir evidencia'),
+            child: const UiText('Compartir'),
           ),
         ],
       ),
@@ -461,6 +462,7 @@ class _EvidenceScreenState extends State<EvidenceScreen>
         ),
         const SizedBox(height: 12),
         DropdownButtonFormField<String?>(
+          borderRadius: BorderRadius.circular(upcxRadiusControl),
           style: upcxFieldText,
           initialValue: _method,
           decoration: localizedInputDecoration(
