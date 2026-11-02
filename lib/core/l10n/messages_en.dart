@@ -735,5 +735,28 @@ const Map<String, String> englishMessages = {
   'Eliminar definitivamente': 'Delete for good',
   'Enviar otro código': 'Send another code',
   'Tu cuenta fue eliminada': 'Your account was deleted',
+  'Hola': 'Hi',
+  'Hola, {name}': 'Hi, {name}',
+  'Contactar a {name}': 'Contact {name}',
+  '{count} resultado': '{count} result',
+  '{count} resultados': '{count} results',
+  '{count} aviso': '{count} listing',
+  '{count} avisos': '{count} listings',
+  '{count} aviso activo': '{count} active listing',
+  '{count} avisos activos': '{count} active listings',
+  '{count} notificación': '{count} notification',
+  '{count} notificaciones': '{count} notifications',
+  '{count} reseña': '{count} review',
+  '{count} reseñas': '{count} reviews',
+  '{rating} · {count} reseña': '{rating} · {count} review',
+  '{rating} · {count} reseñas': '{rating} · {count} reviews',
+  'Actualiza tu número de cobro a 9 dígitos en tu perfil.':
+      'Update your payment number to 9 digits in your profile.',
+  'Ya hay una confirmación de entrega; el encuentro no puede cambiar.':
+      'A delivery was already confirmed; the meeting can no longer change.',
+  'Campus del aviso: {campus}': 'Listing campus: {campus}',
+  'Estás corrigiendo la evidencia del {date}. La anterior se conservará en el historial.': 'You are correcting the evidence from {date}. The previous one stays in the history.',
+  'Inasistencias declaradas por sus contrapartes: {count}':
+      'No-shows declared by their counterparts: {count}',
   'Cerramos tu sesión. Si quieres volver, puedes registrarte otra vez con tu correo.': 'We signed you out. If you want to come back, you can register again with your email.',
 };

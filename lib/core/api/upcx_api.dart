@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 class ApiException implements Exception {
@@ -82,6 +83,17 @@ class UpcxApi {
   String language = 'es-419';
   void Function()? onUnauthorized;
   void Function()? onTermsRequired;
+
+  /// Grows with every block or unblock, for the lists that hide blocked people.
+  final blockChanges = ValueNotifier<int>(0);
+
+  Future<void> setBlocked(String studentId, {required bool blocked}) async {
+    await call(
+      '/students/$studentId/block',
+      method: blocked ? 'POST' : 'DELETE',
+    );
+    blockChanges.value++;
+  }
 
   Map<String, String> get headers => {
     'X-UPCX-Client': 'mobile',

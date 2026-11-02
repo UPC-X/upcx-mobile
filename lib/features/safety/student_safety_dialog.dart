@@ -110,10 +110,7 @@ class _StudentSafetyDialogState extends State<StudentSafetyDialog> {
       _blockError = null;
     });
     try {
-      await context.read<UpcxApi>().call(
-        '/students/${widget.studentId}/block',
-        method: next ? 'POST' : 'DELETE',
-      );
+      await context.read<UpcxApi>().setBlocked(widget.studentId, blocked: next);
       widget.onBlockChanged(next);
       if (mounted) setState(() => _blocked = next);
     } catch (error) {

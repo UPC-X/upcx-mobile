@@ -13,6 +13,56 @@ import 'package:upcx_mobile/features/catalog/catalog_screen.dart';
 import '../../support/fixtures.dart';
 
 void main() {
+  testWidgets('a block or unblock reaches the catalog on screen', (
+    tester,
+  ) async {
+    var hidden = false;
+    final api = UpcxApi(
+      client: MockClient((request) async {
+        final path = request.url.path;
+        if (path.endsWith('/block')) {
+          hidden = request.method == 'POST';
+          return jsonResponse({});
+        }
+        if (path.endsWith('/meta')) return jsonResponse(metaJson);
+        return jsonResponse(hidden ? [] : [listingJson('uno')]);
+      }),
+    );
+    final session = SessionController(api: api, tokens: MemoryTokenStore());
+    final saved = SavedController(api);
+    final summary = SummaryController(api);
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          Provider.value(value: api),
+          ChangeNotifierProvider.value(value: session),
+          ChangeNotifierProvider.value(value: saved),
+          ChangeNotifierProvider.value(value: summary),
+        ],
+        child: MaterialApp(
+          theme: buildUpcxTheme(),
+          home: const Scaffold(body: CatalogScreen()),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Título uno'), findsOneWidget);
+
+    await api.setBlocked('seller-1', blocked: true);
+    await tester.pumpAndSettle();
+    expect(find.text('Título uno'), findsNothing);
+
+    await api.setBlocked('seller-1', blocked: false);
+    await tester.pumpAndSettle();
+    expect(find.text('Título uno'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox());
+    session.dispose();
+    saved.dispose();
+    summary.dispose();
+    api.close();
+  });
+
   testWidgets('empty inventory explains the state and offers a first listing', (
     tester,
   ) async {
