@@ -10,6 +10,7 @@ import 'package:provider/provider.dart';
 import '../../core/api/upcx_api.dart';
 import '../../core/format.dart';
 import '../../core/models/models.dart';
+import '../../core/router/tab_activity.dart';
 import '../../core/theme/upcx_theme.dart';
 import '../../core/widgets/upcx_segmented.dart';
 import '../../core/widgets/upcx_widgets.dart';
@@ -128,6 +129,7 @@ class _PublishScreenState extends State<PublishScreen> {
   String? _saveError;
   bool _saving = false;
   String? _savedId;
+  TabActivity? _tabs;
 
   bool get _editing => widget.editing != null;
 
@@ -141,10 +143,22 @@ class _PublishScreenState extends State<PublishScreen> {
           ? PublishDraft()
           : PublishDraft.fromListing((widget.editing ?? widget.copyFrom)!),
     );
+    _tabs = context.read<TabActivity?>();
+    _tabs?.addListener(_onTabVisit);
+  }
+
+  void _onTabVisit() {
+    if (_tabs?.index == 2 &&
+        _savedId != null &&
+        widget.editing == null &&
+        widget.copyFrom == null) {
+      _reset();
+    }
   }
 
   @override
   void dispose() {
+    _tabs?.removeListener(_onTabVisit);
     _title.dispose();
     _price.dispose();
     _description.dispose();
@@ -309,7 +323,7 @@ class _PublishScreenState extends State<PublishScreen> {
       _ => 'Así lo verán los estudiantes en el catálogo.',
     };
     return [
-      if (_editing && _step == 0)
+      if ((_editing || widget.copyFrom != null) && _step == 0)
         Align(
           alignment: Alignment.centerLeft,
           child: IconButton(
@@ -405,6 +419,7 @@ class _PublishScreenState extends State<PublishScreen> {
         const SizedBox(height: 12),
         const _Label('Categoría'),
         DropdownButtonFormField<String>(
+          borderRadius: BorderRadius.circular(upcxRadiusControl),
           style: upcxFieldText,
           initialValue: _draft.category,
           isExpanded: true,
@@ -424,6 +439,7 @@ class _PublishScreenState extends State<PublishScreen> {
           const SizedBox(height: 12),
           const _Label('Condición'),
           DropdownButtonFormField<String>(
+            borderRadius: BorderRadius.circular(upcxRadiusControl),
             style: upcxFieldText,
             initialValue: _draft.condition,
             isExpanded: true,
@@ -443,6 +459,7 @@ class _PublishScreenState extends State<PublishScreen> {
         const SizedBox(height: 12),
         const _Label('Campus de entrega'),
         DropdownButtonFormField<String>(
+          borderRadius: BorderRadius.circular(upcxRadiusControl),
           style: upcxFieldText,
           initialValue: _draft.campus,
           isExpanded: true,

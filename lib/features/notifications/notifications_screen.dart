@@ -140,6 +140,10 @@ class _NotificationsViewState extends State<_NotificationsView>
                   ),
                 ),
                 TextButton(
+                  style: TextButton.styleFrom(
+                    padding: EdgeInsets.zero,
+                    alignment: Alignment.centerRight,
+                  ),
                   onPressed: unread == 0 || controller.marking
                       ? null
                       : () => _markRead(),

@@ -18,6 +18,7 @@ class CatalogController extends ChangeNotifier {
   bool loadingMore = false;
   String? error;
   int _generation = 0;
+  bool _refreshing = false;
 
   List<Listing> get items => List.unmodifiable(_items);
 
@@ -28,10 +29,59 @@ class CatalogController extends ChangeNotifier {
   }
 
   Future<void> loadMore() {
-    if (loading || loadingMore || !hasMore) {
+    if (loading || loadingMore || _refreshing || !hasMore) {
       return Future.value();
     }
     return _fetch(reset: false);
+  }
+
+  /// Replaces the visible pages without clearing them or moving the scroll.
+  /// The API accepts at most 100 rows per request, even for a long catalog.
+  Future<void> refresh() async {
+    if (loading || loadingMore || _refreshing) return;
+    _refreshing = true;
+    final generation = ++_generation;
+    final target = _items.length > pageSize ? _items.length : pageSize;
+    final fresh = <Listing>[];
+    var freshTotal = total;
+    try {
+      do {
+        final remaining = target - fresh.length;
+        final response = await api.send(
+          '/listings',
+          query: filters.toQuery(
+            limit: remaining.clamp(1, 100),
+            offset: fresh.length,
+          ),
+        );
+        if (generation != _generation) return;
+        final page = [
+          for (final item in response.data as List)
+            Listing.fromJson(Map<String, dynamic>.from(item as Map)),
+        ];
+        fresh.addAll(page);
+        freshTotal =
+            int.tryParse(response.header('X-Total-Count') ?? '') ??
+            fresh.length;
+        if (page.isEmpty) break;
+      } while (fresh.length < target && fresh.length < freshTotal);
+      _items
+        ..clear()
+        ..addAll(fresh);
+      total = freshTotal;
+      error = null;
+    } catch (_) {
+      // A temporary failure leaves the last successful catalog available.
+    } finally {
+      _refreshing = false;
+      if (generation == _generation) notifyListeners();
+    }
+  }
+
+  @override
+  void dispose() {
+    _generation++;
+    super.dispose();
   }
 
   Future<void> applyFilters(CatalogFilters next) {

@@ -103,7 +103,6 @@ class _DetailView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final api = context.read<UpcxApi>();
     final isSaved = context.select<SavedController, bool>(
       (saved) => saved.isSaved(listing.id, fallback: listing.isFavorite),
     );
@@ -121,9 +120,9 @@ class _DetailView extends StatelessWidget {
                 ListView(
                   padding: EdgeInsets.zero,
                   children: [
-                    AspectRatio(
-                      aspectRatio: 3 / 2,
-                      child: ListingPhoto(url: api.image(listing.imageId)),
+                    _ListingGallery(
+                      key: ValueKey(listing.id),
+                      listing: listing,
                     ),
                     Padding(
                       padding: const EdgeInsets.fromLTRB(
@@ -163,6 +162,102 @@ class _DetailView extends StatelessWidget {
         ),
         _BottomBar(listing: listing, isMine: isMine),
       ],
+    );
+  }
+}
+
+class _ListingGallery extends StatefulWidget {
+  const _ListingGallery({super.key, required this.listing});
+
+  final Listing listing;
+
+  @override
+  State<_ListingGallery> createState() => _ListingGalleryState();
+}
+
+class _ListingGalleryState extends State<_ListingGallery> {
+  final _pages = PageController();
+  int _current = 0;
+
+  @override
+  void dispose() {
+    _pages.dispose();
+    super.dispose();
+  }
+
+  void _move(int page) => unawaited(
+    _pages.animateToPage(
+      page,
+      duration: const Duration(milliseconds: 200),
+      curve: Curves.easeOut,
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final api = context.read<UpcxApi>();
+    final ids = widget.listing.imageIds.isEmpty
+        ? [widget.listing.imageId]
+        : widget.listing.imageIds;
+    return AspectRatio(
+      aspectRatio: 3 / 2,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          PageView.builder(
+            controller: _pages,
+            itemCount: ids.length,
+            onPageChanged: (page) => setState(() => _current = page),
+            itemBuilder: (context, index) => Semantics(
+              image: true,
+              label: translate('Foto ${index + 1} de ${ids.length}'),
+              child: ListingPhoto(url: api.image(ids[index])),
+            ),
+          ),
+          if (ids.length > 1)
+            Positioned(
+              left: 4,
+              right: 4,
+              bottom: 4,
+              child: Row(
+                children: [
+                  if (_current > 0)
+                    _RoundButton(
+                      icon: Icons.chevron_left,
+                      tooltip: translate('Foto anterior'),
+                      onPressed: () => _move(_current - 1),
+                    )
+                  else
+                    const SizedBox.square(dimension: 48),
+                  const Spacer(),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: upcxInk.withValues(alpha: 0.75),
+                      borderRadius: BorderRadius.circular(upcxRadiusBadge),
+                    ),
+                    child: Text(
+                      '${_current + 1}/${ids.length}',
+                      style: const TextStyle(color: Colors.white, fontSize: 12),
+                    ),
+                  ),
+                  const Spacer(),
+                  if (_current < ids.length - 1)
+                    _RoundButton(
+                      icon: Icons.chevron_right,
+                      tooltip: translate('Foto siguiente'),
+                      onPressed: () => _move(_current + 1),
+                    )
+                  else
+                    const SizedBox.square(dimension: 48),
+                ],
+              ),
+            ),
+        ],
+      ),
     );
   }
 }
@@ -464,6 +559,7 @@ class _ReportDialogState extends State<_ReportDialog> {
       mainAxisSize: MainAxisSize.min,
       children: [
         DropdownButtonFormField<String>(
+          borderRadius: BorderRadius.circular(upcxRadiusControl),
           style: upcxFieldText,
           initialValue: _reason,
           decoration: localizedInputDecoration(

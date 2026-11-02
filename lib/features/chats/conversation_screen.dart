@@ -172,12 +172,17 @@ class _ConversationScreenState extends State<ConversationScreen>
 
   /// Opens a child screen and refreshes the thread when it closes.
   void _open(String path) {
-    unawaited(
-      context.push<void>('$_base$path').then((_) => _controller.refresh()),
-    );
+    unawaited(_push('$_base$path'));
+  }
+
+  Future<void> _push(String path) async {
+    FocusManager.instance.primaryFocus?.unfocus();
+    await context.push<void>(path);
+    if (mounted) await _controller.refresh();
   }
 
   void _openSafety(ConversationDetail detail, {String? messageId}) {
+    FocusManager.instance.primaryFocus?.unfocus();
     final me = _controller.myId;
     unawaited(
       showStudentSafety(
@@ -216,7 +221,7 @@ class _ConversationScreenState extends State<ConversationScreen>
               onSafety: detail == null ? null : () => _openSafety(detail),
               onProfile: detail == null
                   ? null
-                  : () => context.push(
+                  : () => _push(
                       '/estudiantes/${detail.isBuyer(_controller.myId) ? detail.sellerId : detail.buyerId}',
                     ),
             ),
@@ -260,7 +265,7 @@ class _ConversationScreenState extends State<ConversationScreen>
           price: detail.price,
           campus: detail.campus,
           imageUrl: _imageUrl,
-          onTap: () => context.push('/aviso/${detail.listingId}'),
+          onTap: () => _push('/aviso/${detail.listingId}'),
         ),
         const CampusNotice(),
         if (messages.isEmpty)
@@ -424,7 +429,7 @@ class _ConversationScreenState extends State<ConversationScreen>
       children: [
         Row(
           children: [
-            if (!awaitingAcceptance) ...[
+            if (!awaitingAcceptance && (open || canAgree)) ...[
               Expanded(
                 child: OutlinedButton.icon(
                   style: compact,
@@ -454,7 +459,7 @@ class _ConversationScreenState extends State<ConversationScreen>
                     ? null
                     : () async {
                         if (!validPaymentPhone(phone)) {
-                          await context.push('/perfil/editar');
+                          await _push('/perfil/editar');
                           return;
                         }
                         final error = await _controller.sharePaymentPhone(

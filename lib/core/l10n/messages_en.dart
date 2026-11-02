@@ -1,6 +1,14 @@
 /// Interface copy only. Values entered by students never pass through this map.
 /// Braced values are interpolation slots resolved by the localization layer.
 const Map<String, String> englishMessages = {
+  '¿Confirmar la entrega?': 'Confirm the handover?',
+  'Confirma solo si la entrega ya ocurrió. Esta confirmación no se puede deshacer. La operación se completará cuando ambos confirmen.': 'Confirm only after the handover has taken place. This confirmation cannot be undone. The transaction will be completed once both people confirm.',
+  'Revisar': 'Review',
+  'Foto {number} de {total}': 'Photo {number} of {total}',
+  'Foto anterior': 'Previous photo',
+  'Foto siguiente': 'Next photo',
+  'Operación completada': 'Completed transaction',
+  '{count} valoración positiva': '{count} positive rating',
   'El servidor tardó demasiado en responder. Revisa si la operación se completó antes de reintentar.': 'The server took too long to respond. Check whether the operation completed before trying again.',
   'Todavía no hay avisos disponibles': 'There are no available listings yet',
   'Puedes publicar un aviso para que otros estudiantes lo encuentren.':

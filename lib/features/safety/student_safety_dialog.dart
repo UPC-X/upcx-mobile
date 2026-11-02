@@ -151,6 +151,7 @@ class _StudentSafetyDialogState extends State<StudentSafetyDialog> {
             ],
             const SizedBox(height: 12),
             DropdownButtonFormField<String>(
+              borderRadius: BorderRadius.circular(upcxRadiusControl),
               style: upcxFieldText,
               initialValue: _reason,
               isExpanded: true,

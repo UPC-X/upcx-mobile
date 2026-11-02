@@ -35,35 +35,38 @@ class UpcxBottomBar extends StatelessWidget {
   static const _tabChrome = 44.0;
 
   @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, constraints) => DecoratedBox(
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        border: Border(top: BorderSide(color: upcxLine)),
-      ),
-      child: SafeArea(
-        top: false,
-        child: SizedBox(
-          height: _barHeight(context, constraints.maxWidth),
-          child: Row(
-            children: [
-              _tab(0, Icons.home_outlined, Icons.home, 'Inicio'),
-              _tab(1, Icons.favorite_border, Icons.favorite, 'Guardados'),
-              _publish(),
-              _tab(
-                3,
-                Icons.chat_bubble_outline,
-                Icons.chat_bubble,
-                'Chats',
-                badge: chatBadge,
-              ),
-              _tab(4, Icons.person_outline, Icons.person, 'Perfil'),
-            ],
+  Widget build(BuildContext context) {
+    Localizations.localeOf(context);
+    return LayoutBuilder(
+      builder: (context, constraints) => DecoratedBox(
+        decoration: const BoxDecoration(
+          color: Colors.white,
+          border: Border(top: BorderSide(color: upcxLine)),
+        ),
+        child: SafeArea(
+          top: false,
+          child: SizedBox(
+            height: _barHeight(context, constraints.maxWidth),
+            child: Row(
+              children: [
+                _tab(0, Icons.home_outlined, Icons.home, 'Inicio'),
+                _tab(1, Icons.favorite_border, Icons.favorite, 'Guardados'),
+                _publish(),
+                _tab(
+                  3,
+                  Icons.chat_bubble_outline,
+                  Icons.chat_bubble,
+                  'Chats',
+                  badge: chatBadge,
+                ),
+                _tab(4, Icons.person_outline, Icons.person, 'Perfil'),
+              ],
+            ),
           ),
         ),
       ),
-    ),
-  );
+    );
+  }
 
   double _barHeight(BuildContext context, double width) {
     var labelHeight = 0.0;
@@ -113,7 +116,7 @@ class UpcxBottomBar extends StatelessWidget {
                   if (badge > 0)
                     Positioned(
                       right: -10,
-                      top: -4,
+                      top: -2,
                       child: Container(
                         padding: const EdgeInsets.symmetric(
                           horizontal: 5,
@@ -121,6 +124,7 @@ class UpcxBottomBar extends StatelessWidget {
                         ),
                         decoration: BoxDecoration(
                           color: upcxGranate,
+                          border: Border.all(color: Colors.white, width: 1.5),
                           borderRadius: BorderRadius.circular(10),
                         ),
                         child: UiText(

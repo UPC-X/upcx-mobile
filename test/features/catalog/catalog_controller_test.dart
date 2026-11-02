@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -10,6 +11,96 @@ import 'package:upcx_mobile/features/catalog/catalog_filters.dart';
 import '../../support/fixtures.dart';
 
 void main() {
+  test(
+    'quiet refresh preserves all visible pages within the API limit',
+    () async {
+      var fresh = false;
+      final refreshSizes = <int>[];
+      final api = UpcxApi(
+        client: MockClient((request) async {
+          if (request.url.path.endsWith('/meta')) return jsonResponse(metaJson);
+          final limit = int.parse(request.url.queryParameters['limit']!);
+          final offset = int.parse(request.url.queryParameters['offset']!);
+          if (fresh) refreshSizes.add(limit);
+          return http.Response(
+            jsonEncode([
+              for (var i = offset; i < offset + limit && i < 125; i++)
+                listingJson('${fresh ? 'new' : 'old'}-$i'),
+            ]),
+            200,
+            headers: {'X-Total-Count': '125'},
+          );
+        }),
+      );
+      final catalog = CatalogController(api: api);
+      addTearDown(catalog.dispose);
+      addTearDown(api.close);
+      await catalog.load();
+      for (var i = 0; i < 5; i++) {
+        await catalog.loadMore();
+      }
+      fresh = true;
+      await catalog.refresh();
+      expect(catalog.items, hasLength(120));
+      expect(catalog.items.first.id, 'new-0');
+      expect(refreshSizes, [100, 20]);
+      expect(catalog.total, 125);
+      await catalog.loadMore();
+      expect(catalog.items.last.id, 'new-124');
+    },
+  );
+
+  test('quiet refresh keeps the last catalog on a failed connection', () async {
+    final response = Completer<http.Response>();
+    var refreshing = false;
+    final api = UpcxApi(
+      client: MockClient((request) async {
+        if (request.url.path.endsWith('/meta')) return jsonResponse(metaJson);
+        return refreshing
+            ? response.future
+            : jsonResponse([listingJson('old')]);
+      }),
+    );
+    final catalog = CatalogController(api: api);
+    addTearDown(catalog.dispose);
+    addTearDown(api.close);
+    await catalog.load();
+    refreshing = true;
+    final pending = catalog.refresh();
+    expect(catalog.loading, isFalse);
+    expect(catalog.items.single.id, 'old');
+    response.complete(jsonResponse({'message': 'Sin conexión'}, 503));
+    await pending;
+    expect(catalog.items.single.id, 'old');
+    expect(catalog.error, isNull);
+  });
+
+  test('an older refresh cannot overwrite a new filter selection', () async {
+    final response = Completer<http.Response>();
+    var refreshing = false;
+    final api = UpcxApi(
+      client: MockClient((request) async {
+        if (request.url.path.endsWith('/meta')) return jsonResponse(metaJson);
+        if (request.url.queryParameters['q'] == 'libro') {
+          return jsonResponse([listingJson('filtered')]);
+        }
+        return refreshing
+            ? response.future
+            : jsonResponse([listingJson('old')]);
+      }),
+    );
+    final catalog = CatalogController(api: api);
+    addTearDown(catalog.dispose);
+    addTearDown(api.close);
+    await catalog.load();
+    refreshing = true;
+    final pending = catalog.refresh();
+    await catalog.applyFilters(const CatalogFilters(query: 'libro'));
+    response.complete(jsonResponse([listingJson('stale')]));
+    await pending;
+    expect(catalog.items.single.id, 'filtered');
+  });
+
   test('CatalogFilters only sends the choices that are set', () {
     expect(const CatalogFilters().toQuery(limit: 20, offset: 0), {
       'sort': 'recent',

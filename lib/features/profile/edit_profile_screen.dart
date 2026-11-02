@@ -99,6 +99,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                   snapshot.data?.campuses ??
                   (_campus == null ? <String>[] : [_campus!]);
               return DropdownButtonFormField<String>(
+                borderRadius: BorderRadius.circular(upcxRadiusControl),
                 style: upcxFieldText,
                 initialValue: _campus,
                 decoration: localizedInputDecoration(
