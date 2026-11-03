@@ -297,7 +297,9 @@ class _PublishScreenState extends State<PublishScreen> {
                   title: 'No pudimos cargar el formulario',
                   message: userMessage(snapshot.error!),
                   actionLabel: 'Reintentar',
-                  onAction: () => setState(() => _meta = _repo.meta()),
+                  onAction: () => setState(() {
+                    _meta = _repo.meta();
+                  }),
                 );
               }
               final meta = snapshot.data;

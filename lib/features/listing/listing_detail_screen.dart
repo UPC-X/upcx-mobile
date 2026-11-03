@@ -58,11 +58,17 @@ class _ListingDetailScreenState extends State<ListingDetailScreen> {
   Future<void> _open(String path) async {
     await context.push<void>(path);
     if (!mounted) return;
+    final Listing fresh;
     try {
-      final fresh = await _fetch();
-      if (mounted) setState(() => _listing = Future.value(fresh));
+      fresh = await _fetch();
     } catch (_) {
       // A temporary failure leaves what is on screen.
+      return;
+    }
+    if (mounted) {
+      setState(() {
+        _listing = Future.value(fresh);
+      });
     }
   }
 

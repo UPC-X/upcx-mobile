@@ -96,34 +96,36 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
     appBar: AppBar(
       title: UiText(widget.own ? 'Mi reputación' : 'Perfil del estudiante'),
     ),
-    body: FutureBuilder<PublicProfile>(
-      future: _profile,
-      builder: (context, snapshot) {
-        if (snapshot.hasError) {
-          return Center(
-            child: StateMessage(
-              icon: Icons.person_off_outlined,
-              title: 'No pudimos abrir este perfil',
-              message: userMessage(snapshot.error!),
-              actionLabel: 'Reintentar',
-              onAction: _retry,
-            ),
+    body: SafeArea(
+      child: FutureBuilder<PublicProfile>(
+        future: _profile,
+        builder: (context, snapshot) {
+          if (snapshot.hasError) {
+            return Center(
+              child: StateMessage(
+                icon: Icons.person_off_outlined,
+                title: 'No pudimos abrir este perfil',
+                message: userMessage(snapshot.error!),
+                actionLabel: 'Reintentar',
+                onAction: _retry,
+              ),
+            );
+          }
+          final profile = snapshot.data;
+          if (profile == null) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          return _ProfileBody(
+            profile: profile,
+            own: widget.own,
+            reviews: [...profile.reviews, ..._extra],
+            loadingMore: _loadingMore,
+            moreError: _moreError,
+            onMore: () => _loadMore(profile),
+            onSafety: _isSelf ? null : () => _openSafety(profile),
           );
-        }
-        final profile = snapshot.data;
-        if (profile == null) {
-          return const Center(child: CircularProgressIndicator());
-        }
-        return _ProfileBody(
-          profile: profile,
-          own: widget.own,
-          reviews: [...profile.reviews, ..._extra],
-          loadingMore: _loadingMore,
-          moreError: _moreError,
-          onMore: () => _loadMore(profile),
-          onSafety: _isSelf ? null : () => _openSafety(profile),
-        );
-      },
+        },
+      ),
     ),
   );
 }

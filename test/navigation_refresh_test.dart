@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -21,7 +23,7 @@ class _Language implements LocaleStore {
 
 Future<LocaleController> _open(
   WidgetTester tester,
-  http.Response Function(http.Request) respond,
+  FutureOr<http.Response> Function(http.Request) respond,
 ) async {
   tester.view.physicalSize = const Size(384, 832);
   tester.view.devicePixelRatio = 1;
@@ -125,8 +127,9 @@ void main() {
   group('a listing read again after its chat', () {
     Future<void> openChat(
       WidgetTester tester,
-      http.Response Function() listing,
-    ) async {
+      FutureOr<http.Response> Function() listing, {
+      bool throughClosure = false,
+    }) async {
       var reads = 0;
       await _open(tester, (request) {
         final path = request.url.path;
@@ -140,7 +143,9 @@ void main() {
           return jsonResponse({'id': 'conv-1'});
         }
         if (path == '/api/conversations/conv-1') {
-          return jsonResponse(conversationJson());
+          return jsonResponse(
+            conversationJson(deal: throughClosure ? dealJson() : null),
+          );
         }
         if (path.endsWith('/messages')) return jsonResponse([]);
         if (path == '/api/listings/list-1') {
@@ -152,6 +157,12 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Contactar a Ana'));
       await tester.pumpAndSettle();
+      if (throughClosure) {
+        await tester.tap(find.text('Gestionar cierre'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byTooltip('Volver'));
+        await tester.pumpAndSettle();
+      }
       await tester.tap(find.byTooltip('Volver'));
       await tester.pumpAndSettle();
     }
@@ -161,6 +172,34 @@ void main() {
         tester,
         () => jsonResponse({...listingJson('old'), 'status': 'sold'}),
       );
+      expect(find.text('Este aviso ya fue vendido.'), findsOneWidget);
+      expect(find.text('Contactar a Ana'), findsNothing);
+    });
+
+    testWidgets('also after going through the closure of the deal', (
+      tester,
+    ) async {
+      await openChat(
+        tester,
+        () => jsonResponse({...listingJson('old'), 'status': 'sold'}),
+        throughClosure: true,
+      );
+      expect(find.text('Este aviso ya fue vendido.'), findsOneWidget);
+      expect(find.text('Contactar a Ana'), findsNothing);
+    });
+
+    testWidgets('even when the answer arrives once the screen is still', (
+      tester,
+    ) async {
+      // A real network answers after the transition ended, so nothing but
+      // this read can rebuild the screen.
+      final answer = Completer<http.Response>();
+      await openChat(tester, () => answer.future);
+      expect(find.text('Contactar a Ana'), findsOneWidget);
+
+      answer.complete(jsonResponse({...listingJson('old'), 'status': 'sold'}));
+      await tester.pumpAndSettle();
+
       expect(find.text('Este aviso ya fue vendido.'), findsOneWidget);
       expect(find.text('Contactar a Ana'), findsNothing);
     });

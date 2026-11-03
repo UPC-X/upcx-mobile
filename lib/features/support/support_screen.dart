@@ -93,56 +93,58 @@ class _SupportScreenState extends State<SupportScreen> {
     final receiptId = _receiptId;
     return Scaffold(
       appBar: AppBar(title: const UiText('Soporte')),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(upcxGutter, 12, upcxGutter, 24),
-        children: [
-          UiText('Estamos para ayudarte.', style: displayStyle()),
-          const SizedBox(height: 8),
-          const UiText(
-            'No incluyas contraseñas, códigos ni datos financieros.',
-            style: TextStyle(color: upcxMuted, height: 1.4),
-          ),
-          const SizedBox(height: 16),
-          if (receiptId != null)
-            UiText(
-              'Consulta recibida. Tu número es $receiptId y el estado es ${supportStatusLabel(_status ?? 'open')}.',
-              style: const TextStyle(height: 1.4),
-            )
-          else ...[
-            TextField(
-              controller: _subject,
-              maxLength: supportSubjectLimit,
-              textInputAction: TextInputAction.next,
-              decoration: localizedInputDecoration(
-                context,
-                labelText: 'Asunto',
-                errorText: _subjectError,
-              ),
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(upcxGutter, 12, upcxGutter, 24),
+          children: [
+            UiText('Estamos para ayudarte.', style: displayStyle()),
+            const SizedBox(height: 8),
+            const UiText(
+              'No incluyas contraseñas, códigos ni datos financieros.',
+              style: TextStyle(color: upcxMuted, height: 1.4),
             ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: _body,
-              maxLength: supportBodyLimit,
-              minLines: 5,
-              maxLines: 8,
-              decoration: localizedInputDecoration(
-                context,
-                labelText: 'Mensaje',
-                alignLabelWithHint: true,
-                errorText: _bodyError,
-              ),
-            ),
-            if (_failure != null) ...[
-              const SizedBox(height: 12),
-              UiText(_failure!, style: const TextStyle(color: upcxGranate)),
-            ],
             const SizedBox(height: 16),
-            FilledButton(
-              onPressed: _sending ? null : _send,
-              child: UiText(_sending ? 'Enviando…' : 'Enviar consulta'),
-            ),
+            if (receiptId != null)
+              UiText(
+                'Consulta recibida. Tu número es $receiptId y el estado es ${supportStatusLabel(_status ?? 'open')}.',
+                style: const TextStyle(height: 1.4),
+              )
+            else ...[
+              TextField(
+                controller: _subject,
+                maxLength: supportSubjectLimit,
+                textInputAction: TextInputAction.next,
+                decoration: localizedInputDecoration(
+                  context,
+                  labelText: 'Asunto',
+                  errorText: _subjectError,
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _body,
+                maxLength: supportBodyLimit,
+                minLines: 5,
+                maxLines: 8,
+                decoration: localizedInputDecoration(
+                  context,
+                  labelText: 'Mensaje',
+                  alignLabelWithHint: true,
+                  errorText: _bodyError,
+                ),
+              ),
+              if (_failure != null) ...[
+                const SizedBox(height: 12),
+                UiText(_failure!, style: const TextStyle(color: upcxGranate)),
+              ],
+              const SizedBox(height: 16),
+              FilledButton(
+                onPressed: _sending ? null : _send,
+                child: UiText(_sending ? 'Enviando…' : 'Enviar consulta'),
+              ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }

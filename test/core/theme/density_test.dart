@@ -1,9 +1,11 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:provider/provider.dart';
@@ -74,6 +76,18 @@ http.Response _answer(http.Request request) {
   }
   if (path.startsWith('/api/listings/')) {
     return jsonResponse(listingJson(path.split('/').last));
+  }
+  if (path.startsWith('/api/students/')) {
+    return jsonResponse({
+      'id': 'user-1',
+      'name': 'Perfil',
+      'rating': 4.5,
+      'review_count': 0,
+      'sales_count': 1,
+      'completed_deals_count': 1,
+      'rating_breakdown': {'5': 0},
+      'reviews': [],
+    });
   }
   return shellResponse(request);
 }
@@ -175,6 +189,32 @@ void main() {
   });
 
   group('on a phone of 384 by 832', () {
+    for (final route in const [
+      '/notificaciones',
+      '/perfil/bloqueos',
+      '/perfil/editar',
+      '/historial',
+      '/reputacion',
+      '/soporte',
+      '/soporte/historial',
+    ]) {
+      testWidgets('$route ends above the system bar', (tester) async {
+        _usePhone(tester, _phone);
+        await _openApp(tester);
+        unawaited(
+          GoRouter.of(tester.element(find.byType(UpcxBottomBar)))
+              .push<void>(route),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byType(UpcxBottomBar), findsNothing);
+        expect(
+          tester.getBottomLeft(find.byType(Scrollable).first).dy,
+          lessThanOrEqualTo(_phone.height - _navigationBar),
+        );
+      });
+    }
+
     testWidgets('access fits entirely without scrolling', (tester) async {
       _usePhone(tester, _phone);
       await _openApp(tester, signedIn: false);
