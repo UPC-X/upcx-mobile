@@ -1,0 +1,152 @@
+{
+  "schema": 1,
+  "synthetic": true,
+  "build": "lib/main.dart, profile, perf flavor, arm64",
+  "device": {
+    "model": "SM-S938B",
+    "android_version": 16,
+    "architecture": "arm64"
+  },
+  "measured_on": "2026-11-03",
+  "source_state": "feature/mobile-efficiency, before integration into develop",
+  "runs_per_case": 5,
+  "unit": "milliseconds; since_intent_ms counts from just before the am start intent",
+  "cases": {
+    "api_up": {
+      "android_total_ms": {
+        "median": 295,
+        "min": 278,
+        "max": 300
+      },
+      "android_wait_ms": {
+        "median": 296,
+        "min": 279,
+        "max": 305
+      },
+      "first_frame.dart_ms": {
+        "median": 3,
+        "min": 3,
+        "max": 4,
+        "n": 5
+      },
+      "first_frame.since_intent_ms": {
+        "median": 232,
+        "min": 229,
+        "max": 235,
+        "n": 5
+      },
+      "catalog_cached_content.dart_ms": {
+        "median": 108,
+        "min": 92,
+        "max": 120,
+        "n": 5
+      },
+      "catalog_cached_content.since_intent_ms": {
+        "median": 338,
+        "min": 323,
+        "max": 346,
+        "n": 5
+      },
+      "catalog_network_content.dart_ms": {
+        "median": 138,
+        "min": 131,
+        "max": 156,
+        "n": 5
+      },
+      "catalog_network_content.since_intent_ms": {
+        "median": 369,
+        "min": 360,
+        "max": 384,
+        "n": 5
+      }
+    },
+    "http503": {
+      "android_total_ms": {
+        "median": 253,
+        "min": 249,
+        "max": 267
+      },
+      "android_wait_ms": {
+        "median": 256,
+        "min": 251,
+        "max": 269
+      },
+      "first_frame.dart_ms": {
+        "median": 3,
+        "min": 3,
+        "max": 4,
+        "n": 5
+      },
+      "first_frame.since_intent_ms": {
+        "median": 230,
+        "min": 225,
+        "max": 237,
+        "n": 5
+      },
+      "catalog_cached_content.dart_ms": {
+        "median": 74,
+        "min": 65,
+        "max": 75,
+        "n": 5
+      },
+      "catalog_cached_content.since_intent_ms": {
+        "median": 299,
+        "min": 297,
+        "max": 302,
+        "n": 5
+      }
+    },
+    "unreachable": {
+      "android_total_ms": {
+        "median": 254,
+        "min": 251,
+        "max": 258
+      },
+      "android_wait_ms": {
+        "median": 256,
+        "min": 252,
+        "max": 261
+      },
+      "first_frame.dart_ms": {
+        "median": 23,
+        "min": 21,
+        "max": 24,
+        "n": 5
+      },
+      "first_frame.since_intent_ms": {
+        "median": 247,
+        "min": 246,
+        "max": 251,
+        "n": 5
+      },
+      "catalog_cached_content.dart_ms": {
+        "median": 74,
+        "min": 73,
+        "max": 76,
+        "n": 5
+      },
+      "catalog_cached_content.since_intent_ms": {
+        "median": 301,
+        "min": 296,
+        "max": 303,
+        "n": 5
+      }
+    }
+  },
+  "case_notes": {
+    "api_up": "Isolated local API over ADB reverse",
+    "http503": "Local proxy answers HTTP 503; not a real Render sleep",
+    "unreachable": "Connection refused on a local port; not airplane mode"
+  },
+  "mark_notes": {
+    "first_frame": "First Flutter frame",
+    "catalog_cached_content": "The controller has rows from disk; the mark is not a frame",
+    "catalog_network_content": "The controller has rows from the API; the mark is not a frame"
+  },
+  "scope_exclusions": [
+    "real airplane mode",
+    "actual Render cold start",
+    "CDN latency",
+    "other devices"
+  ]
+}
