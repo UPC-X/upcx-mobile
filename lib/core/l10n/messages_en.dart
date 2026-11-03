@@ -611,6 +611,10 @@ const Map<String, String> englishMessages = {
   'Propuesta enviada': 'Proposal sent',
   'Publicar otro aviso': 'Publish another listing',
   'Quitar foto': 'Remove photo',
+  'Subiendo foto': 'Uploading photo',
+  'Foto subida': 'Photo uploaded',
+  'No se pudo leer esta foto. Prueba con otra.':
+      'This photo could not be read. Try another one.',
   'Reactivar': 'Reactivate',
   'Reportar este aviso': 'Report this listing',
   'Reprogramar encuentro': 'Reschedule meeting',

@@ -15,6 +15,7 @@ class SavedController extends ChangeNotifier {
   int _generation = 0;
   int _sessionGeneration = 0;
   int _changes = 0;
+  int _pendingMutations = 0;
   bool _refreshing = false;
   bool loading = false;
   bool loadingMore = false;
@@ -35,7 +36,32 @@ class SavedController extends ChangeNotifier {
     return load();
   }
 
-  Future<void> load() => _fetch(reset: true);
+  Future<void> load() async {
+    if (loading) return;
+    loading = true;
+    final generation = _generation;
+    if (_items.isEmpty) {
+      final cached = await api.snapshot(
+        '/me/favorites',
+        query: {'limit': '$pageSize', 'offset': '0'},
+      );
+      if (generation != _generation) return;
+      final rows = cachedRows(cached, Listing.fromJson);
+      if (rows != null) {
+        _items.addAll(rows);
+        for (final item in _items) {
+          _states[item.id] = true;
+        }
+        total =
+            int.tryParse(cached!.header('X-Total-Count') ?? '') ??
+            _items.length;
+        _offset = _items.length;
+        loaded = true;
+        notifyListeners();
+      }
+    }
+    await _fetch(reset: true);
+  }
 
   /// Reads again what is on screen, with no skeleton and keeping the pages
   /// already open. A temporary failure leaves the last list available.
@@ -59,7 +85,11 @@ class SavedController extends ChangeNotifier {
           },
         );
         // What the student just saved or removed outranks this reading.
-        if (generation != _generation || changes != _changes) return;
+        if (generation != _generation ||
+            changes != _changes ||
+            _pendingMutations > 0) {
+          return;
+        }
         final page = [
           for (final item in response.data as List)
             Listing.fromJson(Map<String, dynamic>.from(item as Map)),
@@ -96,6 +126,7 @@ class SavedController extends ChangeNotifier {
 
   Future<void> _fetch({required bool reset}) async {
     final generation = ++_generation;
+    final changes = _changes;
     final offset = reset ? 0 : _offset;
     loading = reset;
     loadingMore = !reset;
@@ -106,7 +137,11 @@ class SavedController extends ChangeNotifier {
         '/me/favorites',
         query: {'limit': '$pageSize', 'offset': '$offset'},
       );
-      if (generation != _generation) return;
+      if (generation != _generation ||
+          changes != _changes ||
+          _pendingMutations > 0) {
+        return;
+      }
       final listings = [
         for (final item in response.data as List)
           Listing.fromJson(Map<String, dynamic>.from(item as Map)),
@@ -144,6 +179,7 @@ class SavedController extends ChangeNotifier {
     }
     final generation = _sessionGeneration;
     _changes++;
+    _pendingMutations++;
     final at = index > _items.length ? _items.length : index;
     _items.insert(at, listing);
     _states[listing.id] = true;
@@ -165,6 +201,11 @@ class SavedController extends ChangeNotifier {
       }
       notifyListeners();
       return userMessage(e);
+    } finally {
+      if (generation == _sessionGeneration) {
+        _pendingMutations--;
+        _changes++;
+      }
     }
   }
 
@@ -172,6 +213,7 @@ class SavedController extends ChangeNotifier {
   Future<String?> remove(Listing listing) async {
     final generation = _sessionGeneration;
     _changes++;
+    _pendingMutations++;
     final index = _items.indexWhere((item) => item.id == listing.id);
     if (index >= 0) _items.removeAt(index);
     _states[listing.id] = false;
@@ -191,6 +233,11 @@ class SavedController extends ChangeNotifier {
       if (loaded) total++;
       notifyListeners();
       return userMessage(e);
+    } finally {
+      if (generation == _sessionGeneration) {
+        _pendingMutations--;
+        _changes++;
+      }
     }
   }
 
@@ -199,6 +246,7 @@ class SavedController extends ChangeNotifier {
     _states.clear();
     _generation++;
     _sessionGeneration++;
+    _pendingMutations = 0;
     _offset = 0;
     total = 0;
     loading = false;

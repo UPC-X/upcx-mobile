@@ -1,0 +1,9 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="72dp" android:height="72dp"
+    android:viewportWidth="72" android:viewportHeight="72">
+    <!-- Same X and burgundy tile as the website's BrandMark. -->
+    <path android:fillColor="#A6192E"
+        android:pathData="M16,0H56Q72,0 72,16V56Q72,72 56,72H16Q0,72 0,56V16Q0,0 16,0Z" />
+    <path android:fillColor="#FFFFFF"
+        android:pathData="M20,18H29L36,29L43,18H52L41,35L53,54H44L36,41L28,54H19L31,35Z" />
+</vector>

@@ -203,7 +203,9 @@ class _SavedRow extends StatelessWidget {
                 child: SizedBox(
                   width: 80,
                   height: 80,
-                  child: ListingPhoto(url: api.image(listing.imageId)),
+                  child: ListingPhoto(
+                    url: api.image(listing.imageId, thumb: true),
+                  ),
                 ),
               ),
               const SizedBox(width: 12),

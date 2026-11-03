@@ -32,20 +32,59 @@ class SessionController extends ChangeNotifier {
   bool accountDeleted = false;
 
   Future<void> restore() async {
+    unawaited(api.prewarm());
     api.token ??= await tokens.read();
     if (api.token == null) {
       return _set(SessionStatus.signedOut);
     }
+    final restoredToken = api.token;
+    final cached = _cachedProfile(await api.snapshot('/auth/me'));
+    if (cached != null && api.token == restoredToken) {
+      me = cached;
+      _enter();
+      unawaited(_validateRestored(restoredToken!));
+      return;
+    }
     try {
-      me = Profile.fromJson(await api.call('/auth/me') as Map<String, dynamic>);
+      final data = await api.call('/auth/me') as Map<String, dynamic>;
+      if (api.token != restoredToken) return;
+      me = Profile.fromJson(data);
       _enter();
     } catch (error) {
+      if (api.token != restoredToken) return;
       if (error is ApiException && error.status == 401) {
         await _forget();
         return _set(SessionStatus.signedOut);
       }
       // Network or server trouble: keep the stored token and let the splash retry.
       _set(SessionStatus.offline);
+    }
+  }
+
+  /// A snapshot this build cannot read counts as no snapshot, so it can never
+  /// leave the student on the splash screen.
+  static Profile? _cachedProfile(ApiResponse? cached) {
+    if (cached?.data is! Map) return null;
+    try {
+      return Profile.fromJson(Map<String, dynamic>.from(cached!.data as Map));
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> _validateRestored(String restoredToken) async {
+    try {
+      final data = await api.call('/auth/me') as Map<String, dynamic>;
+      if (api.token != restoredToken) return;
+      me = Profile.fromJson(data);
+      _enter();
+    } catch (error) {
+      if (api.token != restoredToken) return;
+      if (error is ApiException && error.status == 401) {
+        await _forget();
+        _set(SessionStatus.signedOut);
+      }
+      // Offline access retains the last snapshot. Every write is authorized by the API.
     }
   }
 
@@ -60,7 +99,11 @@ class SessionController extends ChangeNotifier {
     api.token = token;
     await tokens.write(token);
     try {
-      me = Profile.fromJson(await api.call('/auth/me') as Map<String, dynamic>);
+      final data = result['student'] is Map
+          ? Map<String, dynamic>.from(result['student'] as Map)
+          : Map<String, dynamic>.from(await api.call('/auth/me') as Map);
+      me = Profile.fromJson(data);
+      await api.saveSnapshot('/auth/me', data);
     } catch (_) {
       await _forget();
       rethrow;
@@ -126,6 +169,7 @@ class SessionController extends ChangeNotifier {
   Future<void> updateProfile(Map<String, dynamic> body) async {
     final data = await api.call('/me/profile', method: 'PUT', body: body);
     me = Profile.fromJson(Map<String, dynamic>.from(data as Map));
+    await api.saveSnapshot('/auth/me', data);
     notifyListeners();
   }
 
@@ -137,6 +181,7 @@ class SessionController extends ChangeNotifier {
       body: {'version': currentTermsVersion},
     );
     me = me?.withTermsAccepted(true);
+    if (me != null) await api.saveSnapshot('/auth/me', me!.toJson());
     termsPrompt = false;
     notifyListeners();
   }
@@ -197,6 +242,7 @@ class SessionController extends ChangeNotifier {
     me = null;
     termsPrompt = false;
     await tokens.delete();
+    await api.clearCache();
   }
 
   void _set(SessionStatus next) {

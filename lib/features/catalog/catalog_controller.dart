@@ -1,7 +1,10 @@
+import 'dart:collection';
+
 import 'package:flutter/foundation.dart';
 
 import '../../core/api/upcx_api.dart';
 import '../../core/models/models.dart';
+import '../../core/performance_marks.dart';
 import 'catalog_filters.dart';
 
 /// Holds the marketplace list for the current filters, paged by offset.
@@ -13,18 +16,43 @@ class CatalogController extends ChangeNotifier {
   final List<Listing> _items = [];
   CatalogFilters filters = const CatalogFilters();
   Meta? meta;
+  DateTime? _refreshedAt;
+
+  Future<void> ensureFresh() =>
+      _refreshedAt != null &&
+          DateTime.now().difference(_refreshedAt!) < const Duration(seconds: 60)
+      ? Future.value()
+      : refresh();
   int total = 0;
   bool loading = false;
   bool loadingMore = false;
   String? error;
   int _generation = 0;
   bool _refreshing = false;
+  bool _disposed = false;
 
-  List<Listing> get items => List.unmodifiable(_items);
+  late final List<Listing> items = UnmodifiableListView(_items);
 
   bool get hasMore => _items.length < total;
 
   Future<void> load() async {
+    if (loading || loadingMore || _refreshing) return;
+    loading = true;
+    final generation = _generation;
+    if (_items.isEmpty) {
+      final query = filters.toQuery(limit: pageSize, offset: 0);
+      final cached = await api.snapshot('/listings', query: query);
+      if (_disposed || generation != _generation) return;
+      final rows = cachedRows(cached, Listing.fromJson);
+      if (rows != null) {
+        _items.addAll(rows);
+        if (_items.isNotEmpty) PerformanceMarks.mark('catalog_cached_content');
+        total =
+            int.tryParse(cached!.header('X-Total-Count') ?? '') ??
+            _items.length;
+        notifyListeners();
+      }
+    }
     await Future.wait([_fetch(reset: true), _ensureMeta()]);
   }
 
@@ -69,6 +97,7 @@ class CatalogController extends ChangeNotifier {
         ..clear()
         ..addAll(fresh);
       total = freshTotal;
+      _refreshedAt = DateTime.now();
       error = null;
     } catch (_) {
       // A temporary failure leaves the last successful catalog available.
@@ -80,13 +109,14 @@ class CatalogController extends ChangeNotifier {
 
   @override
   void dispose() {
+    _disposed = true;
     _generation++;
     super.dispose();
   }
 
   Future<void> applyFilters(CatalogFilters next) {
     filters = next;
-    return _fetch(reset: true);
+    return _fetch(reset: true, otherFilters: true);
   }
 
   Future<void> _ensureMeta() async {
@@ -94,14 +124,22 @@ class CatalogController extends ChangeNotifier {
       return;
     }
     try {
-      final data = await api.call('/meta');
+      final cached = await api.snapshot('/meta');
+      if (_disposed) return;
+      if (cached?.data is Map) {
+        meta = Meta.fromJson(Map<String, dynamic>.from(cached!.data as Map));
+        notifyListeners();
+      }
+      final data = await api.metadata();
+      if (_disposed) return;
       meta = Meta.fromJson(Map<String, dynamic>.from(data as Map));
+      notifyListeners();
     } catch (_) {
       // The filter options stay unavailable; the list can still load.
     }
   }
 
-  Future<void> _fetch({required bool reset}) async {
+  Future<void> _fetch({required bool reset, bool otherFilters = false}) async {
     final generation = ++_generation;
     final offset = reset ? 0 : _items.length;
     loading = reset;
@@ -129,12 +167,16 @@ class CatalogController extends ChangeNotifier {
         _items.clear();
       }
       _items.addAll(page);
+      if (_items.isNotEmpty) PerformanceMarks.mark('catalog_network_content');
+      _refreshedAt = DateTime.now();
     } catch (e) {
       if (generation != _generation) {
         return;
       }
       error = userMessage(e);
-      if (reset) {
+      // A refresh keeps the last usable page when it cannot reach the API, but
+      // rows of the previous filters must not pass for results of these.
+      if (otherFilters) {
         _items.clear();
         total = 0;
       }
