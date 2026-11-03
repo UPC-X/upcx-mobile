@@ -212,6 +212,17 @@ void main() {
       expect(find.text('Contactar a Ana'), findsOneWidget);
       expect(find.text('No pudimos abrir el aviso'), findsNothing);
     });
+
+    testWidgets('gives way to the error when the listing is gone', (
+      tester,
+    ) async {
+      await openChat(
+        tester,
+        () => jsonResponse({'message': 'Este aviso ya no existe.'}, 404),
+      );
+      expect(find.text('Contactar a Ana'), findsNothing);
+      expect(find.text('No pudimos abrir el aviso'), findsOneWidget);
+    });
   });
 
   testWidgets('saved listings show their state on every visit and return', (
@@ -246,37 +257,54 @@ void main() {
     expect(find.text('Vendido'), findsOneWidget);
   });
 
-  testWidgets('revisiting tabs refreshes listings and chats immediately', (
-    tester,
-  ) async {
-    var fresh = false;
-    await _open(tester, (request) {
-      if (request.url.path.endsWith('/listings')) {
-        return jsonResponse([listingJson(fresh ? 'new' : 'old')]);
-      }
-      if (request.url.path.endsWith('/conversations')) {
-        return jsonResponse([
-          summaryJson(
-            'conv',
-            unread: fresh ? 1 : 0,
-            title: fresh ? 'Conversación actualizada' : 'Conversación anterior',
-          ),
-        ]);
-      }
-      return shellResponse(request);
-    });
-    expect(find.text('Título old'), findsOneWidget);
-    await _tab(tester, 'Chats');
-    expect(find.text('Conversación anterior'), findsOneWidget);
-    await _tab(tester, 'Perfil');
-    fresh = true;
-    await _tab(tester, 'Chats');
-    expect(find.text('Conversación actualizada'), findsOneWidget);
-    expect(find.text('Conversación anterior'), findsNothing);
-    await _tab(tester, 'Inicio');
-    expect(find.text('Título new'), findsOneWidget);
-    expect(find.text('Título old'), findsNothing);
-  });
+  testWidgets(
+    'tab visits reuse fresh data and pull to refresh fetches changes',
+    (tester) async {
+      var fresh = false;
+      await _open(tester, (request) {
+        if (request.url.path.endsWith('/listings')) {
+          return jsonResponse([listingJson(fresh ? 'new' : 'old')]);
+        }
+        if (request.url.path.endsWith('/conversations')) {
+          return jsonResponse([
+            summaryJson(
+              'conv',
+              unread: fresh ? 1 : 0,
+              title: fresh
+                  ? 'Conversación actualizada'
+                  : 'Conversación anterior',
+            ),
+          ]);
+        }
+        return shellResponse(request);
+      });
+      expect(find.text('Título old'), findsOneWidget);
+      await _tab(tester, 'Chats');
+      expect(find.text('Conversación anterior'), findsOneWidget);
+      await _tab(tester, 'Perfil');
+      fresh = true;
+      await _tab(tester, 'Chats');
+      expect(find.text('Conversación anterior'), findsOneWidget);
+      unawaited(
+        tester
+            .state<RefreshIndicatorState>(find.byType(RefreshIndicator))
+            .show(),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Conversación actualizada'), findsOneWidget);
+      expect(find.text('Conversación anterior'), findsNothing);
+      await _tab(tester, 'Inicio');
+      expect(find.text('Título old'), findsOneWidget);
+      unawaited(
+        tester
+            .state<RefreshIndicatorState>(find.byType(RefreshIndicator))
+            .show(),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Título new'), findsOneWidget);
+      expect(find.text('Título old'), findsNothing);
+    },
+  );
 
   testWidgets('returning from a detail refreshes the retained catalog', (
     tester,
