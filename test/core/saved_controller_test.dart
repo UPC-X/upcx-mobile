@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -105,5 +106,68 @@ void main() {
     await saved.loadMore();
     expect(offsets, ['0', '1']);
     expect(saved.items, hasLength(2));
+  });
+
+  test('refresh keeps the open pages and survives a failure', () async {
+    var status = 'available';
+    var failing = false;
+    final api = UpcxApi(
+      baseUrl: 'http://api.test',
+      client: MockClient((request) async {
+        if (failing) {
+          return http.Response(jsonEncode({'message': 'Sin red.'}), 500);
+        }
+        final offset = int.parse(request.url.queryParameters['offset']!);
+        final limit = int.parse(request.url.queryParameters['limit']!);
+        return http.Response(
+          jsonEncode([
+            for (var i = offset; i < offset + limit && i < 30; i++)
+              {...listingJson('l$i'), 'status': status},
+          ]),
+          200,
+          headers: {'X-Total-Count': '30'},
+        );
+      }),
+    );
+    final saved = SavedController(api);
+    await saved.load();
+    await saved.loadMore();
+    expect(saved.items, hasLength(30));
+
+    status = 'sold';
+    await saved.refresh();
+    expect(saved.items, hasLength(30));
+    expect(saved.items.every((item) => item.isSold), isTrue);
+    expect(saved.hasMore, isFalse);
+
+    failing = true;
+    status = 'available';
+    await saved.refresh();
+    expect(saved.items, hasLength(30));
+    expect(saved.items.first.isSold, isTrue);
+    expect(saved.error, isNull);
+  });
+
+  test('a listing saved during a refresh is not lost', () async {
+    final release = Completer<void>();
+    var reads = 0;
+    final api = UpcxApi(
+      baseUrl: 'http://api.test',
+      client: MockClient((request) async {
+        if (request.method != 'GET') return http.Response('', 200);
+        if (++reads == 2) await release.future;
+        return http.Response(jsonEncode([listingJson('l1')]), 200);
+      }),
+    );
+    final saved = SavedController(api);
+    await saved.load();
+
+    final refresh = saved.refresh();
+    await saved.save(Listing.fromJson(listingJson('l2')));
+    release.complete();
+    await refresh;
+
+    expect(saved.items.map((item) => item.id), ['l2', 'l1']);
+    expect(saved.isSaved('l2'), isTrue);
   });
 }

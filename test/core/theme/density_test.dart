@@ -18,6 +18,7 @@ import 'package:upcx_mobile/core/theme/upcx_theme.dart';
 import 'package:upcx_mobile/core/widgets/upcx_segmented.dart';
 import 'package:upcx_mobile/core/widgets/upcx_widgets.dart';
 import 'package:upcx_mobile/features/catalog/catalog_filters_sheet.dart';
+import 'package:upcx_mobile/features/chats/closure_screen.dart';
 import 'package:upcx_mobile/features/chats/conversation_screen.dart';
 
 import '../../support/chat_fixtures.dart';
@@ -65,6 +66,12 @@ http.Response _answer(http.Request request) {
   if (path == '/api/listings') {
     return jsonResponse([for (var i = 0; i < 6; i++) listingJson('$i')]);
   }
+  if (path == '/api/me/listings') {
+    return jsonResponse([
+      listingJson('mine'),
+      {...listingJson('gone'), 'status': 'sold'},
+    ]);
+  }
   if (path.startsWith('/api/listings/')) {
     return jsonResponse(listingJson(path.split('/').last));
   }
@@ -97,7 +104,11 @@ Future<void> _openApp(
   await tester.pumpAndSettle();
 }
 
-Future<void> _openChat(WidgetTester tester) async {
+Future<void> _openChat(
+  WidgetTester tester, {
+  Map<String, dynamic>? deal,
+  Widget screen = const ConversationScreen(id: 'conv-1'),
+}) async {
   final api = UpcxApi(
     baseUrl: 'http://api.test',
     client: MockClient((request) async {
@@ -106,7 +117,7 @@ Future<void> _openChat(WidgetTester tester) async {
       if (path.endsWith('/list-1')) return jsonResponse(listingJson('list-1'));
       if (path.endsWith('/messages')) return jsonResponse([]);
       if (path.endsWith('/me/summary')) return shellResponse(request);
-      return jsonResponse(conversationJson());
+      return jsonResponse(conversationJson(deal: deal));
     }),
   );
   final session = SessionController(api: api, tokens: MemoryTokenStore())
@@ -125,10 +136,7 @@ Future<void> _openChat(WidgetTester tester) async {
         ChangeNotifierProvider.value(value: session),
         ChangeNotifierProvider.value(value: summary),
       ],
-      child: MaterialApp(
-        theme: buildUpcxTheme(),
-        home: const ConversationScreen(id: 'conv-1'),
-      ),
+      child: MaterialApp(theme: buildUpcxTheme(), home: screen),
     ),
   );
   await tester.pumpAndSettle();
@@ -136,6 +144,15 @@ Future<void> _openChat(WidgetTester tester) async {
 
 Future<void> _goToTab(WidgetTester tester, int index) async {
   tester.widget<UpcxBottomBar>(find.byType(UpcxBottomBar)).onTap(index);
+  await tester.pumpAndSettle();
+}
+
+Future<void> _openMyListings(WidgetTester tester) async {
+  await _goToTab(tester, 4);
+  final row = find.text(translate('Mis avisos')).first;
+  await tester.ensureVisible(row);
+  await tester.pumpAndSettle();
+  await tester.tap(row);
   await tester.pumpAndSettle();
 }
 
@@ -257,6 +274,10 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(tester.getSize(find.byType(ListingPhoto).first).height, 256);
+      expect(
+        tester.widget<ListingPhoto>(find.byType(ListingPhoto).first).fit,
+        BoxFit.contain,
+      );
       expect(find.text('Guardar aviso'), findsNothing);
       expect(find.text('Guardado'), findsNothing);
       final contact = find.text('Contactar a Ana');
@@ -267,6 +288,9 @@ void main() {
             .width,
         _phone.width - upcxGutter * 2,
       );
+      await tester.ensureVisible(find.text('Reportar aviso'));
+      await tester.pumpAndSettle();
+      expect(tester.getTopLeft(find.text('Reportar aviso')).dx, upcxGutter);
     });
 
     testWidgets('the two actions of a chat share one line each', (
@@ -278,6 +302,82 @@ void main() {
       for (final label in ['Acordar encuentro', 'Gestionar cierre']) {
         expect(tester.getSize(find.text(label)).height, lessThan(24));
       }
+    });
+
+    testWidgets('a new meeting after a cancelled one also takes one line', (
+      tester,
+    ) async {
+      _usePhone(tester, _smallPhone);
+      await _openChat(
+        tester,
+        deal: dealJson(
+          status: 'cancelled',
+          events: [
+            eventJson('proposed'),
+            eventJson('cancelled', actor: 'seller-1', reason: 'Viajo'),
+          ],
+        ),
+      );
+
+      expect(tester.getSize(find.text('Nuevo encuentro')).height, lessThan(24));
+    });
+
+    testWidgets('the no-show dialog keeps both actions on one line', (
+      tester,
+    ) async {
+      _usePhone(tester, _smallPhone);
+      await _openChat(
+        tester,
+        deal: dealJson(
+          meetingAt: '2026-01-10T15:00:00Z',
+          sellerConfirmed: false,
+        ),
+        screen: const ClosureScreen(conversationId: 'conv-1'),
+      );
+      final open = find.widgetWithText(OutlinedButton, 'Declarar inasistencia');
+      await tester.ensureVisible(open);
+      await tester.pumpAndSettle();
+      await tester.tap(open);
+      await tester.pumpAndSettle();
+
+      Finder inDialog(String label) => find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.text(label),
+      );
+      expect(
+        tester.getCenter(inDialog('Volver')).dy,
+        tester.getCenter(inDialog('Declarar inasistencia')).dy,
+      );
+    });
+
+    testWidgets('editing and publishing again use the bar of every screen', (
+      tester,
+    ) async {
+      _usePhone(tester, _phone);
+      await _openApp(tester);
+      await _openMyListings(tester);
+      final back = tester.getTopLeft(find.byTooltip('Volver'));
+
+      await tester.tap(find.text('Editar'));
+      await tester.pumpAndSettle();
+      expect(tester.getTopLeft(find.byTooltip('Volver')), back);
+      expect(find.widgetWithText(AppBar, 'Editar aviso'), findsOneWidget);
+      expect(find.text('Editar aviso'), findsOneWidget);
+      expect(find.text('Publicar aviso'), findsNothing);
+      await tester.tap(find.byTooltip('Volver'));
+      await tester.pumpAndSettle();
+
+      await tester.ensureVisible(find.text('Volver a publicar'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Volver a publicar'));
+      await tester.pumpAndSettle();
+      expect(tester.getTopLeft(find.byTooltip('Volver')), back);
+      expect(find.widgetWithText(AppBar, 'Volver a publicar'), findsOneWidget);
+      expect(find.text('Publicar aviso'), findsNothing);
+      expect(
+        find.text('Revisa los datos antes de publicarlo de nuevo.'),
+        findsOneWidget,
+      );
     });
 
     testWidgets('the filter sheet takes the whole screen, over the tabs', (
@@ -422,6 +522,37 @@ void main() {
   });
 
   for (final size in [_smallPhone, _phone]) {
+    for (final language in ['es', 'en']) {
+      testWidgets(
+        'five actions of a listing take two rows at ${size.width}, $language',
+        (tester) async {
+          _usePhone(tester, size);
+          await _openApp(tester, language: language);
+          await _openMyListings(tester);
+
+          double row(String label) =>
+              tester.getCenter(find.text(translate(label))).dy;
+          expect(row('Reservar'), row('Editar'));
+          expect(row('Pausar'), row('Editar'));
+          expect(row('Retirar'), row('Marcar vendido'));
+          expect(row('Marcar vendido'), greaterThan(row('Editar')));
+          for (final label in [
+            'Editar',
+            'Reservar',
+            'Pausar',
+            'Marcar vendido',
+            'Retirar',
+          ]) {
+            expect(
+              tester.getSize(find.text(translate(label))).height,
+              lessThan(24),
+              reason: label,
+            );
+          }
+        },
+      );
+    }
+
     for (final scale in [1.0, 1.3, 2.0]) {
       for (final language in ['es', 'en']) {
         final name = '${size.width}x${size.height}, text $scale, $language';
@@ -430,6 +561,15 @@ void main() {
           _usePhone(tester, size, scale: scale);
           await _openApp(tester, signedIn: false, language: language);
 
+          expect(tester.takeException(), isNull);
+        });
+
+        testWidgets('own listings never overflow at $name', (tester) async {
+          _usePhone(tester, size, scale: scale);
+          await _openApp(tester, language: language);
+          await _openMyListings(tester);
+
+          expect(find.text(translate('Retirar')), findsOneWidget);
           expect(tester.takeException(), isNull);
         });
 

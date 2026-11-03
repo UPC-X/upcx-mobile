@@ -294,14 +294,15 @@ class ListingCard extends StatelessWidget {
 }
 
 class ListingPhoto extends StatelessWidget {
-  const ListingPhoto({super.key, required this.url});
+  const ListingPhoto({super.key, required this.url, this.fit = BoxFit.cover});
 
   final String url;
+  final BoxFit fit;
 
   @override
   Widget build(BuildContext context) => Image.network(
     url,
-    fit: BoxFit.cover,
+    fit: fit,
     loadingBuilder: (context, child, progress) =>
         progress == null ? child : const ColoredBox(color: upcxSand),
     errorBuilder: (context, error, stack) => const ColoredBox(

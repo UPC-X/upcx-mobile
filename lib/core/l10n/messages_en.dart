@@ -4,6 +4,8 @@ const Map<String, String> englishMessages = {
   '¿Confirmar la entrega?': 'Confirm the handover?',
   'Confirma solo si la entrega ya ocurrió. Esta confirmación no se puede deshacer. La operación se completará cuando ambos confirmen.': 'Confirm only after the handover has taken place. This confirmation cannot be undone. The transaction will be completed once both people confirm.',
   'Revisar': 'Review',
+  'Revisa los datos antes de publicarlo de nuevo.':
+      'Check the details before publishing it again.',
   'Foto {number} de {total}': 'Photo {number} of {total}',
   'Foto anterior': 'Previous photo',
   'Foto siguiente': 'Next photo',
@@ -502,7 +504,7 @@ const Map<String, String> englishMessages = {
   'Reseñar esta entrega': 'Review this delivery',
   'Reseña enviada': 'Review sent',
   'Gracias. Tu reseña ya aparece en el perfil de la otra persona.':
-      'Thank you. Your review now appears on the other person profile.',
+      "Thank you. Your review now appears on the other person's profile.",
   'Elige una calificación de 1 a 5 estrellas.':
       'Choose a rating from 1 to 5 stars.',
   'El comentario no puede superar 1000 caracteres.':
@@ -519,7 +521,7 @@ const Map<String, String> englishMessages = {
   'No pudimos cargar tus notificaciones': 'Could not load your notifications',
   'No tienes mensajes pendientes.': 'You have no unread messages.',
   'Estás al día': 'You are up to date',
-  'Hace un momento': 'Just now',
+  'Ahora': 'Just now',
   'Recibiste una reseña': 'You received a review',
   'notificación': 'notification',
   'la otra persona': 'the other person',
@@ -605,7 +607,7 @@ const Map<String, String> englishMessages = {
   'Perfil del estudiante': 'Student profile',
   'Precio (S/)': 'Price (S/)',
   'Proponer cambios': 'Propose changes',
-  'Proponer otro encuentro': 'Propose another meeting',
+  'Nuevo encuentro': 'New meeting',
   'Propuesta enviada': 'Proposal sent',
   'Publicar otro aviso': 'Publish another listing',
   'Quitar foto': 'Remove photo',
@@ -640,7 +642,6 @@ const Map<String, String> englishMessages = {
   'Quitar imagen': 'Remove image',
   'Acuerdo anterior': 'Previous deal',
   'Solo lectura': 'Read only',
-  'Conservar acuerdo': 'Keep deal',
   'Pasos del acuerdo': 'Deal steps',
   'Acuerdos anteriores': 'Previous deals',
   'Ver evidencias': 'View evidence',

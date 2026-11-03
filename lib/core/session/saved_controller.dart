@@ -14,6 +14,8 @@ class SavedController extends ChangeNotifier {
   int _offset = 0;
   int _generation = 0;
   int _sessionGeneration = 0;
+  int _changes = 0;
+  bool _refreshing = false;
   bool loading = false;
   bool loadingMore = false;
   bool loaded = false;
@@ -35,7 +37,60 @@ class SavedController extends ChangeNotifier {
 
   Future<void> load() => _fetch(reset: true);
 
-  Future<void> loadMore() => loading || loadingMore || !hasMore
+  /// Reads again what is on screen, with no skeleton and keeping the pages
+  /// already open. A temporary failure leaves the last list available.
+  Future<void> refresh() async {
+    if (!loaded) return ensureLoaded();
+    if (loading || loadingMore || _refreshing) return;
+    _refreshing = true;
+    final generation = ++_generation;
+    final changes = _changes;
+    final target = _items.length > pageSize ? _items.length : pageSize;
+    final fresh = <Listing>[];
+    var freshTotal = total;
+    try {
+      do {
+        final remaining = target - fresh.length;
+        final response = await api.send(
+          '/me/favorites',
+          query: {
+            'limit': '${remaining.clamp(1, 100)}',
+            'offset': '${fresh.length}',
+          },
+        );
+        // What the student just saved or removed outranks this reading.
+        if (generation != _generation || changes != _changes) return;
+        final page = [
+          for (final item in response.data as List)
+            Listing.fromJson(Map<String, dynamic>.from(item as Map)),
+        ];
+        fresh.addAll(page);
+        freshTotal =
+            int.tryParse(response.header('X-Total-Count') ?? '') ??
+            fresh.length;
+        if (page.isEmpty) break;
+      } while (fresh.length < target && fresh.length < freshTotal);
+      for (final item in _items) {
+        _states.remove(item.id);
+      }
+      _items
+        ..clear()
+        ..addAll(fresh);
+      for (final item in fresh) {
+        _states[item.id] = true;
+      }
+      total = freshTotal;
+      _offset = fresh.length;
+      error = null;
+    } catch (_) {
+      // A temporary failure leaves the last successful list available.
+    } finally {
+      _refreshing = false;
+      if (generation == _generation) notifyListeners();
+    }
+  }
+
+  Future<void> loadMore() => loading || loadingMore || _refreshing || !hasMore
       ? Future.value()
       : _fetch(reset: false);
 
@@ -88,6 +143,7 @@ class SavedController extends ChangeNotifier {
       return null;
     }
     final generation = _sessionGeneration;
+    _changes++;
     final at = index > _items.length ? _items.length : index;
     _items.insert(at, listing);
     _states[listing.id] = true;
@@ -115,6 +171,7 @@ class SavedController extends ChangeNotifier {
   /// Returns an error message, or null when the listing was removed.
   Future<String?> remove(Listing listing) async {
     final generation = _sessionGeneration;
+    _changes++;
     final index = _items.indexWhere((item) => item.id == listing.id);
     if (index >= 0) _items.removeAt(index);
     _states[listing.id] = false;

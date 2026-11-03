@@ -15,7 +15,7 @@ String countLabel(int count, String singular, String plural) =>
 String relativeTime(DateTime when, {DateTime? now}) {
   final elapsed = (now ?? DateTime.now()).difference(when);
   if (elapsed.inMinutes < 1) {
-    return currentLanguage == 'en' ? 'Just now' : 'Hace un momento';
+    return currentLanguage == 'en' ? 'Just now' : 'Ahora';
   }
   if (elapsed.inHours < 1) {
     return currentLanguage == 'en'

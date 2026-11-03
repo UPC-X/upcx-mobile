@@ -176,13 +176,11 @@ class _ConversationScreenState extends State<ConversationScreen>
   }
 
   Future<void> _push(String path) async {
-    FocusManager.instance.primaryFocus?.unfocus();
     await context.push<void>(path);
     if (mounted) await _controller.refresh();
   }
 
   void _openSafety(ConversationDetail detail, {String? messageId}) {
-    FocusManager.instance.primaryFocus?.unfocus();
     final me = _controller.myId;
     unawaited(
       showStudentSafety(
@@ -416,7 +414,7 @@ class _ConversationScreenState extends State<ConversationScreen>
     final agreeLabel = deal == null
         ? 'Acordar encuentro'
         : !open
-        ? 'Proponer otro encuentro'
+        ? 'Nuevo encuentro'
         : deal.isAgreed
         ? 'Reprogramar'
         : 'Editar propuesta';
@@ -510,6 +508,7 @@ class _ConversationScreenState extends State<ConversationScreen>
           ),
           if (detail.blockedByMe)
             TextButton(
+              style: TextButton.styleFrom(padding: EdgeInsets.zero),
               onPressed: () => _openSafety(detail),
               child: const UiText('Gestionar el bloqueo'),
             ),
