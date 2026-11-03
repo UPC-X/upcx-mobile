@@ -136,6 +136,7 @@ ThemeData buildUpcxTheme() {
     cardTheme: CardThemeData(
       margin: const EdgeInsets.only(bottom: 8),
       elevation: 0,
+      clipBehavior: Clip.antiAlias,
       color: Colors.white,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(upcxRadiusCard),

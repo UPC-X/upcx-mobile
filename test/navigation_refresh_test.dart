@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -7,6 +9,7 @@ import 'package:upcx_mobile/core/api/token_store.dart';
 import 'package:upcx_mobile/core/api/upcx_api.dart';
 import 'package:upcx_mobile/core/l10n/locale_controller.dart';
 import 'package:upcx_mobile/core/widgets/upcx_widgets.dart';
+import 'package:upcx_mobile/features/catalog/catalog_filters_sheet.dart';
 
 import 'support/chat_fixtures.dart';
 import 'support/fixtures.dart';
@@ -20,7 +23,7 @@ class _Language implements LocaleStore {
 
 Future<LocaleController> _open(
   WidgetTester tester,
-  http.Response Function(http.Request) respond,
+  FutureOr<http.Response> Function(http.Request) respond,
 ) async {
   tester.view.physicalSize = const Size(384, 832);
   tester.view.devicePixelRatio = 1;
@@ -87,6 +90,161 @@ void main() {
       expect(tester.testTextInput.isVisible, isFalse);
     },
   );
+
+  testWidgets('closing a screen or a sheet never reopens the keyboard', (
+    tester,
+  ) async {
+    await _open(tester, (request) {
+      if (request.url.path == '/api/listings') {
+        return jsonResponse([listingJson('old')]);
+      }
+      if (request.url.path == '/api/listings/old') {
+        return jsonResponse(listingJson('old'));
+      }
+      return shellResponse(request);
+    });
+    final search = find.byType(TextField);
+
+    await tester.enterText(search, 'libro');
+    await tester.pump();
+    expect(tester.testTextInput.isVisible, isTrue);
+    await tester.tap(find.text('Título old'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Volver'));
+    await tester.pumpAndSettle();
+    expect(tester.testTextInput.isVisible, isFalse);
+
+    await tester.enterText(search, 'libro');
+    await tester.pump();
+    expect(tester.testTextInput.isVisible, isTrue);
+    await tester.tap(find.byTooltip('Filtrar avisos'));
+    await tester.pumpAndSettle();
+    Navigator.of(tester.element(find.byType(CatalogFiltersSheet))).pop();
+    await tester.pumpAndSettle();
+    expect(tester.testTextInput.isVisible, isFalse);
+  });
+
+  group('a listing read again after its chat', () {
+    Future<void> openChat(
+      WidgetTester tester,
+      FutureOr<http.Response> Function() listing, {
+      bool throughClosure = false,
+    }) async {
+      var reads = 0;
+      await _open(tester, (request) {
+        final path = request.url.path;
+        if (path == '/api/listings') {
+          return jsonResponse([listingJson('old')]);
+        }
+        if (path == '/api/listings/old') {
+          return ++reads == 1 ? jsonResponse(listingJson('old')) : listing();
+        }
+        if (path == '/api/listings/old/contact') {
+          return jsonResponse({'id': 'conv-1'});
+        }
+        if (path == '/api/conversations/conv-1') {
+          return jsonResponse(
+            conversationJson(deal: throughClosure ? dealJson() : null),
+          );
+        }
+        if (path.endsWith('/messages')) return jsonResponse([]);
+        if (path == '/api/listings/list-1') {
+          return jsonResponse(listingJson('list-1'));
+        }
+        return shellResponse(request);
+      });
+      await tester.tap(find.text('Título old'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Contactar a Ana'));
+      await tester.pumpAndSettle();
+      if (throughClosure) {
+        await tester.tap(find.text('Gestionar cierre'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byTooltip('Volver'));
+        await tester.pumpAndSettle();
+      }
+      await tester.tap(find.byTooltip('Volver'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('shows that the deal sold it', (tester) async {
+      await openChat(
+        tester,
+        () => jsonResponse({...listingJson('old'), 'status': 'sold'}),
+      );
+      expect(find.text('Este aviso ya fue vendido.'), findsOneWidget);
+      expect(find.text('Contactar a Ana'), findsNothing);
+    });
+
+    testWidgets('also after going through the closure of the deal', (
+      tester,
+    ) async {
+      await openChat(
+        tester,
+        () => jsonResponse({...listingJson('old'), 'status': 'sold'}),
+        throughClosure: true,
+      );
+      expect(find.text('Este aviso ya fue vendido.'), findsOneWidget);
+      expect(find.text('Contactar a Ana'), findsNothing);
+    });
+
+    testWidgets('even when the answer arrives once the screen is still', (
+      tester,
+    ) async {
+      // A real network answers after the transition ended, so nothing but
+      // this read can rebuild the screen.
+      final answer = Completer<http.Response>();
+      await openChat(tester, () => answer.future);
+      expect(find.text('Contactar a Ana'), findsOneWidget);
+
+      answer.complete(jsonResponse({...listingJson('old'), 'status': 'sold'}));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Este aviso ya fue vendido.'), findsOneWidget);
+      expect(find.text('Contactar a Ana'), findsNothing);
+    });
+
+    testWidgets('stays on screen when that read fails', (tester) async {
+      await openChat(
+        tester,
+        () => jsonResponse({'message': 'Sin conexión.'}, 500),
+      );
+      expect(find.text('Contactar a Ana'), findsOneWidget);
+      expect(find.text('No pudimos abrir el aviso'), findsNothing);
+    });
+  });
+
+  testWidgets('saved listings show their state on every visit and return', (
+    tester,
+  ) async {
+    var status = 'available';
+    await _open(tester, (request) {
+      final path = request.url.path;
+      if (path == '/api/me/favorites') {
+        return jsonResponse([
+          {...listingJson('saved'), 'status': status},
+        ]);
+      }
+      if (path == '/api/listings/saved') {
+        return jsonResponse({...listingJson('saved'), 'status': status});
+      }
+      return shellResponse(request);
+    });
+    await _tab(tester, 'Guardados');
+    expect(find.text('Disponible'), findsOneWidget);
+
+    await _tab(tester, 'Perfil');
+    status = 'paused';
+    await _tab(tester, 'Guardados');
+    expect(find.text('Pausado'), findsOneWidget);
+
+    await tester.tap(find.text('Título saved'));
+    await tester.pumpAndSettle();
+    status = 'sold';
+    await tester.tap(find.byTooltip('Volver'));
+    await tester.pumpAndSettle();
+    expect(find.text('Vendido'), findsOneWidget);
+  });
 
   testWidgets('revisiting tabs refreshes listings and chats immediately', (
     tester,

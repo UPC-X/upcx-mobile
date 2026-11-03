@@ -9,6 +9,7 @@ import 'package:provider/provider.dart';
 import '../../core/api/upcx_api.dart';
 import '../../core/format.dart';
 import '../../core/models/models.dart';
+import '../../core/router/tab_activity.dart';
 import '../../core/session/saved_controller.dart';
 import '../../core/theme/upcx_theme.dart';
 import '../../core/widgets/upcx_widgets.dart';
@@ -21,14 +22,37 @@ class SavedScreen extends StatefulWidget {
 }
 
 class _SavedScreenState extends State<SavedScreen> {
+  TabActivity? _tabs;
+
   @override
   void initState() {
     super.initState();
+    _tabs = context.read<TabActivity?>();
+    _tabs?.addListener(_onTabVisit);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         unawaited(context.read<SavedController>().ensureLoaded());
       }
     });
+  }
+
+  /// A listing may have been sold or paused since it was last read.
+  void _onTabVisit() {
+    if (_tabs?.index == 1) {
+      unawaited(context.read<SavedController>().refresh());
+    }
+  }
+
+  @override
+  void dispose() {
+    _tabs?.removeListener(_onTabVisit);
+    super.dispose();
+  }
+
+  Future<void> _open(Listing listing) async {
+    final saved = context.read<SavedController>();
+    await context.push<void>('/aviso/${listing.id}');
+    if (mounted) await saved.refresh();
   }
 
   Future<void> _remove(Listing listing) async {
@@ -142,7 +166,7 @@ class _SavedScreenState extends State<SavedScreen> {
           padding: const EdgeInsets.only(bottom: 12),
           child: _SavedRow(
             listing: listing,
-            onOpen: () => context.push('/aviso/${listing.id}'),
+            onOpen: () => unawaited(_open(listing)),
             onRemove: () => _remove(listing),
           ),
         ),

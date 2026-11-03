@@ -449,29 +449,43 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
       foregroundColor: tone,
       side: BorderSide(color: tone == upcxInk ? upcxLine : tone),
       minimumSize: const Size(0, 48),
-      padding: const EdgeInsets.symmetric(horizontal: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 4),
       textStyle: Theme.of(context).textTheme.labelLarge?.copyWith(fontSize: 13),
     ),
   );
 
-  Widget _actionRows(List<Widget> actions) => Column(
-    children: [
-      for (var i = 0; i < actions.length; i += 2) ...[
-        if (i > 0) const SizedBox(height: 8),
-        IntrinsicHeight(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Expanded(child: actions[i]),
-              const SizedBox(width: 8),
-              if (i + 1 < actions.length)
-                Expanded(child: actions[i + 1])
-              else
-                const Spacer(),
-            ],
+  /// An odd number of actions starts with three on one line, so they never
+  /// take more than two rows, unless larger text needs two columns.
+  Widget _actionRows(List<Widget> actions) {
+    final thirds =
+        actions.length.isOdd &&
+        MediaQuery.textScalerOf(context).scale(1) <= 1.1;
+    final rows = [
+      if (thirds) actions.take(3).toList(),
+      for (var i = thirds ? 3 : 0; i < actions.length; i += 2)
+        actions.skip(i).take(2).toList(),
+    ];
+    return Column(
+      children: [
+        for (final (index, row) in rows.indexed) ...[
+          if (index > 0) const SizedBox(height: 8),
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final (position, action) in row.indexed) ...[
+                  if (position > 0) const SizedBox(width: 8),
+                  Expanded(child: action),
+                ],
+                if (row.length == 1) ...[
+                  const SizedBox(width: 8),
+                  const Spacer(),
+                ],
+              ],
+            ),
           ),
-        ),
+        ],
       ],
-    ],
-  );
+    );
+  }
 }

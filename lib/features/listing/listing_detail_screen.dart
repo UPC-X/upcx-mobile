@@ -53,6 +53,25 @@ class _ListingDetailScreenState extends State<ListingDetailScreen> {
     }
   }
 
+  /// Opens a screen that can change this listing, such as the chat where a
+  /// deal reserves or sells it, and reads it again on the way back.
+  Future<void> _open(String path) async {
+    await context.push<void>(path);
+    if (!mounted) return;
+    final Listing fresh;
+    try {
+      fresh = await _fetch();
+    } catch (_) {
+      // A temporary failure leaves what is on screen.
+      return;
+    }
+    if (mounted) {
+      setState(() {
+        _listing = Future.value(fresh);
+      });
+    }
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
     body: FutureBuilder<Listing>(
@@ -89,17 +108,22 @@ class _ListingDetailScreenState extends State<ListingDetailScreen> {
         if (listing == null) {
           return const Center(child: CircularProgressIndicator());
         }
-        return _DetailView(listing: listing, onBack: _back);
+        return _DetailView(listing: listing, onBack: _back, onOpen: _open);
       },
     ),
   );
 }
 
 class _DetailView extends StatelessWidget {
-  const _DetailView({required this.listing, required this.onBack});
+  const _DetailView({
+    required this.listing,
+    required this.onBack,
+    required this.onOpen,
+  });
 
   final Listing listing;
   final VoidCallback onBack;
+  final Future<void> Function(String path) onOpen;
 
   @override
   Widget build(BuildContext context) {
@@ -121,7 +145,8 @@ class _DetailView extends StatelessWidget {
                   padding: EdgeInsets.zero,
                   children: [
                     _ListingGallery(
-                      key: ValueKey(listing.id),
+                      // Other photos start over; the same ones keep their page.
+                      key: ValueKey('${listing.id} ${listing.imageIds}'),
                       listing: listing,
                     ),
                     Padding(
@@ -131,7 +156,7 @@ class _DetailView extends StatelessWidget {
                         upcxGutter,
                         16,
                       ),
-                      child: _Content(listing: listing),
+                      child: _Content(listing: listing, onOpen: onOpen),
                     ),
                   ],
                 ),
@@ -160,7 +185,7 @@ class _DetailView extends StatelessWidget {
             ),
           ),
         ),
-        _BottomBar(listing: listing, isMine: isMine),
+        _BottomBar(listing: listing, isMine: isMine, onOpen: onOpen),
       ],
     );
   }
@@ -211,7 +236,14 @@ class _ListingGalleryState extends State<_ListingGallery> {
             itemBuilder: (context, index) => Semantics(
               image: true,
               label: translate('Foto ${index + 1} de ${ids.length}'),
-              child: ListingPhoto(url: api.image(ids[index])),
+              // Whole, not cropped: this photo is how the buyer judges it.
+              child: ColoredBox(
+                color: upcxSand,
+                child: ListingPhoto(
+                  url: api.image(ids[index]),
+                  fit: BoxFit.contain,
+                ),
+              ),
             ),
           ),
           if (ids.length > 1)
@@ -263,9 +295,10 @@ class _ListingGalleryState extends State<_ListingGallery> {
 }
 
 class _Content extends StatelessWidget {
-  const _Content({required this.listing});
+  const _Content({required this.listing, required this.onOpen});
 
   final Listing listing;
+  final Future<void> Function(String path) onOpen;
 
   @override
   Widget build(BuildContext context) {
@@ -334,7 +367,7 @@ class _Content extends StatelessWidget {
         const SizedBox(height: 4),
         Text(listing.description),
         const SizedBox(height: 16),
-        _SellerCard(listing: listing),
+        _SellerCard(listing: listing, onOpen: onOpen),
         const SizedBox(height: 12),
         const _TipBox(),
         if (!isMine && !listing.isWithdrawn) ...[
@@ -342,6 +375,7 @@ class _Content extends StatelessWidget {
           Align(
             alignment: Alignment.centerLeft,
             child: TextButton(
+              style: TextButton.styleFrom(padding: EdgeInsets.zero),
               onPressed: () => _report(context, listing),
               child: const UiText('Reportar aviso'),
             ),
@@ -353,10 +387,15 @@ class _Content extends StatelessWidget {
 }
 
 class _BottomBar extends StatelessWidget {
-  const _BottomBar({required this.listing, required this.isMine});
+  const _BottomBar({
+    required this.listing,
+    required this.isMine,
+    required this.onOpen,
+  });
 
   final Listing listing;
   final bool isMine;
+  final Future<void> Function(String path) onOpen;
 
   @override
   Widget build(BuildContext context) => DecoratedBox(
@@ -376,7 +415,7 @@ class _BottomBar extends StatelessWidget {
           width: double.infinity,
           child: isMine
               ? OutlinedButton(
-                  onPressed: () => context.push('/aviso/${listing.id}/editar'),
+                  onPressed: () => onOpen('/aviso/${listing.id}/editar'),
                   child: const UiText('Editar aviso'),
                 )
               : FilledButton(
@@ -407,7 +446,7 @@ class _BottomBar extends StatelessWidget {
         return;
       }
       final id = (data as Map)['id'] as String;
-      await context.push('/chats/$id');
+      await onOpen('/chats/$id');
       if (context.mounted) {
         unawaited(context.read<InboxController>().refresh());
       }
@@ -418,9 +457,10 @@ class _BottomBar extends StatelessWidget {
 }
 
 class _SellerCard extends StatelessWidget {
-  const _SellerCard({required this.listing});
+  const _SellerCard({required this.listing, required this.onOpen});
 
   final Listing listing;
+  final Future<void> Function(String path) onOpen;
 
   @override
   Widget build(BuildContext context) => Material(
@@ -428,7 +468,7 @@ class _SellerCard extends StatelessWidget {
     borderRadius: BorderRadius.circular(upcxRadiusCard),
     clipBehavior: Clip.antiAlias,
     child: InkWell(
-      onTap: () => context.push('/estudiantes/${listing.sellerId}'),
+      onTap: () => onOpen('/estudiantes/${listing.sellerId}'),
       child: Padding(
         padding: const EdgeInsets.all(12),
         child: Row(

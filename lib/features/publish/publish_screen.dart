@@ -57,6 +57,14 @@ class _EditListingScreenState extends State<EditListingScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(
+      leading: IconButton(
+        tooltip: translate('Volver'),
+        onPressed: _back,
+        icon: const Icon(Icons.arrow_back),
+      ),
+      title: UiText(widget.republish ? 'Volver a publicar' : 'Editar aviso'),
+    ),
     body: SafeArea(
       child: FutureBuilder<Listing>(
         future: _listing,
@@ -133,6 +141,9 @@ class _PublishScreenState extends State<PublishScreen> {
 
   bool get _editing => widget.editing != null;
 
+  /// Editing and publishing again happen under an app bar of their own.
+  bool get _underAppBar => _editing || widget.copyFrom != null;
+
   @override
   void initState() {
     super.initState();
@@ -148,10 +159,7 @@ class _PublishScreenState extends State<PublishScreen> {
   }
 
   void _onTabVisit() {
-    if (_tabs?.index == 2 &&
-        _savedId != null &&
-        widget.editing == null &&
-        widget.copyFrom == null) {
+    if (_tabs?.index == 2 && _savedId != null && !_underAppBar) {
       _reset();
     }
   }
@@ -271,7 +279,12 @@ class _PublishScreenState extends State<PublishScreen> {
     bottom: false,
     child: ListView(
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-      padding: const EdgeInsets.fromLTRB(upcxGutter, 12, upcxGutter, 24),
+      padding: EdgeInsets.fromLTRB(
+        upcxGutter,
+        _underAppBar ? 4 : 12,
+        upcxGutter,
+        24,
+      ),
       children: [
         ..._header(),
         switch (_step) {
@@ -284,7 +297,9 @@ class _PublishScreenState extends State<PublishScreen> {
                   title: 'No pudimos cargar el formulario',
                   message: userMessage(snapshot.error!),
                   actionLabel: 'Reintentar',
-                  onAction: () => setState(() => _meta = _repo.meta()),
+                  onAction: () => setState(() {
+                    _meta = _repo.meta();
+                  }),
                 );
               }
               final meta = snapshot.data;
@@ -310,7 +325,7 @@ class _PublishScreenState extends State<PublishScreen> {
       return const [];
     }
     final title = switch (_step) {
-      0 => _editing ? 'Editar aviso' : 'Publicar aviso',
+      0 => 'Publicar aviso',
       1 => 'Fotos del aviso',
       _ => 'Vista previa',
     };
@@ -318,28 +333,18 @@ class _PublishScreenState extends State<PublishScreen> {
       0 =>
         _editing
             ? 'Revisa los datos antes de guardar los cambios.'
+            : widget.copyFrom != null
+            ? 'Revisa los datos antes de publicarlo de nuevo.'
             : 'Comparte lo que ya no necesitas',
       1 => 'Agrega hasta $maxPhotos fotos y elige la portada.',
       _ => 'Así lo verán los estudiantes en el catálogo.',
     };
     return [
-      if ((_editing || widget.copyFrom != null) && _step == 0)
-        Align(
-          alignment: Alignment.centerLeft,
-          child: IconButton(
-            tooltip: translate('Volver'),
-            onPressed: () {
-              if (context.canPop()) {
-                context.pop();
-              } else {
-                context.go('/mis-avisos');
-              }
-            },
-            icon: const Icon(Icons.arrow_back),
-          ),
-        ),
-      UiText(title, style: displayStyle()),
-      const SizedBox(height: 4),
+      // The app bar already names the first step.
+      if (!_underAppBar || _step > 0) ...[
+        UiText(title, style: displayStyle()),
+        const SizedBox(height: 4),
+      ],
       UiText(subtitle, style: const TextStyle(color: upcxMuted, fontSize: 13)),
       if (_step < 2) ...[
         const SizedBox(height: 12),
@@ -565,11 +570,17 @@ class _PublishScreenState extends State<PublishScreen> {
                 borderRadius: BorderRadius.circular(upcxRadiusControl),
                 child: AspectRatio(
                   aspectRatio: 3 / 2,
-                  child: first == null
-                      ? const ColoredBox(color: upcxSand)
-                      : first.imageId != null
-                      ? ListingPhoto(url: api.image(first.imageId!))
-                      : Image.file(File(first.path!), fit: BoxFit.cover),
+                  child: ColoredBox(
+                    color: upcxSand,
+                    child: first == null
+                        ? null
+                        : first.imageId != null
+                        ? ListingPhoto(
+                            url: api.image(first.imageId!),
+                            fit: BoxFit.contain,
+                          )
+                        : Image.file(File(first.path!), fit: BoxFit.contain),
+                  ),
                 ),
               ),
               const SizedBox(height: 12),
@@ -675,7 +686,7 @@ class _PublishScreenState extends State<PublishScreen> {
           onPressed: () => context.push('/mis-avisos'),
           child: const UiText('Mis avisos'),
         ),
-        if (!_editing)
+        if (!_underAppBar)
           TextButton(
             onPressed: _reset,
             child: const UiText('Publicar otro aviso'),

@@ -176,7 +176,6 @@ class _EvidenceScreenState extends State<EvidenceScreen>
     if (file == null || _amountError != null || _referenceError != null) {
       return;
     }
-    FocusManager.instance.primaryFocus?.unfocus();
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(

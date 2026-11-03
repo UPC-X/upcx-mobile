@@ -34,10 +34,12 @@ import '../../features/support/terms_screen.dart';
 import '../session/session_controller.dart';
 import '../session/summary_controller.dart';
 import '../widgets/upcx_widgets.dart';
+import 'keyboard_observer.dart';
 import 'tab_activity.dart';
 
 GoRouter buildRouter(SessionController session) => GoRouter(
   initialLocation: '/inicio',
+  observers: [KeyboardObserver()],
   refreshListenable: session.statusChanges,
   redirect: (context, state) {
     final path = state.matchedLocation;

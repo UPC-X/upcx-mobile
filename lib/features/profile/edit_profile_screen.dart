@@ -74,104 +74,106 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const UiText('Editar perfil')),
-    body: Form(
-      key: _form,
-      child: ListView(
-        padding: const EdgeInsets.all(upcxGutter),
-        children: [
-          TextFormField(
-            controller: _name,
-            maxLength: 80,
-            decoration: localizedInputDecoration(
-              context,
-              labelText: 'Nombre',
-              counterText: '',
+    body: SafeArea(
+      child: Form(
+        key: _form,
+        child: ListView(
+          padding: const EdgeInsets.all(upcxGutter),
+          children: [
+            TextFormField(
+              controller: _name,
+              maxLength: 80,
+              decoration: localizedInputDecoration(
+                context,
+                labelText: 'Nombre',
+                counterText: '',
+              ),
+              validator: (value) => (value ?? '').trim().isEmpty
+                  ? translate('Escribe tu nombre.')
+                  : null,
             ),
-            validator: (value) => (value ?? '').trim().isEmpty
-                ? translate('Escribe tu nombre.')
-                : null,
-          ),
-          const SizedBox(height: 12),
-          FutureBuilder<Meta>(
-            future: _meta,
-            builder: (context, snapshot) {
-              final campuses =
-                  snapshot.data?.campuses ??
-                  (_campus == null ? <String>[] : [_campus!]);
-              return DropdownButtonFormField<String>(
-                borderRadius: BorderRadius.circular(upcxRadiusControl),
-                style: upcxFieldText,
-                initialValue: _campus,
-                decoration: localizedInputDecoration(
-                  context,
-                  contentPadding: upcxDropdownPadding,
-                  labelText: 'Campus',
-                ),
-                items: [
-                  const DropdownMenuItem(
-                    value: '',
-                    child: UiText('Sin especificar'),
+            const SizedBox(height: 12),
+            FutureBuilder<Meta>(
+              future: _meta,
+              builder: (context, snapshot) {
+                final campuses =
+                    snapshot.data?.campuses ??
+                    (_campus == null ? <String>[] : [_campus!]);
+                return DropdownButtonFormField<String>(
+                  borderRadius: BorderRadius.circular(upcxRadiusControl),
+                  style: upcxFieldText,
+                  initialValue: _campus,
+                  decoration: localizedInputDecoration(
+                    context,
+                    contentPadding: upcxDropdownPadding,
+                    labelText: 'Campus',
                   ),
-                  for (final campus in campuses)
-                    DropdownMenuItem(value: campus, child: UiText(campus)),
-                ],
-                onChanged: _saving
-                    ? null
-                    : (value) => _campus = value == '' ? null : value,
-              );
-            },
-          ),
-          const SizedBox(height: 12),
-          TextFormField(
-            controller: _career,
-            maxLength: 80,
-            decoration: localizedInputDecoration(
-              context,
-              labelText: 'Carrera',
-              counterText: '',
+                  items: [
+                    const DropdownMenuItem(
+                      value: '',
+                      child: UiText('Sin especificar'),
+                    ),
+                    for (final campus in campuses)
+                      DropdownMenuItem(value: campus, child: UiText(campus)),
+                  ],
+                  onChanged: _saving
+                      ? null
+                      : (value) => _campus = value == '' ? null : value,
+                );
+              },
             ),
-          ),
-          const SizedBox(height: 12),
-          TextFormField(
-            controller: _cycle,
-            maxLength: 20,
-            decoration: localizedInputDecoration(
-              context,
-              labelText: 'Ciclo',
-              counterText: '',
+            const SizedBox(height: 12),
+            TextFormField(
+              controller: _career,
+              maxLength: 80,
+              decoration: localizedInputDecoration(
+                context,
+                labelText: 'Carrera',
+                counterText: '',
+              ),
             ),
-          ),
-          const SizedBox(height: 12),
-          TextFormField(
-            controller: _phone,
-            keyboardType: TextInputType.phone,
-            maxLength: 20,
-            decoration: localizedInputDecoration(
-              context,
-              labelText: 'Número de cobro',
-              counterText: '',
-              helperText: 'Es privado. Solo se envía al chat cuando eliges compartirlo.',
+            const SizedBox(height: 12),
+            TextFormField(
+              controller: _cycle,
+              maxLength: 20,
+              decoration: localizedInputDecoration(
+                context,
+                labelText: 'Ciclo',
+                counterText: '',
+              ),
             ),
-            validator: (value) {
-              final error = paymentPhoneError(
-                value ?? '',
-                original: _original.paymentPhone,
-              );
-              return error == null ? null : translate(error);
-            },
-          ),
-          if (_original.paymentPhone != null &&
-              !validPaymentPhone(_original.paymentPhone))
-            const UiText(
-              'Tu número anterior se conserva, pero debes actualizarlo a 9 dígitos antes de compartirlo.',
+            const SizedBox(height: 12),
+            TextFormField(
+              controller: _phone,
+              keyboardType: TextInputType.phone,
+              maxLength: 20,
+              decoration: localizedInputDecoration(
+                context,
+                labelText: 'Número de cobro',
+                counterText: '',
+                helperText: 'Es privado. Solo se envía al chat cuando eliges compartirlo.',
+              ),
+              validator: (value) {
+                final error = paymentPhoneError(
+                  value ?? '',
+                  original: _original.paymentPhone,
+                );
+                return error == null ? null : translate(error);
+              },
             ),
-          if (_error != null) UiText(_error!),
-          const SizedBox(height: 16),
-          FilledButton(
-            onPressed: _saving ? null : _save,
-            child: UiText(_saving ? 'Guardando…' : 'Guardar cambios'),
-          ),
-        ],
+            if (_original.paymentPhone != null &&
+                !validPaymentPhone(_original.paymentPhone))
+              const UiText(
+                'Tu número anterior se conserva, pero debes actualizarlo a 9 dígitos antes de compartirlo.',
+              ),
+            if (_error != null) UiText(_error!),
+            const SizedBox(height: 16),
+            FilledButton(
+              onPressed: _saving ? null : _save,
+              child: UiText(_saving ? 'Guardando…' : 'Guardar cambios'),
+            ),
+          ],
+        ),
       ),
     ),
   );

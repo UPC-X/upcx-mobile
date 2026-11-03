@@ -121,7 +121,6 @@ class _ClosureScreenState extends State<ClosureScreen>
   }
 
   Future<void> _confirmDelivery(Deal deal) async {
-    FocusManager.instance.primaryFocus?.unfocus();
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -160,7 +159,7 @@ class _ClosureScreenState extends State<ClosureScreen>
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const UiText('Conservar acuerdo'),
+            child: const UiText('Volver'),
           ),
           FilledButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
@@ -196,7 +195,6 @@ class _ClosureScreenState extends State<ClosureScreen>
   /// Opens a child screen and reads the thread again when it closes, since a
   /// past deal may have been reviewed there.
   void _open(String path) {
-    FocusManager.instance.primaryFocus?.unfocus();
     unawaited(
       context.push<void>('$_base$path').then((_) => _controller.refresh()),
     );
