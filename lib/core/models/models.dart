@@ -173,6 +173,19 @@ class Profile {
   /// False while the current terms of use await this student's acceptance.
   final bool termsAccepted;
 
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'email': email,
+    'name': name,
+    'campus': campus,
+    'career': career,
+    'cycle': cycle,
+    'payment_phone': paymentPhone,
+    'language': language,
+    'terms_accepted': termsAccepted,
+    'terms_version': currentTermsVersion,
+  };
+
   Profile withTermsAccepted(bool accepted) => Profile(
     id: id,
     email: email,

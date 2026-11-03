@@ -19,6 +19,10 @@ class PublishPhotos extends StatelessWidget {
     required this.onRemove,
     required this.onMakeCover,
     this.error,
+    this.isUploading,
+    this.isUploaded,
+    this.uploadError,
+    this.onRetry,
   });
 
   final List<PhotoSlot> photos;
@@ -27,6 +31,10 @@ class PublishPhotos extends StatelessWidget {
   final void Function(int index) onRemove;
   final void Function(int index) onMakeCover;
   final String? error;
+  final bool Function(PhotoSlot)? isUploading;
+  final bool Function(PhotoSlot)? isUploaded;
+  final String? Function(PhotoSlot)? uploadError;
+  final void Function(PhotoSlot)? onRetry;
 
   @override
   Widget build(BuildContext context) => Column(
@@ -46,6 +54,10 @@ class PublishPhotos extends StatelessWidget {
                     slot: photos[i],
                     api: api,
                     cover: i == 0,
+                    uploading: isUploading?.call(photos[i]) ?? false,
+                    uploaded: isUploaded?.call(photos[i]) ?? false,
+                    error: uploadError?.call(photos[i]),
+                    onRetry: () => onRetry?.call(photos[i]),
                     onRemove: () => onRemove(i),
                     onMakeCover: i == 0 ? null : () => onMakeCover(i),
                   ),
@@ -82,6 +94,10 @@ class _PhotoTile extends StatelessWidget {
     required this.cover,
     required this.onRemove,
     required this.onMakeCover,
+    required this.uploading,
+    required this.uploaded,
+    required this.error,
+    required this.onRetry,
   });
 
   final PhotoSlot slot;
@@ -89,11 +105,15 @@ class _PhotoTile extends StatelessWidget {
   final bool cover;
   final VoidCallback onRemove;
   final VoidCallback? onMakeCover;
+  final bool uploading;
+  final bool uploaded;
+  final String? error;
+  final VoidCallback onRetry;
 
   @override
   Widget build(BuildContext context) {
     final image = slot.imageId != null
-        ? ListingPhoto(url: api.image(slot.imageId!))
+        ? ListingPhoto(url: api.image(slot.imageId!, thumb: true))
         : Image.file(File(slot.path!), fit: BoxFit.cover);
     return ClipRRect(
       borderRadius: BorderRadius.circular(upcxRadiusControl),
@@ -101,6 +121,45 @@ class _PhotoTile extends StatelessWidget {
         fit: StackFit.expand,
         children: [
           image,
+          if (uploading)
+            Center(
+              child: SizedBox.square(
+                dimension: 24,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  semanticsLabel: translate('Subiendo foto'),
+                ),
+              ),
+            ),
+          if (uploaded)
+            Positioned(
+              top: 5,
+              left: 5,
+              child: DecoratedBox(
+                decoration: const BoxDecoration(
+                  color: Colors.white,
+                  shape: BoxShape.circle,
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.all(3),
+                  child: Icon(
+                    Icons.cloud_done,
+                    size: 18,
+                    color: upcxTeal,
+                    semanticLabel: translate('Foto subida'),
+                  ),
+                ),
+              ),
+            ),
+          if (error != null)
+            Center(
+              child: IconButton(
+                tooltip: '${translate('Reintentar')}: ${translate(error!)}',
+                onPressed: onRetry,
+                style: IconButton.styleFrom(backgroundColor: Colors.white),
+                icon: const Icon(Icons.refresh, color: upcxGranate),
+              ),
+            ),
           Positioned(
             top: 0,
             right: 0,

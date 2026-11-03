@@ -134,10 +134,7 @@ class _EvidenceScreenState extends State<EvidenceScreen>
   }
 
   Future<void> _pick() async {
-    final file = await _picker.pickImage(
-      source: ImageSource.gallery,
-      imageQuality: 85,
-    );
+    final file = await _picker.pickImage(source: ImageSource.gallery);
     if (file != null && mounted) {
       setState(() {
         _picked = file;

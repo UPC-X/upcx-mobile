@@ -295,7 +295,9 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
                 child: SizedBox(
                   width: 72,
                   height: 72,
-                  child: ListingPhoto(url: api.image(listing.imageId)),
+                  child: ListingPhoto(
+                    url: api.image(listing.imageId, thumb: true),
+                  ),
                 ),
               ),
               const SizedBox(width: 12),

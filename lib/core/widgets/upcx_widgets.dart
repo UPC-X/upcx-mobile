@@ -1,6 +1,7 @@
 import '../l10n/locale_controller.dart';
 
 import 'package:flutter/material.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:provider/provider.dart';
 
 import '../api/upcx_api.dart';
@@ -235,7 +236,7 @@ class ListingCard extends StatelessWidget {
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  ListingPhoto(url: api.image(listing.imageId)),
+                  ListingPhoto(url: api.image(listing.imageId, thumb: true)),
                   Positioned(
                     top: 0,
                     right: 0,
@@ -300,12 +301,16 @@ class ListingPhoto extends StatelessWidget {
   final BoxFit fit;
 
   @override
-  Widget build(BuildContext context) => Image.network(
-    url,
+  Widget build(BuildContext context) => CachedNetworkImage(
+    imageUrl: url,
+    memCacheWidth:
+        (MediaQuery.sizeOf(context).width *
+                MediaQuery.devicePixelRatioOf(context))
+            .round()
+            .clamp(1, 1600),
     fit: fit,
-    loadingBuilder: (context, child, progress) =>
-        progress == null ? child : const ColoredBox(color: upcxSand),
-    errorBuilder: (context, error, stack) => const ColoredBox(
+    placeholder: (context, url) => const ColoredBox(color: upcxSand),
+    errorWidget: (context, url, error) => const ColoredBox(
       color: upcxSand,
       child: Center(
         child: Icon(Icons.image_outlined, color: upcxMuted, size: 32),

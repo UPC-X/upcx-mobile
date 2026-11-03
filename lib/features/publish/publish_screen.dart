@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import '../../core/l10n/locale_controller.dart';
 
 import 'dart:io';
@@ -232,10 +234,24 @@ class _PublishScreenState extends State<PublishScreen> {
       }
       _photoError = null;
     });
+    for (final photo in _draft.photos.where((photo) => photo.path != null)) {
+      unawaited(_uploadSelected(photo));
+    }
+  }
+
+  Future<void> _uploadSelected(PhotoSlot photo) async {
+    final task = _repo.uploadPhoto(photo);
+    if (mounted) setState(() {});
+    try {
+      await task;
+    } catch (_) {
+      /* The tile offers retry and Publish retries. */
+    }
+    if (mounted) setState(() {});
   }
 
   Future<List<String>> _fromGallery(int limit) async {
-    final files = await _picker.pickMultiImage(limit: limit, imageQuality: 85);
+    final files = await _picker.pickMultiImage(limit: limit);
     return [for (final file in files) file.path];
   }
 
@@ -529,6 +545,10 @@ class _PublishScreenState extends State<PublishScreen> {
           _draft.photos.insert(0, photo);
         }),
         error: _photoError,
+        isUploading: _repo.isUploading,
+        isUploaded: _repo.isUploaded,
+        uploadError: (photo) => _repo.uploadErrors[photo],
+        onRetry: (photo) => unawaited(_uploadSelected(photo)),
       ),
       const SizedBox(height: 16),
       Row(
