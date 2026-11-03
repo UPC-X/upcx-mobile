@@ -8,104 +8,68 @@
     "architecture": "arm64"
   },
   "measured_on": "2026-11-03",
-  "source_state": "feature/mobile-efficiency, before integration into develop",
+  "source_state": "feature/mobile-efficiency, code of the integrated PR",
   "runs_per_case": 5,
   "unit": "milliseconds; since_intent_ms counts from just before the am start intent",
   "cases": {
     "api_up": {
       "android_total_ms": {
-        "median": 295,
-        "min": 278,
-        "max": 300
+        "median": 260,
+        "min": 259,
+        "max": 274
       },
       "android_wait_ms": {
-        "median": 296,
-        "min": 279,
-        "max": 305
+        "median": 263,
+        "min": 261,
+        "max": 275
       },
       "first_frame.dart_ms": {
-        "median": 3,
-        "min": 3,
-        "max": 4,
+        "median": 21,
+        "min": 2,
+        "max": 24,
         "n": 5
       },
       "first_frame.since_intent_ms": {
-        "median": 232,
-        "min": 229,
-        "max": 235,
+        "median": 258,
+        "min": 232,
+        "max": 271,
         "n": 5
       },
       "catalog_cached_content.dart_ms": {
-        "median": 108,
-        "min": 92,
-        "max": 120,
+        "median": 71,
+        "min": 67,
+        "max": 76,
         "n": 5
       },
       "catalog_cached_content.since_intent_ms": {
-        "median": 338,
-        "min": 323,
-        "max": 346,
+        "median": 309,
+        "min": 299,
+        "max": 323,
         "n": 5
       },
       "catalog_network_content.dart_ms": {
-        "median": 138,
-        "min": 131,
-        "max": 156,
+        "median": 101,
+        "min": 90,
+        "max": 132,
         "n": 5
       },
       "catalog_network_content.since_intent_ms": {
-        "median": 369,
-        "min": 360,
-        "max": 384,
+        "median": 331,
+        "min": 329,
+        "max": 380,
         "n": 5
       }
     },
     "http503": {
       "android_total_ms": {
-        "median": 253,
+        "median": 256,
         "min": 249,
+        "max": 265
+      },
+      "android_wait_ms": {
+        "median": 257,
+        "min": 251,
         "max": 267
-      },
-      "android_wait_ms": {
-        "median": 256,
-        "min": 251,
-        "max": 269
-      },
-      "first_frame.dart_ms": {
-        "median": 3,
-        "min": 3,
-        "max": 4,
-        "n": 5
-      },
-      "first_frame.since_intent_ms": {
-        "median": 230,
-        "min": 225,
-        "max": 237,
-        "n": 5
-      },
-      "catalog_cached_content.dart_ms": {
-        "median": 74,
-        "min": 65,
-        "max": 75,
-        "n": 5
-      },
-      "catalog_cached_content.since_intent_ms": {
-        "median": 299,
-        "min": 297,
-        "max": 302,
-        "n": 5
-      }
-    },
-    "unreachable": {
-      "android_total_ms": {
-        "median": 254,
-        "min": 251,
-        "max": 258
-      },
-      "android_wait_ms": {
-        "median": 256,
-        "min": 252,
-        "max": 261
       },
       "first_frame.dart_ms": {
         "median": 23,
@@ -114,21 +78,57 @@
         "n": 5
       },
       "first_frame.since_intent_ms": {
-        "median": 247,
-        "min": 246,
-        "max": 251,
+        "median": 262,
+        "min": 249,
+        "max": 267,
         "n": 5
       },
       "catalog_cached_content.dart_ms": {
-        "median": 74,
-        "min": 73,
-        "max": 76,
+        "median": 72,
+        "min": 67,
+        "max": 73,
         "n": 5
       },
       "catalog_cached_content.since_intent_ms": {
-        "median": 301,
+        "median": 308,
+        "min": 297,
+        "max": 314,
+        "n": 5
+      }
+    },
+    "unreachable": {
+      "android_total_ms": {
+        "median": 255,
+        "min": 247,
+        "max": 268
+      },
+      "android_wait_ms": {
+        "median": 258,
+        "min": 248,
+        "max": 274
+      },
+      "first_frame.dart_ms": {
+        "median": 23,
+        "min": 20,
+        "max": 29,
+        "n": 5
+      },
+      "first_frame.since_intent_ms": {
+        "median": 258,
+        "min": 250,
+        "max": 265,
+        "n": 5
+      },
+      "catalog_cached_content.dart_ms": {
+        "median": 70,
+        "min": 64,
+        "max": 75,
+        "n": 5
+      },
+      "catalog_cached_content.since_intent_ms": {
+        "median": 303,
         "min": 296,
-        "max": 303,
+        "max": 312,
         "n": 5
       }
     }
@@ -148,5 +148,6 @@
     "actual Render cold start",
     "CDN latency",
     "other devices"
-  ]
+  ],
+  "apk_sha256_prefix": "e87252539704faa6"
 }

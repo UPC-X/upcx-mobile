@@ -1,39 +1,27 @@
 {
   "test": "integration_test/performance_test.dart",
-  "apk_sha256": "514d95e2af83843f96917042cd7b3ecee49f9edc0d31cc68988e342eba33420a",
-  "apk_bytes": 34364467,
+  "apk_sha256": "2b6f48410291ee4281773e95d561d50e20b40fa6197863a64ff2c63dd1557e26",
+  "apk_bytes": 46497976,
   "device": {
     "model": "SM-S938B",
     "android_version": "16",
     "architecture": "arm64"
   },
-  "measurement_completed_utc": "2026-11-03T13:43:42.158856+00:00",
+  "measurement_completed_utc": "2026-11-03T15:29:07+00:00",
   "runs": 1,
-  "source_state": "feature/mobile-efficiency, before integration into develop",
+  "source_state": "feature/mobile-efficiency, code of the integrated PR",
   "network_context": "ADB reverse over USB to isolated API on computer; local HTTP503 proxy simulation; no R2, Render or mobile-network latency",
   "metrics": {
-    "cached_render_under_1s": true,
-    "catalog_network_ms": 29,
-    "login_client_ms": 277,
-    "completed": true,
-    "receipt": {
-      "width": 2000,
-      "height": 1500,
-      "bytes": 1302914,
-      "exif": false,
-      "prepare_ms": 127
-    },
-    "wake_banner_observed_ms": 4032,
-    "synthetic": true,
-    "cached_catalog_render_ms": 104,
-    "optimistic_message_visible_ms": 0,
-    "poll_interval_seconds": 15,
     "schema": 1,
+    "profile_mode": true,
+    "synthetic": true,
+    "completed": true,
+    "login_client_ms": 199,
     "photos": [
       {
         "index": 0,
         "input_bytes": 3240127,
-        "prepare_ms": 188,
+        "prepare_ms": 183,
         "full": {
           "width": 1600,
           "height": 1200,
@@ -46,12 +34,12 @@
           "bytes": 69648,
           "exif": false
         },
-        "upload_ms": 83
+        "upload_ms": 68
       },
       {
         "index": 1,
         "input_bytes": 3240127,
-        "prepare_ms": 190,
+        "prepare_ms": 185,
         "full": {
           "width": 1200,
           "height": 1600,
@@ -64,12 +52,12 @@
           "bytes": 69677,
           "exif": false
         },
-        "upload_ms": 88
+        "upload_ms": 68
       },
       {
         "index": 2,
         "input_bytes": 3240989,
-        "prepare_ms": 193,
+        "prepare_ms": 168,
         "full": {
           "width": 1200,
           "height": 1600,
@@ -82,12 +70,12 @@
           "bytes": 69652,
           "exif": false
         },
-        "upload_ms": 93
+        "upload_ms": 83
       },
       {
         "index": 3,
         "input_bytes": 3240127,
-        "prepare_ms": 195,
+        "prepare_ms": 171,
         "full": {
           "width": 1600,
           "height": 1200,
@@ -100,12 +88,12 @@
           "bytes": 69648,
           "exif": false
         },
-        "upload_ms": 92
+        "upload_ms": 79
       },
       {
         "index": 4,
         "input_bytes": 3240127,
-        "prepare_ms": 141,
+        "prepare_ms": 130,
         "full": {
           "width": 1600,
           "height": 1200,
@@ -118,14 +106,26 @@
           "bytes": 69648,
           "exif": false
         },
-        "upload_ms": 71
+        "upload_ms": 62
       }
     ],
-    "fixture_download_ms": 672,
+    "fixture_download_ms": 615,
+    "five_photo_batch_ms": 711,
+    "receipt": {
+      "width": 2000,
+      "height": 1500,
+      "bytes": 1302914,
+      "exif": false,
+      "prepare_ms": 110
+    },
+    "catalog_network_ms": 26,
+    "optimistic_message_visible_ms": 0,
+    "message_ack_ms": 21,
+    "poll_interval_seconds": 15,
+    "cached_catalog_render_ms": 91,
+    "cached_render_under_1s": true,
     "network_unavailable_kind": "local proxy HTTP503 simulation, not airplane mode or real Render sleep",
-    "message_ack_ms": 50,
-    "five_photo_batch_ms": 802,
-    "profile_mode": true
+    "wake_banner_observed_ms": 4053
   },
   "metric_notes": {
     "optimistic_message_visible_ms": "Synchronous model insertion only; no chat frame was measured",
@@ -150,12 +150,12 @@
     "uploaded_variants_total_bytes": 4523480,
     "combined_byte_reduction_percent": 72.08,
     "prepare_ms_range": [
-      141,
-      195
+      130,
+      185
     ],
     "upload_ms_range": [
-      71,
-      93
+      62,
+      83
     ]
   },
   "fixtures": [

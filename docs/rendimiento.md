@@ -18,43 +18,55 @@ Trabajo del 3-nov-2026. No se ha publicado una nueva QA ni se ha cambiado el ser
 
 ## Validación física local del 3-nov-2026
 
-Se completó una corrida instrumentada en **Samsung SM-S938B, Android 16, arm64**, con Flutter en modo **profile** y el paquete separado **UPC-X Perf**. La aplicación QA instalada no se sustituyó y no hubo distribución Firebase. Evidencia agregada sin serial, cuentas, tokens ni mensajes: [device-results.json](device-results.json). El SHA256 del APK del harness queda registrado en ese archivo, antes de reemplazar el artefacto local por una compilación normal para medir arranque frío.
+Se repitió con el código final una corrida instrumentada en **Samsung SM-S938B, Android 16, arm64**, con Flutter en modo **profile** y el paquete separado **UPC-X Perf**. La aplicación QA instalada no se sustituyó y no hubo distribución Firebase. Evidencia agregada sin serial, cuentas, tokens ni mensajes: [device-results.json](device-results.json). El SHA256 del APK del harness queda registrado en ese archivo, antes de reemplazar el artefacto local por una compilación normal para medir arranque frío.
 
 | Medida | Resultado de esta corrida |
 |---|---:|
-| Login HTTP y almacenamiento seguro nativo | 277 ms |
-| Catálogo por red local | 29 ms |
-| Catálogo visible desde disco con proxy HTTP 503 | 104 ms |
-| Banner de despertar observado | 4032 ms |
-| Preparación, inspección y subida de cinco parejas full/thumb, máximo dos trabajos | 802 ms |
-| Preparación por foto | 141–195 ms |
-| Subida de cada pareja de variantes | 71–93 ms |
-| Preparar comprobante, máximo 2000 px | 127 ms |
-| Confirmación HTTP del mensaje | 50 ms |
+| Login HTTP y almacenamiento seguro nativo | 199 ms |
+| Catálogo por red local | 26 ms |
+| Catálogo visible desde disco con proxy HTTP 503 | 91 ms |
+| Banner de despertar observado | 4053 ms |
+| Preparación, inspección y subida de cinco parejas full/thumb, máximo dos trabajos | 711 ms |
+| Preparación por foto | 130–185 ms |
+| Subida de cada pareja de variantes | 62–83 ms |
+| Preparar comprobante, máximo 2000 px | 110 ms |
+| Confirmación HTTP del mensaje | 21 ms |
 | Intervalo adaptativo después de sondeos sin cambios | 15 s |
 
 Los cinco JPEG de entrada sumaron **16.201.497 bytes**. Los full preparados sumaron **4.175.207 bytes**, y sus thumbnails **348.273 bytes**: el conjunto subido fue **4.523.480 bytes**, un **72,08 % menos** que los originales JPEG sintéticos. Cada full quedó dentro de 1600 px y cada thumb dentro de 480 px; ambos sin EXIF. La imagen de píxeles horizontales con EXIF Orientation 6 produjo físicamente 1200×1600 y su miniatura 360×480, sin depender de metadata para mostrarse vertical. El comprobante preparado quedó en 2000×1500, sin EXIF; este paso no lo subió a almacenamiento público.
 
 **Alcance de la evidencia:** es una sola ejecución y cinco imágenes distintas, no un promedio de múltiples corridas, una mediana de dispositivos ni un percentil de producción. La red fue USB hacia una API en la computadora: no incluye R2, Render, Lima–Ohio ni una conexión móvil. La falta de disponibilidad se simuló con HTTP 503; no se activó modo avión ni se midió un despertar real de Render.
 
-Los 104 ms corresponden a pintar el catálogo desde disco **en un proceso ya iniciado** por integration_test. Es evidencia de esa restauración, no de un arranque frío completo de Android. La inserción optimista observada tomó 0 ms con la resolución del reloj, pero se comprobó en el modelo del controlador; no se midió el primer frame de la pantalla del chat. Los 802 ms tampoco incluyen el POST final de publicación ni el botón Publicar y su navegación. Por tanto estos datos no acreditan las metas completas de arranque frío, aparición visual del mensaje o botón Publicar en menos de un segundo.
+Los 91 ms corresponden a pintar el catálogo desde disco **en un proceso ya iniciado** por integration_test. Es evidencia de esa restauración, no de un arranque frío completo de Android. La inserción optimista observada tomó 0 ms con la resolución del reloj, pero se comprobó en el modelo del controlador; no se midió el primer frame de la pantalla del chat. Los 711 ms tampoco incluyen el POST final de publicación ni el botón Publicar y su navegación. Por tanto estos datos no acreditan las metas completas de arranque frío, aparición visual del mensaje o botón Publicar en menos de un segundo.
 
 La guía [device-benchmark.md](device-benchmark.md) permite repetir el recorrido y describe el procedimiento local utilizado para evitar el fallo nativo del compilador de Windows, sin cambiar la optimización del perfil Android. La evidencia física no cambia por sí sola el veredicto M-05 del informe.
 
 ## Arranque frío
 
-Medido el mismo día en ese teléfono con `lib/main.dart` en modo perfil. El proceso se detuvo antes de cada arranque y Android informó `COLD` en todos. Son cinco arranques por caso; cada celda da la mediana, con mínimo y máximo, en milisegundos desde el intent. Datos: [device-cold-start.json](device-cold-start.json).
+Medido el mismo día en ese teléfono con `lib/main.dart` en modo perfil y el código final. El proceso se detuvo antes de cada arranque y Android informó `COLD` en todos. Son cinco arranques por caso; cada celda da la mediana, con mínimo y máximo, en milisegundos desde el intent. Datos: [device-cold-start.json](device-cold-start.json).
 
 | Caso | TotalTime de Android | Primer frame | Catálogo desde disco | Catálogo desde la API |
 |---|---:|---:|---:|---:|
-| API disponible | 295 (278–300) | 232 (229–235) | 338 (323–346) | 369 (360–384) |
-| Proxy con HTTP 503 | 253 (249–267) | 230 (225–237) | 299 (297–302) | — |
-| Conexión rechazada | 254 (251–258) | 247 (246–251) | 301 (296–303) | — |
+| API disponible | 260 (259–274) | 258 (232–271) | 309 (299–323) | 331 (329–380) |
+| Proxy con HTTP 503 | 256 (249–265) | 262 (249–267) | 308 (297–314) | — |
+| Conexión rechazada | 255 (247–268) | 258 (250–265) | 303 (296–312) | — |
 
 La meta de contenido en menos de un segundo se cumple en este teléfono en los tres casos. La marca de catálogo se registra cuando el controlador ya tiene filas, no cuando un frame las muestra; una captura a los seis segundos confirmó el contenido en pantalla. Es un teléfono de gama alta con la API local por USB: no representa otros dispositivos, modo avión ni el despertar real de Render.
 
+## Comprobado en el teléfono con la app
+
+También con el código final y datos sintéticos:
+
+- **Servidor dormido:** con el proxy en 503, a los seis segundos se ve el catálogo con sus fotos y el aviso «Despertando el servidor». Un aviso conocido abre con sus datos, y al responder la API el aviso desaparece.
+- **Chat largo:** una conversación de 464 mensajes, con filas muy altas, abre en su último mensaje.
+- **Enviar:** el mensaje ya estaba en pantalla en una captura terminada 0,40 s después del toque, contando la propia captura. Es una cota superior, no una medición por frame.
+- **Inglés:** el arranque en frío conserva el idioma y muestra sus instantáneas.
+- **Cerrar sesión:** las instantáneas pasan de 6 a 0, y un arranque sin sesión con el servidor dormido no muestra datos anteriores. La caché de imágenes se conserva, porque solo guarda fotos públicas de avisos: los comprobantes usan `Image.network`, sin disco.
+
+**Límite conocido:** las instantáneas se guardan por idioma, y cambiar de idioma no vuelve a pedir datos. Si un estudiante cambia de idioma, cierra la app sin que se refresque nada y la abre con el servidor dormido, ve el aviso de despertar y un spinner hasta que la API responde. Desde la primera lectura en ese idioma ya abre con contenido.
+
 ## Verificaciones que quedan separadas
 
-Medir botón Publicar hasta confirmación y primer frame del mensaje en el chat; recorrer un chat largo; comprobar modo avión real y la desaparición de instantáneas al cerrar sesión. La validación contra R2/CDN y Render suspendido requiere el entorno correspondiente y se documenta aparte. El objetivo completo de menos de un segundo sigue sujeto a esas mediciones.
+Sin medir: botón Publicar hasta la confirmación, porque el recorrido no abre el selector de fotos del sistema en un teléfono personal, y primer frame del mensaje con precisión de frame. Modo avión real: esta compilación apunta a `127.0.0.1` por USB, de modo que el modo avión no cambia su conexión; requiere una QA firmada contra un origen público. La validación contra R2/CDN y Render suspendido requiere el entorno correspondiente y se documenta aparte. El objetivo completo de menos de un segundo sigue sujeto a esas mediciones.
 
 La arquitectura de la APK QA se conserva hasta confirmar que todos los teléfonos del grupo son ARM64. El equipo conectado sí informó arm64; eso no acredita la arquitectura de los otros cuatro teléfonos. Este trabajo no hace envíos de Firebase.
