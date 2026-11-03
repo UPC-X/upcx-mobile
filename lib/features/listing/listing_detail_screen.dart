@@ -17,7 +17,9 @@ import '../chats/inbox_controller.dart';
 import '../saved/saved_actions.dart';
 
 class ListingDetailScreen extends StatefulWidget {
-  const ListingDetailScreen({super.key, required this.id});
+  const ListingDetailScreen({super.key, required this.id, this.initial});
+
+  final Listing? initial;
 
   final String id;
 
@@ -27,16 +29,18 @@ class ListingDetailScreen extends StatefulWidget {
 
 class _ListingDetailScreenState extends State<ListingDetailScreen> {
   late Future<Listing> _listing;
+  Listing? _visible;
 
   @override
   void initState() {
     super.initState();
+    _visible = widget.initial;
     _listing = _fetch();
   }
 
   Future<Listing> _fetch() async {
     final data = await context.read<UpcxApi>().call('/listings/${widget.id}');
-    return Listing.fromJson(Map<String, dynamic>.from(data as Map));
+    return _visible = Listing.fromJson(Map<String, dynamic>.from(data as Map));
   }
 
   void _retry() {
@@ -44,6 +48,11 @@ class _ListingDetailScreenState extends State<ListingDetailScreen> {
       _listing = _fetch();
     });
   }
+
+  /// The API said this listing is no longer available, unlike a failure to
+  /// reach it, which leaves what is already on screen.
+  static bool _gone(Object? error) =>
+      error is ApiException && const [403, 404, 410].contains(error.status);
 
   void _back() {
     if (context.canPop()) {
@@ -61,8 +70,13 @@ class _ListingDetailScreenState extends State<ListingDetailScreen> {
     final Listing fresh;
     try {
       fresh = await _fetch();
-    } catch (_) {
-      // A temporary failure leaves what is on screen.
+    } catch (error) {
+      if (mounted && _gone(error)) {
+        setState(() {
+          // Its builder only subscribes on the next frame.
+          _listing = Future<Listing>.error(error)..ignore();
+        });
+      }
       return;
     }
     if (mounted) {
@@ -76,8 +90,9 @@ class _ListingDetailScreenState extends State<ListingDetailScreen> {
   Widget build(BuildContext context) => Scaffold(
     body: FutureBuilder<Listing>(
       future: _listing,
+      initialData: _visible,
       builder: (context, snapshot) {
-        if (snapshot.hasError) {
+        if (snapshot.hasError && (_visible == null || _gone(snapshot.error))) {
           return SafeArea(
             child: Column(
               children: [
@@ -104,7 +119,7 @@ class _ListingDetailScreenState extends State<ListingDetailScreen> {
             ),
           );
         }
-        final listing = snapshot.data;
+        final listing = snapshot.data ?? _visible;
         if (listing == null) {
           return const Center(child: CircularProgressIndicator());
         }
@@ -230,6 +245,7 @@ class _ListingGalleryState extends State<_ListingGallery> {
         fit: StackFit.expand,
         children: [
           PageView.builder(
+            allowImplicitScrolling: true,
             controller: _pages,
             itemCount: ids.length,
             onPageChanged: (page) => setState(() => _current = page),

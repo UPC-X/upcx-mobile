@@ -19,6 +19,14 @@ class InboxController extends ChangeNotifier {
   int total = 0;
   int _offset = 0;
   int _generation = 0;
+  int _loadRun = 0;
+  DateTime? _refreshedAt;
+
+  Future<void> ensureFresh() =>
+      _refreshedAt != null &&
+          DateTime.now().difference(_refreshedAt!) < const Duration(seconds: 60)
+      ? Future.value()
+      : refresh();
   bool unreadOnly = false;
   String query = '';
   String? error;
@@ -46,17 +54,43 @@ class InboxController extends ChangeNotifier {
 
   Future<void> ensureLoaded() => loaded || loading ? Future.value() : load();
 
-  Future<void> load() async {
+  Future<void> load({bool replace = false}) async {
+    if (loading && !replace) return;
+    final run = ++_loadRun;
     loading = true;
+    final generation = _generation;
+    if (_items.isEmpty) {
+      final cached = await api.snapshot(
+        '/conversations',
+        query: {
+          'limit': '$pageSize',
+          'offset': '0',
+          if (unreadOnly) 'unread': 'true',
+        },
+      );
+      if (generation != _generation) return;
+      final rows = cachedRows(cached, ConversationSummary.fromJson);
+      if (rows != null) {
+        _items.addAll(rows);
+        total =
+            int.tryParse(cached!.header('X-Total-Count') ?? '') ??
+            _items.length;
+        _offset = _items.length;
+        loaded = true;
+        notifyListeners();
+      }
+    }
     error = null;
     notifyListeners();
     try {
       await _fetch(reset: true);
     } catch (e) {
-      error = userMessage(e);
+      if (run == _loadRun) error = userMessage(e);
     } finally {
-      loading = false;
-      notifyListeners();
+      if (run == _loadRun) {
+        loading = false;
+        notifyListeners();
+      }
     }
   }
 
@@ -115,12 +149,14 @@ class InboxController extends ChangeNotifier {
       if (!_items.any((item) => item.id == row.id)) _items.add(row);
     }
     loaded = true;
+    _refreshedAt = DateTime.now();
     await summary.refresh();
   }
 
+  /// What is still loading belongs to the other filter, so this replaces it.
   Future<void> setUnreadOnly(bool value) {
     unreadOnly = value;
-    return load();
+    return load(replace: true);
   }
 
   void setQuery(String value) {
@@ -130,7 +166,9 @@ class InboxController extends ChangeNotifier {
 
   void clear() {
     _items.clear();
+    _refreshedAt = null;
     _generation++;
+    _loadRun++;
     total = 0;
     _offset = 0;
     loadingMore = false;

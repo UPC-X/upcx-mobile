@@ -48,10 +48,16 @@ class _UpcxAppState extends State<UpcxApp> {
   void initState() {
     super.initState();
     locales.addListener(_onLocaleChanged);
-    unawaited(locales.restore());
     session.addListener(_onSessionChanged);
     router.routerDelegate.addListener(_askTerms);
-    unawaited(session.restore());
+    unawaited(_restore());
+  }
+
+  /// In this order: snapshots are kept per language, so a student reading in
+  /// English would otherwise miss theirs on every cold start.
+  Future<void> _restore() async {
+    await locales.restore();
+    if (mounted) await session.restore();
   }
 
   void _onLocaleChanged() {
@@ -122,7 +128,48 @@ class _UpcxAppState extends State<UpcxApp> {
       theme: buildUpcxTheme(),
       builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
         value: SystemUiOverlayStyle.dark,
-        child: child!,
+        child: StreamBuilder<bool>(
+          stream: widget.api.warmupChanges,
+          initialData: widget.api.warming,
+          builder: (context, snapshot) {
+            final warming = snapshot.data == true;
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (warming)
+                  Material(
+                    color: const Color(0xfffff3d6),
+                    child: SafeArea(
+                      bottom: false,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 8,
+                        ),
+                        child: Semantics(
+                          liveRegion: true,
+                          child: Text(
+                            locales.locale.languageCode == 'en'
+                                ? 'Waking up the server…'
+                                : 'Despertando el servidor…',
+                            style: const TextStyle(fontSize: 13),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                // The notice already covers the status bar.
+                Expanded(
+                  child: MediaQuery.removePadding(
+                    context: context,
+                    removeTop: warming,
+                    child: child!,
+                  ),
+                ),
+              ],
+            );
+          },
+        ),
       ),
       routerConfig: router,
     ),

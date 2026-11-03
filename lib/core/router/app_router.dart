@@ -35,6 +35,7 @@ import '../session/session_controller.dart';
 import '../session/summary_controller.dart';
 import '../widgets/upcx_widgets.dart';
 import 'keyboard_observer.dart';
+import '../models/models.dart';
 import 'tab_activity.dart';
 
 GoRouter buildRouter(SessionController session) => GoRouter(
@@ -85,8 +86,10 @@ GoRouter buildRouter(SessionController session) => GoRouter(
     ),
     GoRoute(
       path: '/aviso/:id',
-      builder: (context, state) =>
-          ListingDetailScreen(id: state.pathParameters['id']!),
+      builder: (context, state) => ListingDetailScreen(
+        id: state.pathParameters['id']!,
+        initial: state.extra is Listing ? state.extra as Listing : null,
+      ),
     ),
     GoRoute(
       path: '/aviso/:id/editar',
@@ -256,7 +259,7 @@ class _MainShellState extends State<_MainShell> with WidgetsBindingObserver {
     unawaited(context.read<SummaryController>().refresh());
     if ((destination ?? widget.shell.currentIndex) == 3 &&
         ModalRoute.of(context)?.isCurrent == true) {
-      unawaited(context.read<InboxController>().refresh());
+      unawaited(context.read<InboxController>().ensureFresh());
     }
   }
 

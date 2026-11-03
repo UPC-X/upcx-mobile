@@ -40,6 +40,12 @@ android {
 
     flavorDimensions += "environment"
     productFlavors {
+        create("perf") {
+            dimension = "environment"
+            applicationIdSuffix = ".perf"
+            versionNameSuffix = "-perf"
+            manifestPlaceholders["appLabel"] = "UPC-X Perf"
+        }
         create("qa") {
             dimension = "environment"
             applicationIdSuffix = ".qa"

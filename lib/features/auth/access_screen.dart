@@ -1,5 +1,7 @@
 import '../../core/l10n/locale_controller.dart';
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
@@ -55,6 +57,12 @@ class _AccessScreenState extends State<AccessScreen> {
   final _password = TextEditingController();
   bool _sending = false;
   String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(context.read<SessionController>().api.prewarm());
+  }
 
   @override
   void dispose() {

@@ -12,14 +12,11 @@ import '../../core/session/session_controller.dart';
 import '../../core/session/summary_controller.dart';
 import '../../core/theme/upcx_theme.dart';
 import '../../core/widgets/upcx_widgets.dart';
-import '../publish/listing_repository.dart';
 import '../profile/edit_profile_screen.dart';
 import '../safety/student_safety_dialog.dart';
 import 'chat_widgets.dart';
 import 'conversation_controller.dart';
 import 'deal_rules.dart';
-
-const _pollEvery = Duration(seconds: 5);
 
 class ConversationScreen extends StatefulWidget {
   const ConversationScreen({super.key, required this.id});
@@ -38,7 +35,6 @@ class _ConversationScreenState extends State<ConversationScreen>
   final _scroll = ScrollController();
   Timer? _poll;
   String? _imageUrl;
-  bool _fetchedImage = false;
   int _shownMessages = 0;
   String? _sendError;
 
@@ -89,10 +85,12 @@ class _ConversationScreenState extends State<ConversationScreen>
 
   void _startPolling() {
     _poll?.cancel();
-    _poll = Timer.periodic(_pollEvery, (_) {
+    _poll = Timer(_controller.pollInterval, () async {
+      if (!mounted) return;
       if (ModalRoute.of(context)?.isCurrent == true) {
-        unawaited(_controller.refresh());
+        await _controller.refresh();
       }
+      if (mounted && _poll != null) _startPolling();
     });
   }
 
@@ -106,9 +104,8 @@ class _ConversationScreenState extends State<ConversationScreen>
       return;
     }
     final detail = _controller.detail;
-    if (detail != null && !_fetchedImage) {
-      _fetchedImage = true;
-      unawaited(_loadImage(detail.listingId));
+    if (detail?.listingPhotoId != null) {
+      _imageUrl = _api.image(detail!.listingPhotoId!, thumb: true);
     }
     final count = detail?.messages.length ?? 0;
     if (count > _shownMessages) {
@@ -118,28 +115,26 @@ class _ConversationScreenState extends State<ConversationScreen>
     setState(() {});
   }
 
-  Future<void> _loadImage(String listingId) async {
-    try {
-      final listing = await ListingRepository(_api).fetch(listingId);
-      if (mounted) {
-        setState(() => _imageUrl = _api.image(listing.imageId));
-      }
-    } catch (_) {
-      // The header keeps a placeholder when the photo cannot be loaded.
-    }
-  }
-
-  void _scrollToEnd() {
+  void _scrollToEnd([int attempts = 8]) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (_scroll.hasClients) {
+      if (!mounted || !_scroll.hasClients) return;
+      final end = _scroll.position.maxScrollExtent;
+      final distance = end - _scroll.position.pixels;
+      if (distance <= 0) return;
+      if (distance < 400) {
         unawaited(
           _scroll.animateTo(
-            _scroll.position.maxScrollExtent,
+            end,
             duration: const Duration(milliseconds: 250),
             curve: Curves.easeOut,
           ),
         );
+        return;
       }
+      // The list builds its rows lazily, so the end is only an estimate until
+      // the last ones exist. A long chat needs a few steps to really arrive.
+      _scroll.jumpTo(end);
+      if (attempts > 1) _scrollToEnd(attempts - 1);
     });
   }
 
@@ -153,6 +148,8 @@ class _ConversationScreenState extends State<ConversationScreen>
     if (!mounted) {
       return;
     }
+    // After a long silence the next poll could be 30 s away, and an answer is likely now.
+    if (_poll != null) _startPolling();
     setState(() {
       _sendError = error;
       if (error == null && _composer.text == draft) {
@@ -254,46 +251,67 @@ class _ConversationScreenState extends State<ConversationScreen>
     }
     final me = _controller.myId;
     final messages = detail.messages;
-    return ListView(
+    return ListView.builder(
       controller: _scroll,
       padding: const EdgeInsets.fromLTRB(upcxGutter, 4, upcxGutter, 12),
-      children: [
-        ListingHeader(
-          title: detail.title,
-          price: detail.price,
-          campus: detail.campus,
-          imageUrl: _imageUrl,
-          onTap: () => _push('/aviso/${detail.listingId}'),
-        ),
-        const CampusNotice(),
-        if (messages.isEmpty)
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 24),
-            child: Center(
-              child: UiText(
-                'Aún no hay mensajes. Saluda para empezar.',
-                style: TextStyle(color: upcxMuted),
-              ),
+      itemCount: messages.length + 4,
+      itemBuilder: (context, index) {
+        if (index == 0) {
+          return ListingHeader(
+            title: detail.title,
+            price: detail.price,
+            campus: detail.campus,
+            imageUrl: _imageUrl,
+            onTap: () => _push('/aviso/${detail.listingId}'),
+          );
+        }
+        if (index == 1) {
+          return Column(
+            children: [
+              const CampusNotice(),
+              if (messages.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 24),
+                  child: Center(
+                    child: UiText(
+                      'Aún no hay mensajes. Saluda para empezar.',
+                      style: TextStyle(color: upcxMuted),
+                    ),
+                  ),
+                ),
+            ],
+          );
+        }
+        if (index == messages.length + 2) {
+          return Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: _dealPanel(detail),
+          );
+        }
+        if (index == messages.length + 3) {
+          return Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: _actions(detail),
+          );
+        }
+        final i = index - 2;
+        final message = messages[i];
+        return Column(
+          children: [
+            if (i == 0 ||
+                dayTitle(messages[i - 1].createdAt) !=
+                    dayTitle(message.createdAt))
+              DayDivider(label: dayTitle(message.createdAt)),
+            MessageBubble(
+              message: message,
+              mine: message.senderId == me,
+              onReport: message.senderId == me
+                  ? null
+                  : () => _openSafety(detail, messageId: message.id),
             ),
-          ),
-        for (var i = 0; i < messages.length; i++) ...[
-          if (i == 0 ||
-              dayTitle(messages[i - 1].createdAt) !=
-                  dayTitle(messages[i].createdAt))
-            DayDivider(label: dayTitle(messages[i].createdAt)),
-          MessageBubble(
-            message: messages[i],
-            mine: messages[i].senderId == me,
-            onReport: messages[i].senderId == me
-                ? null
-                : () => _openSafety(detail, messageId: messages[i].id),
-          ),
-        ],
-        const SizedBox(height: 8),
-        _dealPanel(detail),
-        const SizedBox(height: 12),
-        _actions(detail),
-      ],
+          ],
+        );
+      },
     );
   }
 

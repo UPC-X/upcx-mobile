@@ -19,8 +19,9 @@ import '../../support/fixtures.dart';
 
 Future<void> _openConversation(
   WidgetTester tester,
-  Future<http.Response> Function(http.Request) send,
-) async {
+  Future<http.Response> Function(http.Request) send, {
+  List<Map<String, dynamic>> messages = const [],
+}) async {
   tester.view.physicalSize = const Size(384, 832);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.resetPhysicalSize);
@@ -34,8 +35,12 @@ Future<void> _openConversation(
       if (request.url.path.endsWith('/list-1')) {
         return jsonResponse(listingJson('list-1'));
       }
-      if (request.url.path.endsWith('/messages')) return jsonResponse([]);
-      return jsonResponse(conversationJson());
+      if (request.url.path.endsWith('/messages')) {
+        final after = request.url.queryParameters['after'];
+        final start = messages.indexWhere((row) => row['id'] == after) + 1;
+        return jsonResponse(messages.skip(start).take(100).toList());
+      }
+      return jsonResponse(conversationJson(messages: messages));
     }),
   );
   final session = SessionController(api: api, tokens: MemoryTokenStore())
@@ -67,6 +72,36 @@ String _draft(WidgetTester tester) =>
     tester.widget<TextField>(find.byType(TextField)).controller!.text;
 
 void main() {
+  testWidgets('a long chat opens with its last message on screen', (
+    tester,
+  ) async {
+    // The last rows are far taller than the first, so the end the list estimates
+    // from the rows it has built falls short of the real one.
+    // Small enough to be decoded here: a larger body goes to an isolate, which
+    // does not advance under the test clock.
+    final messages = [
+      for (var i = 1000; i < 1250; i++)
+        messageJson(
+          'm$i',
+          sender: i.isEven ? 'buyer-1' : 'seller-1',
+          content: i >= 1150 && i < 1249
+              ? 'Mensaje largo $i. ' * 12
+              : 'Mensaje $i',
+        ),
+    ];
+    await _openConversation(
+      tester,
+      (_) async => jsonResponse(const {}),
+      messages: messages,
+    );
+    final last = find.text('Mensaje 1249');
+    expect(last, findsOneWidget);
+    expect(
+      tester.getBottomLeft(last).dy,
+      lessThan(tester.getTopLeft(find.byType(TextField)).dy),
+    );
+  });
+
   testWidgets('send is an accessible button and keeps a newer draft', (
     tester,
   ) async {

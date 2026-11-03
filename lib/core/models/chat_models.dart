@@ -269,12 +269,14 @@ class ConversationDetail {
     this.deal,
     this.contactClosed = false,
     this.blockedByMe = false,
+    this.listingPhotoId,
   });
 
   factory ConversationDetail.fromJson(Map<String, dynamic> json) =>
       ConversationDetail(
         id: json['id'] as String,
         listingId: json['listing_id'] as String,
+        listingPhotoId: json['listing_photo_id'] as String?,
         buyerId: json['buyer_id'] as String,
         sellerId: json['seller_id'] as String,
         title: json['title'] as String,
@@ -296,6 +298,7 @@ class ConversationDetail {
 
   final String id;
   final String listingId;
+  final String? listingPhotoId;
   final String buyerId;
   final String sellerId;
   final String title;
@@ -331,6 +334,7 @@ class ConversationDetail {
       ConversationDetail(
         id: id,
         listingId: listingId,
+        listingPhotoId: listingPhotoId,
         buyerId: buyerId,
         sellerId: sellerId,
         title: title,

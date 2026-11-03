@@ -62,7 +62,7 @@ class _CatalogViewState extends State<_CatalogView> {
 
   void _onTabVisit() {
     if (_tabs?.index == 0) {
-      unawaited(context.read<CatalogController>().refresh());
+      unawaited(context.read<CatalogController>().ensureFresh());
     }
   }
 
@@ -329,7 +329,7 @@ class _CatalogViewState extends State<_CatalogView> {
               listing: listing,
               saved: saved.isSaved(listing.id, fallback: listing.isFavorite),
               onOpen: () async {
-                await context.push('/aviso/${listing.id}');
+                await context.push('/aviso/${listing.id}', extra: listing);
                 if (context.mounted) await catalog.refresh();
               },
               onToggleSaved: () => toggleSaved(context, listing),

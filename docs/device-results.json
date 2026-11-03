@@ -1,0 +1,198 @@
+{
+  "test": "integration_test/performance_test.dart",
+  "apk_sha256": "2b6f48410291ee4281773e95d561d50e20b40fa6197863a64ff2c63dd1557e26",
+  "apk_bytes": 46497976,
+  "device": {
+    "model": "SM-S938B",
+    "android_version": "16",
+    "architecture": "arm64"
+  },
+  "measurement_completed_utc": "2026-11-03T15:29:07+00:00",
+  "runs": 1,
+  "source_state": "feature/mobile-efficiency, code of the integrated PR",
+  "network_context": "ADB reverse over USB to isolated API on computer; local HTTP503 proxy simulation; no R2, Render or mobile-network latency",
+  "metrics": {
+    "schema": 1,
+    "profile_mode": true,
+    "synthetic": true,
+    "completed": true,
+    "login_client_ms": 199,
+    "photos": [
+      {
+        "index": 0,
+        "input_bytes": 3240127,
+        "prepare_ms": 183,
+        "full": {
+          "width": 1600,
+          "height": 1200,
+          "bytes": 835050,
+          "exif": false
+        },
+        "thumb": {
+          "width": 480,
+          "height": 360,
+          "bytes": 69648,
+          "exif": false
+        },
+        "upload_ms": 68
+      },
+      {
+        "index": 1,
+        "input_bytes": 3240127,
+        "prepare_ms": 185,
+        "full": {
+          "width": 1200,
+          "height": 1600,
+          "bytes": 834936,
+          "exif": false
+        },
+        "thumb": {
+          "width": 360,
+          "height": 480,
+          "bytes": 69677,
+          "exif": false
+        },
+        "upload_ms": 68
+      },
+      {
+        "index": 2,
+        "input_bytes": 3240989,
+        "prepare_ms": 168,
+        "full": {
+          "width": 1200,
+          "height": 1600,
+          "bytes": 835121,
+          "exif": false
+        },
+        "thumb": {
+          "width": 360,
+          "height": 480,
+          "bytes": 69652,
+          "exif": false
+        },
+        "upload_ms": 83
+      },
+      {
+        "index": 3,
+        "input_bytes": 3240127,
+        "prepare_ms": 171,
+        "full": {
+          "width": 1600,
+          "height": 1200,
+          "bytes": 835050,
+          "exif": false
+        },
+        "thumb": {
+          "width": 480,
+          "height": 360,
+          "bytes": 69648,
+          "exif": false
+        },
+        "upload_ms": 79
+      },
+      {
+        "index": 4,
+        "input_bytes": 3240127,
+        "prepare_ms": 130,
+        "full": {
+          "width": 1600,
+          "height": 1200,
+          "bytes": 835050,
+          "exif": false
+        },
+        "thumb": {
+          "width": 480,
+          "height": 360,
+          "bytes": 69648,
+          "exif": false
+        },
+        "upload_ms": 62
+      }
+    ],
+    "fixture_download_ms": 615,
+    "five_photo_batch_ms": 711,
+    "receipt": {
+      "width": 2000,
+      "height": 1500,
+      "bytes": 1302914,
+      "exif": false,
+      "prepare_ms": 110
+    },
+    "catalog_network_ms": 26,
+    "optimistic_message_visible_ms": 0,
+    "message_ack_ms": 21,
+    "poll_interval_seconds": 15,
+    "cached_catalog_render_ms": 91,
+    "cached_render_under_1s": true,
+    "network_unavailable_kind": "local proxy HTTP503 simulation, not airplane mode or real Render sleep",
+    "wake_banner_observed_ms": 4053
+  },
+  "metric_notes": {
+    "optimistic_message_visible_ms": "Synchronous model insertion only; no chat frame was measured",
+    "cached_catalog_render_ms": "Visible catalog restored from disk in an already started integration-test process; not cold Android startup",
+    "five_photo_batch_ms": "Five preparation/inspection/upload jobs, maximum two concurrent; excludes fixture download and POST /listings/button navigation",
+    "receipt": "Prepared locally only; this test did not upload payment evidence"
+  },
+  "scope_exclusions": [
+    "real airplane mode",
+    "actual Render cold start",
+    "CDN HIT latency",
+    "cold process startup",
+    "publish button to confirmation screen",
+    "first chat message frame",
+    "M-05 acceptance verdict"
+  ],
+  "aggregates": {
+    "photo_count": 5,
+    "input_total_bytes": 16201497,
+    "full_total_bytes": 4175207,
+    "thumb_total_bytes": 348273,
+    "uploaded_variants_total_bytes": 4523480,
+    "combined_byte_reduction_percent": 72.08,
+    "prepare_ms_range": [
+      130,
+      185
+    ],
+    "upload_ms_range": [
+      62,
+      83
+    ]
+  },
+  "fixtures": [
+    {
+      "name": "synthetic-12mp-1.jpg",
+      "width": 4000,
+      "height": 3000,
+      "orientation": 1,
+      "inputBytes": 3240127
+    },
+    {
+      "name": "synthetic-12mp-2-orientation6.jpg",
+      "width": 4000,
+      "height": 3000,
+      "orientation": 6,
+      "inputBytes": 3240127
+    },
+    {
+      "name": "synthetic-12mp-3.jpg",
+      "width": 3000,
+      "height": 4000,
+      "orientation": 1,
+      "inputBytes": 3240989
+    },
+    {
+      "name": "synthetic-12mp-4.jpg",
+      "width": 4000,
+      "height": 3000,
+      "orientation": 1,
+      "inputBytes": 3240127
+    },
+    {
+      "name": "synthetic-12mp-5.jpg",
+      "width": 4000,
+      "height": 3000,
+      "orientation": 1,
+      "inputBytes": 3240127
+    }
+  ]
+}

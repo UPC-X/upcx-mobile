@@ -4,6 +4,8 @@ Flutter 3.47.4 estable · Dart 3.13.3 · Java 21 · SDK Android.
 
 Cliente Android del marketplace UPC-X. Consume la misma API que la web (`upcx-api`).
 
+La preparación de fotos, caché, recuperación del servidor dormido y medición en modo perfil se describen en [rendimiento móvil](docs/rendimiento.md).
+
 ## Samsung por USB
 
 1. Arrancar PostgreSQL, Mailpit y la API desde `../upcx-api`.
@@ -26,7 +28,7 @@ flutter build apk --debug --flavor qa --dart-define=API_URL=http://127.0.0.1:808
 adb install -r build/app/outputs/flutter-apk/app-qa-debug.apk
 ```
 
-Para medir rendimiento en el teléfono físico, usar `flutter run --profile --flavor qa --dart-define=API_URL=http://127.0.0.1:8080`. La variante `qaProfile` permite HTTP únicamente hacia `127.0.0.1` mediante el túnel USB. Los demás destinos conservan HTTPS; esta excepción local no se incluye en producción ni en QA release. El modo debug sirve para diagnosticar errores, pero sus tiempos no representan el rendimiento de entrega.
+Para medir rendimiento en el teléfono físico, usar `flutter run --profile --flavor perf --dart-define=API_URL=http://127.0.0.1:8080`: se instala aparte, como **UPC-X Perf**, y no reemplaza una QA instalada. Las variantes `perfProfile` y `qaProfile` permiten HTTP únicamente hacia `127.0.0.1` mediante el túnel USB. Los demás destinos conservan HTTPS; esta excepción local no se incluye en producción ni en QA release. El modo debug sirve para diagnosticar errores, pero sus tiempos no representan el rendimiento de entrega.
 
 ## Verificación
 
