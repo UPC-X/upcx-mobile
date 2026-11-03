@@ -93,7 +93,9 @@ class MessageBubble extends StatelessWidget {
             ),
             const SizedBox(height: 2),
             UiText(
-              formatClock(message.createdAt),
+              message.id.startsWith('pending:')
+                  ? 'Enviando…'
+                  : formatClock(message.createdAt),
               style: const TextStyle(color: upcxMuted, fontSize: 11),
             ),
           ],
