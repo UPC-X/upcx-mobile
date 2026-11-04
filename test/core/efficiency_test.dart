@@ -53,7 +53,7 @@ void main() {
     expect(await tokens.read(), 'new-session');
   });
 
-  test('a confirmed favorite change evicts lists on disk and preserves the profile', () async {
+  test('a confirmed favorite change hides lists from this run and keeps them for the next start', () async {
     final directory = await Directory.systemTemp.createTemp(
       'upcx-invalidate-test-',
     );
@@ -68,13 +68,144 @@ void main() {
     await api.saveSnapshot('/me/favorites', [listingJson('one')]);
     await api.saveSnapshot('/listings', [listingJson('one')]);
     await api.call('/me/favorites/one', method: 'DELETE');
+    expect(await api.snapshot('/me/favorites'), isNull);
+    expect(await api.snapshot('/listings'), isNull);
+    final reopened = UpcxApi(cache: cache)..token = 'same-session';
+    addTearDown(reopened.close);
+    expect(await reopened.snapshot('/me/favorites'), isNotNull);
+    expect(await reopened.snapshot('/listings'), isNotNull);
+    expect((await reopened.snapshot('/auth/me'))!.data, profileJson);
+    reopened.token = 'different-session';
+    expect(await reopened.snapshot('/listings'), isNull);
+    expect(await reopened.snapshot('/auth/me'), isNull);
+  });
+
+  test('blocking someone removes the lists from disk at once', () async {
+    final directory = await Directory.systemTemp.createTemp('upcx-block-test-');
+    addTearDown(() => directory.delete(recursive: true));
+    final cache = JsonCache(directory: () async => directory);
+    final api = UpcxApi(
+      cache: cache,
+      client: MockClient((_) async => jsonResponse({})),
+    )..token = 'same-session';
+    addTearDown(api.close);
+    await api.saveSnapshot('/auth/me', profileJson);
+    await api.saveSnapshot('/me/favorites', [listingJson('one')]);
+    await api.saveSnapshot('/listings', [listingJson('one')]);
+    await api.saveSnapshot('/conversations', [
+      {'id': 'c1'},
+    ]);
+    await api.setBlocked('student-2', blocked: true);
     final reopened = UpcxApi(cache: cache)..token = 'same-session';
     addTearDown(reopened.close);
     expect(await reopened.snapshot('/me/favorites'), isNull);
     expect(await reopened.snapshot('/listings'), isNull);
-    expect((await reopened.snapshot('/auth/me'))!.data, profileJson);
-    reopened.token = 'different-session';
-    expect(await reopened.snapshot('/auth/me'), isNull);
+    expect(await reopened.snapshot('/conversations'), isNull);
+    expect(await reopened.snapshot('/auth/me'), isNotNull);
+  });
+
+  test(
+    'the catalog opens with content when a favorite change ended the last run',
+    () async {
+      final directory = await Directory.systemTemp.createTemp(
+        'upcx-reopen-test-',
+      );
+      addTearDown(() => directory.delete(recursive: true));
+      final cache = JsonCache(directory: () async => directory);
+      final api = UpcxApi(
+        cache: cache,
+        client: MockClient((_) async => jsonResponse({})),
+      )..token = 'same-session';
+      addTearDown(api.close);
+      await api.saveSnapshot('/listings', [
+        listingJson('one'),
+      ], query: const CatalogFilters().toQuery(limit: 20, offset: 0));
+      await api.call('/me/favorites/one', method: 'PUT');
+      final asleep = Completer<http.Response>();
+      final reopened = UpcxApi(
+        cache: cache,
+        client: MockClient(
+          (request) => request.url.path.endsWith('/meta')
+              ? Future.value(jsonResponse(metaJson))
+              : asleep.future,
+        ),
+      )..token = 'same-session';
+      addTearDown(reopened.close);
+      final catalog = CatalogController(api: reopened);
+      addTearDown(catalog.dispose);
+      final painted = Completer<void>();
+      catalog.addListener(() {
+        if (catalog.items.isNotEmpty && !painted.isCompleted) {
+          painted.complete();
+        }
+      });
+      final loading = catalog.load();
+      await painted.future.timeout(const Duration(seconds: 5));
+      expect(catalog.items.single.id, 'one');
+      asleep.complete(jsonResponse([listingJson('fresh')]));
+      await loading;
+      expect(catalog.items.single.id, 'fresh');
+    },
+  );
+
+  test('a profile change leaves no older copy in the other language', () async {
+    final directory = await Directory.systemTemp.createTemp(
+      'upcx-profile-test-',
+    );
+    addTearDown(() => directory.delete(recursive: true));
+    final api = UpcxApi(
+      cache: JsonCache(directory: () async => directory),
+      client: MockClient((_) async => jsonResponse(profileJson)),
+    )..token = 'same-session';
+    addTearDown(api.close);
+    await api.saveSnapshot('/auth/me', profileJson);
+    api.language = 'en-US';
+    await api.call('/me/terms', method: 'POST');
+    api.language = 'es-419';
+    expect(await api.snapshot('/auth/me'), isNull);
+  });
+
+  test(
+    'a language change keeps every snapshot except the translated options',
+    () async {
+      final directory = await Directory.systemTemp.createTemp(
+        'upcx-language-test-',
+      );
+      addTearDown(() => directory.delete(recursive: true));
+      final cache = JsonCache(directory: () async => directory);
+      final api = UpcxApi(cache: cache)..token = 'same-session';
+      addTearDown(api.close);
+      await api.saveSnapshot('/auth/me', profileJson);
+      await api.saveSnapshot('/listings', [listingJson('one')], query: page);
+      await api.saveSnapshot('/meta', {'categories': <String>[]});
+      final reopened = UpcxApi(cache: cache)
+        ..token = 'same-session'
+        ..language = 'en-US';
+      addTearDown(reopened.close);
+      expect((await reopened.snapshot('/auth/me'))!.data, profileJson);
+      expect(await reopened.snapshot('/listings', query: page), isNotNull);
+      expect(await reopened.snapshot('/meta'), isNull);
+    },
+  );
+
+  test('closing the session forgets which lists were out of date', () async {
+    final api = UpcxApi(
+      cache: JsonCache(
+        directory: () async {
+          final directory = await Directory.systemTemp.createTemp(
+            'upcx-outdated-test-',
+          );
+          addTearDown(() => directory.delete(recursive: true));
+          return directory;
+        },
+      ),
+      client: MockClient((_) async => jsonResponse({})),
+    )..token = 'same-session';
+    addTearDown(api.close);
+    await api.call('/me/favorites/one', method: 'DELETE');
+    await api.clearCache();
+    await api.saveSnapshot('/listings', [listingJson('one')]);
+    expect(await api.snapshot('/listings'), isNotNull);
   });
 
   test(
