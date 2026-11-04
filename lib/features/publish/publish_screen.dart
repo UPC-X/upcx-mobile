@@ -418,6 +418,7 @@ class _PublishScreenState extends State<PublishScreen> {
           controller: _title,
           maxLength: 100,
           textCapitalization: TextCapitalization.sentences,
+          textInputAction: TextInputAction.next,
           decoration: localizedInputDecoration(
             context,
             hintText: 'Ej. Libro de cálculo',
