@@ -186,7 +186,7 @@ class _DealScreenState extends State<DealScreen> {
         child: Column(
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(8, 8, 20, 0),
+              padding: const EdgeInsets.fromLTRB(4, 2, upcxGutter, 0),
               child: Row(
                 children: [
                   IconButton(
@@ -225,7 +225,7 @@ class _DealScreenState extends State<DealScreen> {
     final rescheduling = deal != null && deal.isAgreed;
     final next = nextStepText(detail);
     return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+      padding: const EdgeInsets.fromLTRB(upcxGutter, 4, upcxGutter, 24),
       children: [
         UiText(
           deal == null
@@ -235,23 +235,29 @@ class _DealScreenState extends State<DealScreen> {
               : deal.isAgreed
               ? 'Reprogramar encuentro'
               : 'Editar propuesta',
-          style: displayStyle(size: 26),
+          style: displayStyle(),
         ),
-        const SizedBox(height: 6),
+        const SizedBox(height: 4),
         const UiText(
           'Elijan lugar, fecha y hora. El encuentro debe ser en el campus del aviso.',
           style: TextStyle(color: upcxMuted, height: 1.4),
         ),
-        const SizedBox(height: 20),
+        const SizedBox(height: 16),
         if (!editable)
           InfoPanel(
             icon: Icons.lock_outline,
-            title: open
+            title: detail.contactClosed
+                ? 'Conversación cerrada'
+                : open
                 ? 'No se puede reprogramar'
                 : deal == null
                 ? 'Aviso no disponible'
                 : dealStatusTitle(deal.status),
-            body: open
+            body: detail.contactClosed && open
+                ? closedDealText
+                : detail.contactClosed
+                ? 'Esta conversación ya no admite propuestas.'
+                : open
                 ? deal.anyConfirmed
                       ? 'Ya hay una confirmación de entrega; el encuentro no '
                             'puede cambiar.'
@@ -271,7 +277,7 @@ class _DealScreenState extends State<DealScreen> {
               tone: upcxMuted,
               background: upcxSand,
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 16),
           ],
           if (rescheduling) ...[
             const InfoPanel(
@@ -281,42 +287,12 @@ class _DealScreenState extends State<DealScreen> {
               tone: upcxGranateDeep,
               background: upcxRose,
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 16),
           ],
           const CampusNotice(),
           _CampusBox(campus: detail.campus),
-          const SizedBox(height: 20),
-          FutureBuilder<Meta>(
-            future: _meta,
-            builder: (context, snapshot) {
-              final points =
-                  snapshot.data?.suggestedMeetingPoints[detail.campus] ??
-                  const <String>[];
-              if (points.isEmpty) {
-                return const SizedBox.shrink();
-              }
-              return Padding(
-                padding: const EdgeInsets.only(bottom: 16),
-                child: Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    for (final point in points)
-                      ActionChip(
-                        label: UiText(
-                          snapshot.data?.meetingPointLabels[point] ?? point,
-                        ),
-                        onPressed: () => setState(() => _point.text = point),
-                      ),
-                  ],
-                ),
-              );
-            },
-          ),
+          const SizedBox(height: 16),
           _Label('Lugar del encuentro'),
-          const UiText(
-            'Puntos sugeridos por UPC-X; no cuentan con validación oficial de la universidad.',
-          ),
           TextField(
             controller: _point,
             maxLength: 200,
@@ -326,6 +302,40 @@ class _DealScreenState extends State<DealScreen> {
               hintText: 'Ej. Biblioteca, piso 2',
               counterText: '',
             ),
+          ),
+          FutureBuilder<Meta>(
+            future: _meta,
+            builder: (context, snapshot) {
+              final points =
+                  snapshot.data?.suggestedMeetingPoints[detail.campus] ??
+                  const <String>[];
+              if (points.isEmpty) {
+                return const SizedBox.shrink();
+              }
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const SizedBox(height: 4),
+                  Wrap(
+                    spacing: 8,
+                    children: [
+                      for (final point in points)
+                        ActionChip(
+                          label: UiText(
+                            snapshot.data?.meetingPointLabels[point] ?? point,
+                          ),
+                          onPressed: () => setState(() => _point.text = point),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  const UiText(
+                    'Puntos sugeridos por UPC-X; no cuentan con validación oficial de la universidad.',
+                    style: TextStyle(color: upcxMuted, fontSize: 12),
+                  ),
+                ],
+              );
+            },
           ),
           const SizedBox(height: 16),
           _Label('Fecha y hora'),
@@ -353,16 +363,19 @@ class _DealScreenState extends State<DealScreen> {
           TextField(
             controller: _price,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            decoration: localizedInputDecoration(context, prefixText: 'S/ '),
+            decoration: localizedInputDecoration(
+              context,
+              prefixIcon: const CurrencyPrefix(),
+            ),
           ),
           if (_error != null) ...[
-            const SizedBox(height: 14),
+            const SizedBox(height: 12),
             UiText(
               _error!,
               style: const TextStyle(color: upcxGranateDeep, height: 1.4),
             ),
           ],
-          const SizedBox(height: 24),
+          const SizedBox(height: 16),
           FilledButton(
             onPressed: _controller.acting ? null : () => _submit(detail),
             child: UiText(
@@ -386,10 +399,10 @@ class _CampusBox extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.all(16),
+    padding: const EdgeInsets.all(12),
     decoration: BoxDecoration(
       color: Colors.white,
-      borderRadius: BorderRadius.circular(18),
+      borderRadius: BorderRadius.circular(upcxRadiusCard),
     ),
     child: Row(
       children: [
@@ -398,7 +411,7 @@ class _CampusBox extends StatelessWidget {
         Expanded(
           child: UiText(
             'Campus del aviso: $campus',
-            style: const TextStyle(fontWeight: FontWeight.w700),
+            style: const TextStyle(fontWeight: FontWeight.w600),
           ),
         ),
       ],
@@ -413,7 +426,10 @@ class _Label extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: 8),
-    child: UiText(text, style: const TextStyle(fontWeight: FontWeight.w700)),
+    padding: const EdgeInsets.only(bottom: 6),
+    child: UiText(
+      text,
+      style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+    ),
   );
 }

@@ -5,6 +5,9 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../../features/auth/access_screen.dart';
+import '../../features/auth/recover_screen.dart';
+import '../../features/auth/register_screen.dart';
+import '../../features/auth/terms_acceptance_screen.dart';
 import '../../features/auth/verify_code_screen.dart';
 import '../../features/catalog/catalog_screen.dart';
 import '../../features/chats/closure_screen.dart';
@@ -15,6 +18,8 @@ import '../../features/chats/inbox_controller.dart';
 import '../../features/chats/inbox_screen.dart';
 import '../../features/listing/listing_detail_screen.dart';
 import '../../features/notifications/notifications_screen.dart';
+import '../../features/profile/account_deletion_screen.dart';
+import '../../features/profile/blocks_screen.dart';
 import '../../features/profile/profile_screen.dart';
 import '../../features/profile/edit_profile_screen.dart';
 import '../../features/profile/history_screen.dart';
@@ -29,10 +34,14 @@ import '../../features/support/terms_screen.dart';
 import '../session/session_controller.dart';
 import '../session/summary_controller.dart';
 import '../widgets/upcx_widgets.dart';
+import 'keyboard_observer.dart';
+import '../models/models.dart';
+import 'tab_activity.dart';
 
 GoRouter buildRouter(SessionController session) => GoRouter(
   initialLocation: '/inicio',
-  refreshListenable: session,
+  observers: [KeyboardObserver()],
+  refreshListenable: session.statusChanges,
   redirect: (context, state) {
     final path = state.matchedLocation;
     final onAccess = path.startsWith('/acceso');
@@ -49,8 +58,23 @@ GoRouter buildRouter(SessionController session) => GoRouter(
       path: '/terminos',
       builder: (context, state) => const TermsScreen(),
     ),
+    GoRoute(
+      path: termsAcceptancePath,
+      builder: (context, state) => const TermsAcceptanceScreen(),
+    ),
     GoRoute(path: '/', builder: (context, state) => const _Splash()),
     GoRoute(path: '/acceso', builder: (context, state) => const AccessScreen()),
+    GoRoute(
+      path: '/acceso/registro',
+      builder: (context, state) => const RegisterScreen(),
+    ),
+    GoRoute(
+      path: '/acceso/recuperar',
+      builder: (context, state) {
+        final email = state.extra;
+        return RecoverScreen(email: email is String ? email : '');
+      },
+    ),
     GoRoute(
       path: '/acceso/verificar',
       builder: (context, state) {
@@ -62,8 +86,10 @@ GoRouter buildRouter(SessionController session) => GoRouter(
     ),
     GoRoute(
       path: '/aviso/:id',
-      builder: (context, state) =>
-          ListingDetailScreen(id: state.pathParameters['id']!),
+      builder: (context, state) => ListingDetailScreen(
+        id: state.pathParameters['id']!,
+        initial: state.extra is Listing ? state.extra as Listing : null,
+      ),
     ),
     GoRoute(
       path: '/aviso/:id/editar',
@@ -88,6 +114,14 @@ GoRouter buildRouter(SessionController session) => GoRouter(
     GoRoute(
       path: '/perfil/editar',
       builder: (context, state) => const EditProfileScreen(),
+    ),
+    GoRoute(
+      path: '/perfil/bloqueos',
+      builder: (context, state) => const BlocksScreen(),
+    ),
+    GoRoute(
+      path: '/perfil/eliminar-cuenta',
+      builder: (context, state) => const AccountDeletionScreen(),
     ),
     GoRoute(
       path: '/historial',
@@ -200,6 +234,7 @@ class _MainShell extends StatefulWidget {
 
 class _MainShellState extends State<_MainShell> with WidgetsBindingObserver {
   Timer? _poll;
+  final _tabs = TabActivity();
 
   @override
   void initState() {
@@ -219,18 +254,19 @@ class _MainShellState extends State<_MainShell> with WidgetsBindingObserver {
     _poll = Timer.periodic(const Duration(seconds: 30), (_) => _refresh());
   }
 
-  void _refresh() {
+  void _refresh({int? destination}) {
     if (!mounted) return;
     unawaited(context.read<SummaryController>().refresh());
-    if (widget.shell.currentIndex == 3 &&
+    if ((destination ?? widget.shell.currentIndex) == 3 &&
         ModalRoute.of(context)?.isCurrent == true) {
-      unawaited(context.read<InboxController>().refresh());
+      unawaited(context.read<InboxController>().ensureFresh());
     }
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
+      _tabs.visit(widget.shell.currentIndex);
       _refresh();
       _startPolling();
     } else {
@@ -241,6 +277,7 @@ class _MainShellState extends State<_MainShell> with WidgetsBindingObserver {
   @override
   void dispose() {
     _poll?.cancel();
+    _tabs.dispose();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -250,16 +287,33 @@ class _MainShellState extends State<_MainShell> with WidgetsBindingObserver {
     final unread = context.select<SummaryController, int>(
       (summary) => summary.value.unreadConversations,
     );
+    final termsPending = context.select<SessionController, bool>(
+      (session) => session.me?.termsAccepted == false,
+    );
     final shell = widget.shell;
     return Scaffold(
-      body: shell,
-      bottomNavigationBar: UpcxBottomBar(
-        currentIndex: shell.currentIndex,
-        chatBadge: unread,
-        onTap: (index) {
-          shell.goBranch(index, initialLocation: index == shell.currentIndex);
-          _refresh();
-        },
+      body: ChangeNotifierProvider<TabActivity>.value(
+        value: _tabs,
+        child: shell,
+      ),
+      bottomNavigationBar: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (termsPending) const TermsBanner(),
+          UpcxBottomBar(
+            currentIndex: shell.currentIndex,
+            chatBadge: unread,
+            onTap: (index) {
+              FocusManager.instance.primaryFocus?.unfocus();
+              shell.goBranch(
+                index,
+                initialLocation: index == shell.currentIndex,
+              );
+              _tabs.visit(index);
+              _refresh(destination: index);
+            },
+          ),
+        ],
       ),
     );
   }

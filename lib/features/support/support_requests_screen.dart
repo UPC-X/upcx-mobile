@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../../core/api/upcx_api.dart';
 import '../../core/format.dart';
 import '../../core/l10n/locale_controller.dart';
+import '../../core/theme/upcx_theme.dart';
 import 'support_screen.dart';
 
 class SupportRequestsScreen extends StatefulWidget {
@@ -58,59 +59,61 @@ class _SupportRequestsScreenState extends State<SupportRequestsScreen> {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const UiText('Mis consultas')),
-    body: RefreshIndicator(
-      onRefresh: _load,
-      child: ListView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.all(20),
-        children: [
-          FilledButton.icon(
-            onPressed: () async {
-              await context.push('/soporte');
-              if (mounted) _load();
-            },
-            icon: const Icon(Icons.add),
-            label: const UiText('Nueva consulta'),
-          ),
-          const SizedBox(height: 16),
-          if (_tickets.isEmpty && !_loading && _error == null)
-            const UiText('Todavía no has enviado consultas.'),
-          for (final ticket in _tickets)
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      ticket['subject'] as String,
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                    const SizedBox(height: 8),
-                    Text(ticket['body'] as String),
-                    const SizedBox(height: 8),
-                    UiText(supportStatusLabel(ticket['status'] as String)),
-                    UiText(
-                      '${ticket['id']} · ${formatDate(DateTime.parse(ticket['created_at'] as String))}',
-                    ),
-                  ],
+    body: SafeArea(
+      child: RefreshIndicator(
+        onRefresh: _load,
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.all(upcxGutter),
+          children: [
+            FilledButton.icon(
+              onPressed: () async {
+                await context.push('/soporte');
+                if (mounted) _load();
+              },
+              icon: const Icon(Icons.add),
+              label: const UiText('Nueva consulta'),
+            ),
+            const SizedBox(height: 16),
+            if (_tickets.isEmpty && !_loading && _error == null)
+              const UiText('Todavía no has enviado consultas.'),
+            for (final ticket in _tickets)
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        ticket['subject'] as String,
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                      const SizedBox(height: 8),
+                      Text(ticket['body'] as String),
+                      const SizedBox(height: 8),
+                      UiText(supportStatusLabel(ticket['status'] as String)),
+                      UiText(
+                        '${ticket['id']} · ${formatDate(DateTime.parse(ticket['created_at'] as String))}',
+                      ),
+                    ],
+                  ),
                 ),
               ),
-            ),
-          if (_error != null) ...[
-            UiText(_error!),
-            TextButton(
-              onPressed: () => _load(more: _tickets.isNotEmpty),
-              child: const UiText('Reintentar'),
-            ),
+            if (_error != null) ...[
+              UiText(_error!),
+              TextButton(
+                onPressed: () => _load(more: _tickets.isNotEmpty),
+                child: const UiText('Reintentar'),
+              ),
+            ],
+            if (_loading) const Center(child: CircularProgressIndicator()),
+            if (_tickets.length < _total && !_loading)
+              TextButton(
+                onPressed: () => _load(more: true),
+                child: const UiText('Cargar más'),
+              ),
           ],
-          if (_loading) const Center(child: CircularProgressIndicator()),
-          if (_tickets.length < _total && !_loading)
-            TextButton(
-              onPressed: () => _load(more: true),
-              child: const UiText('Cargar más'),
-            ),
-        ],
+        ),
       ),
     ),
   );

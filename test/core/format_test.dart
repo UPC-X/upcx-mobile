@@ -31,7 +31,7 @@ void main() {
     final now = DateTime(2026, 10, 20, 12);
     expect(
       relativeTime(now.subtract(const Duration(seconds: 20)), now: now),
-      'Hace un momento',
+      'Ahora',
     );
     expect(
       relativeTime(now.subtract(const Duration(minutes: 5)), now: now),

@@ -50,15 +50,15 @@ class _InboxScreenState extends State<InboxScreen> {
         onRefresh: inbox.load,
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+          padding: const EdgeInsets.fromLTRB(upcxGutter, 12, upcxGutter, 16),
           children: [
-            UiText('Chats', style: displayStyle(size: 28)),
+            UiText('Chats', style: displayStyle()),
             const SizedBox(height: 4),
             const UiText(
               'Conecta y coordina con tu comunidad',
-              style: TextStyle(color: upcxMuted),
+              style: TextStyle(color: upcxMuted, fontSize: 13),
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 12),
             TextField(
               controller: _search,
               onChanged: inbox.setQuery,
@@ -69,13 +69,13 @@ class _InboxScreenState extends State<InboxScreen> {
                 prefixIcon: Icon(Icons.search, color: upcxMuted),
               ),
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 8),
             UpcxSegmented(
               labels: ['Todos', 'No leídos (${inbox.unreadConversations})'],
               selected: inbox.unreadOnly ? 1 : 0,
               onChanged: (index) => inbox.setUnreadOnly(index == 1),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 4),
             ..._content(context, inbox, myId),
             if (inbox.hasMore)
               TextButton(
@@ -102,7 +102,7 @@ class _InboxScreenState extends State<InboxScreen> {
         for (var i = 0; i < 3; i++)
           const Padding(
             padding: EdgeInsets.only(bottom: 12),
-            child: SizedBox(height: 76, child: SkeletonBlock()),
+            child: SizedBox(height: 64, child: SkeletonBlock()),
           ),
       ];
     }
@@ -158,7 +158,7 @@ class _InboxScreenState extends State<InboxScreen> {
     }
     return [
       for (final item in rows) _ConversationRow(item: item, myId: myId),
-      const SizedBox(height: 20),
+      const SizedBox(height: 16),
       const Center(
         child: UiText(
           'Tus conversaciones, más recientes primero.',
@@ -189,12 +189,12 @@ class _ConversationRow extends StatelessWidget {
       child: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.symmetric(vertical: 14),
+            padding: const EdgeInsets.symmetric(vertical: 10),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                InitialsAvatar(name: name, radius: 26),
-                const SizedBox(width: 14),
+                InitialsAvatar(name: name, radius: 22),
+                const SizedBox(width: 12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -205,9 +205,9 @@ class _ConversationRow extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           fontWeight: unread
-                              ? FontWeight.w800
-                              : FontWeight.w700,
-                          fontSize: 16,
+                              ? FontWeight.w700
+                              : FontWeight.w600,
+                          fontSize: 14,
                         ),
                       ),
                       const SizedBox(height: 2),
@@ -219,25 +219,26 @@ class _ConversationRow extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
                           color: upcxGranateDeep,
-                          fontSize: 13,
+                          fontSize: 12,
                         ),
                       ),
-                      const SizedBox(height: 4),
+                      const SizedBox(height: 2),
                       Text(
                         preview,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
+                          fontSize: 13,
                           color: unread ? upcxInk : upcxMuted,
                           fontWeight: unread
-                              ? FontWeight.w700
+                              ? FontWeight.w600
                               : FontWeight.w400,
                         ),
                       ),
                     ],
                   ),
                 ),
-                const SizedBox(width: 10),
+                const SizedBox(width: 8),
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [

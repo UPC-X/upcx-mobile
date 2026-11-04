@@ -9,6 +9,7 @@ import 'package:provider/provider.dart';
 import '../../core/api/upcx_api.dart';
 import '../../core/format.dart';
 import '../../core/models/models.dart';
+import '../../core/router/tab_activity.dart';
 import '../../core/session/saved_controller.dart';
 import '../../core/theme/upcx_theme.dart';
 import '../../core/widgets/upcx_widgets.dart';
@@ -21,14 +22,37 @@ class SavedScreen extends StatefulWidget {
 }
 
 class _SavedScreenState extends State<SavedScreen> {
+  TabActivity? _tabs;
+
   @override
   void initState() {
     super.initState();
+    _tabs = context.read<TabActivity?>();
+    _tabs?.addListener(_onTabVisit);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         unawaited(context.read<SavedController>().ensureLoaded());
       }
     });
+  }
+
+  /// A listing may have been sold or paused since it was last read.
+  void _onTabVisit() {
+    if (_tabs?.index == 1) {
+      unawaited(context.read<SavedController>().refresh());
+    }
+  }
+
+  @override
+  void dispose() {
+    _tabs?.removeListener(_onTabVisit);
+    super.dispose();
+  }
+
+  Future<void> _open(Listing listing) async {
+    final saved = context.read<SavedController>();
+    await context.push<void>('/aviso/${listing.id}');
+    if (mounted) await saved.refresh();
   }
 
   Future<void> _remove(Listing listing) async {
@@ -75,9 +99,9 @@ class _SavedScreenState extends State<SavedScreen> {
         onRefresh: saved.load,
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+          padding: const EdgeInsets.fromLTRB(upcxGutter, 12, upcxGutter, 16),
           children: [
-            UiText('Guardados', style: displayStyle(size: 28)),
+            UiText('Guardados', style: displayStyle()),
             const SizedBox(height: 4),
             UiText(
               count == 0
@@ -85,9 +109,9 @@ class _SavedScreenState extends State<SavedScreen> {
                   : count == 1
                   ? '1 aviso guardado'
                   : '$count avisos guardados',
-              style: const TextStyle(color: upcxMuted),
+              style: const TextStyle(color: upcxMuted, fontSize: 13),
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 12),
             ..._content(context, saved),
             if (saved.hasMore)
               TextButton(
@@ -110,7 +134,7 @@ class _SavedScreenState extends State<SavedScreen> {
         for (var i = 0; i < 3; i++)
           const Padding(
             padding: EdgeInsets.only(bottom: 12),
-            child: SizedBox(height: 112, child: SkeletonBlock()),
+            child: SizedBox(height: 96, child: SkeletonBlock()),
           ),
       ];
     }
@@ -142,7 +166,7 @@ class _SavedScreenState extends State<SavedScreen> {
           padding: const EdgeInsets.only(bottom: 12),
           child: _SavedRow(
             listing: listing,
-            onOpen: () => context.push('/aviso/${listing.id}'),
+            onOpen: () => unawaited(_open(listing)),
             onRemove: () => _remove(listing),
           ),
         ),
@@ -166,23 +190,25 @@ class _SavedRow extends StatelessWidget {
     final api = context.read<UpcxApi>();
     return Material(
       color: Colors.white,
-      borderRadius: BorderRadius.circular(20),
+      borderRadius: BorderRadius.circular(upcxRadiusCard),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onOpen,
         child: Padding(
-          padding: const EdgeInsets.all(10),
+          padding: const EdgeInsets.all(8),
           child: Row(
             children: [
               ClipRRect(
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: BorderRadius.circular(upcxRadiusControl),
                 child: SizedBox(
-                  width: 92,
-                  height: 92,
-                  child: ListingPhoto(url: api.image(listing.imageId)),
+                  width: 80,
+                  height: 80,
+                  child: ListingPhoto(
+                    url: api.image(listing.imageId, thumb: true),
+                  ),
                 ),
               ),
-              const SizedBox(width: 14),
+              const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -196,12 +222,12 @@ class _SavedRow extends StatelessWidget {
                     const SizedBox(height: 4),
                     UiText(
                       formatPrice(listing.price),
-                      style: displayStyle(size: 18),
+                      style: displayStyle(size: 16),
                     ),
-                    const SizedBox(height: 6),
+                    const SizedBox(height: 4),
                     Wrap(
                       spacing: 8,
-                      runSpacing: 6,
+                      runSpacing: 4,
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         StatusChip(status: listing.status),

@@ -17,7 +17,9 @@ import '../chats/inbox_controller.dart';
 import '../saved/saved_actions.dart';
 
 class ListingDetailScreen extends StatefulWidget {
-  const ListingDetailScreen({super.key, required this.id});
+  const ListingDetailScreen({super.key, required this.id, this.initial});
+
+  final Listing? initial;
 
   final String id;
 
@@ -27,16 +29,18 @@ class ListingDetailScreen extends StatefulWidget {
 
 class _ListingDetailScreenState extends State<ListingDetailScreen> {
   late Future<Listing> _listing;
+  Listing? _visible;
 
   @override
   void initState() {
     super.initState();
+    _visible = widget.initial;
     _listing = _fetch();
   }
 
   Future<Listing> _fetch() async {
     final data = await context.read<UpcxApi>().call('/listings/${widget.id}');
-    return Listing.fromJson(Map<String, dynamic>.from(data as Map));
+    return _visible = Listing.fromJson(Map<String, dynamic>.from(data as Map));
   }
 
   void _retry() {
@@ -44,6 +48,11 @@ class _ListingDetailScreenState extends State<ListingDetailScreen> {
       _listing = _fetch();
     });
   }
+
+  /// The API said this listing is no longer available, unlike a failure to
+  /// reach it, which leaves what is already on screen.
+  static bool _gone(Object? error) =>
+      error is ApiException && const [403, 404, 410].contains(error.status);
 
   void _back() {
     if (context.canPop()) {
@@ -53,12 +62,37 @@ class _ListingDetailScreenState extends State<ListingDetailScreen> {
     }
   }
 
+  /// Opens a screen that can change this listing, such as the chat where a
+  /// deal reserves or sells it, and reads it again on the way back.
+  Future<void> _open(String path) async {
+    await context.push<void>(path);
+    if (!mounted) return;
+    final Listing fresh;
+    try {
+      fresh = await _fetch();
+    } catch (error) {
+      if (mounted && _gone(error)) {
+        setState(() {
+          // Its builder only subscribes on the next frame.
+          _listing = Future<Listing>.error(error)..ignore();
+        });
+      }
+      return;
+    }
+    if (mounted) {
+      setState(() {
+        _listing = Future.value(fresh);
+      });
+    }
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
     body: FutureBuilder<Listing>(
       future: _listing,
+      initialData: _visible,
       builder: (context, snapshot) {
-        if (snapshot.hasError) {
+        if (snapshot.hasError && (_visible == null || _gone(snapshot.error))) {
           return SafeArea(
             child: Column(
               children: [
@@ -85,25 +119,29 @@ class _ListingDetailScreenState extends State<ListingDetailScreen> {
             ),
           );
         }
-        final listing = snapshot.data;
+        final listing = snapshot.data ?? _visible;
         if (listing == null) {
           return const Center(child: CircularProgressIndicator());
         }
-        return _DetailView(listing: listing, onBack: _back);
+        return _DetailView(listing: listing, onBack: _back, onOpen: _open);
       },
     ),
   );
 }
 
 class _DetailView extends StatelessWidget {
-  const _DetailView({required this.listing, required this.onBack});
+  const _DetailView({
+    required this.listing,
+    required this.onBack,
+    required this.onOpen,
+  });
 
   final Listing listing;
   final VoidCallback onBack;
+  final Future<void> Function(String path) onOpen;
 
   @override
   Widget build(BuildContext context) {
-    final api = context.read<UpcxApi>();
     final isSaved = context.select<SavedController, bool>(
       (saved) => saved.isSaved(listing.id, fallback: listing.isFavorite),
     );
@@ -113,63 +151,170 @@ class _DetailView extends StatelessWidget {
     return Column(
       children: [
         Expanded(
-          child: ListView(
-            padding: EdgeInsets.zero,
-            children: [
-              SizedBox(
-                height: 330,
-                child: Stack(
-                  fit: StackFit.expand,
+          // Nothing scrolls under the clock, and the way back stays in reach.
+          child: SafeArea(
+            bottom: false,
+            child: Stack(
+              children: [
+                ListView(
+                  padding: EdgeInsets.zero,
                   children: [
-                    ListingPhoto(url: api.image(listing.imageId)),
-                    SafeArea(
-                      bottom: false,
-                      child: Padding(
-                        padding: const EdgeInsets.all(12),
-                        child: Row(
-                          children: [
-                            _RoundButton(
-                              icon: Icons.arrow_back,
-                              tooltip: translate('Volver'),
-                              onPressed: onBack,
-                            ),
-                            const Spacer(),
-                            _RoundButton(
-                              icon: isSaved
-                                  ? Icons.favorite
-                                  : Icons.favorite_border,
-                              tooltip: translate(
-                                isSaved
-                                    ? 'Quitar de guardados'
-                                    : 'Guardar aviso',
-                              ),
-                              color: upcxGranate,
-                              onPressed: () => toggleSaved(context, listing),
-                            ),
-                          ],
-                        ),
+                    _ListingGallery(
+                      // Other photos start over; the same ones keep their page.
+                      key: ValueKey('${listing.id} ${listing.imageIds}'),
+                      listing: listing,
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(
+                        upcxGutter,
+                        12,
+                        upcxGutter,
+                        16,
                       ),
+                      child: _Content(listing: listing, onOpen: onOpen),
                     ),
                   ],
                 ),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
-                child: _Content(listing: listing),
-              ),
-            ],
+                Padding(
+                  padding: const EdgeInsets.all(4),
+                  child: Row(
+                    children: [
+                      _RoundButton(
+                        icon: Icons.arrow_back,
+                        tooltip: translate('Volver'),
+                        onPressed: onBack,
+                      ),
+                      const Spacer(),
+                      _RoundButton(
+                        icon: isSaved ? Icons.favorite : Icons.favorite_border,
+                        tooltip: translate(
+                          isSaved ? 'Quitar de guardados' : 'Guardar aviso',
+                        ),
+                        color: upcxGranate,
+                        onPressed: () => toggleSaved(context, listing),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
-        _BottomBar(listing: listing, isSaved: isSaved, isMine: isMine),
+        _BottomBar(listing: listing, isMine: isMine, onOpen: onOpen),
       ],
     );
   }
 }
 
-class _Content extends StatelessWidget {
-  const _Content({required this.listing});
+class _ListingGallery extends StatefulWidget {
+  const _ListingGallery({super.key, required this.listing});
 
   final Listing listing;
+
+  @override
+  State<_ListingGallery> createState() => _ListingGalleryState();
+}
+
+class _ListingGalleryState extends State<_ListingGallery> {
+  final _pages = PageController();
+  int _current = 0;
+
+  @override
+  void dispose() {
+    _pages.dispose();
+    super.dispose();
+  }
+
+  void _move(int page) => unawaited(
+    _pages.animateToPage(
+      page,
+      duration: const Duration(milliseconds: 200),
+      curve: Curves.easeOut,
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final api = context.read<UpcxApi>();
+    final ids = widget.listing.imageIds.isEmpty
+        ? [widget.listing.imageId]
+        : widget.listing.imageIds;
+    return AspectRatio(
+      aspectRatio: 3 / 2,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          PageView.builder(
+            allowImplicitScrolling: true,
+            controller: _pages,
+            itemCount: ids.length,
+            onPageChanged: (page) => setState(() => _current = page),
+            itemBuilder: (context, index) => Semantics(
+              image: true,
+              label: translate('Foto ${index + 1} de ${ids.length}'),
+              // Whole, not cropped: this photo is how the buyer judges it.
+              child: ColoredBox(
+                color: upcxSand,
+                child: ListingPhoto(
+                  url: api.image(ids[index]),
+                  fit: BoxFit.contain,
+                ),
+              ),
+            ),
+          ),
+          if (ids.length > 1)
+            Positioned(
+              left: 4,
+              right: 4,
+              bottom: 4,
+              child: Row(
+                children: [
+                  if (_current > 0)
+                    _RoundButton(
+                      icon: Icons.chevron_left,
+                      tooltip: translate('Foto anterior'),
+                      onPressed: () => _move(_current - 1),
+                    )
+                  else
+                    const SizedBox.square(dimension: 48),
+                  const Spacer(),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: upcxInk.withValues(alpha: 0.75),
+                      borderRadius: BorderRadius.circular(upcxRadiusBadge),
+                    ),
+                    child: Text(
+                      '${_current + 1}/${ids.length}',
+                      style: const TextStyle(color: Colors.white, fontSize: 12),
+                    ),
+                  ),
+                  const Spacer(),
+                  if (_current < ids.length - 1)
+                    _RoundButton(
+                      icon: Icons.chevron_right,
+                      tooltip: translate('Foto siguiente'),
+                      onPressed: () => _move(_current + 1),
+                    )
+                  else
+                    const SizedBox.square(dimension: 48),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Content extends StatelessWidget {
+  const _Content({required this.listing, required this.onOpen});
+
+  final Listing listing;
+  final Future<void> Function(String path) onOpen;
 
   @override
   Widget build(BuildContext context) {
@@ -194,22 +339,23 @@ class _Content extends StatelessWidget {
               listing.typeLabel,
               style: const TextStyle(
                 color: upcxMuted,
-                fontWeight: FontWeight.w600,
+                fontSize: 13,
+                fontWeight: FontWeight.w500,
               ),
             ),
           ],
         ),
-        const SizedBox(height: 14),
-        Text(listing.title, style: displayStyle(size: 26)),
         const SizedBox(height: 8),
+        Text(listing.title, style: displayStyle(size: 20)),
+        const SizedBox(height: 4),
         UiText(
           formatPrice(listing.price),
-          style: displayStyle(size: 30, color: upcxGranate),
+          style: displayStyle(size: 24, color: upcxGranate),
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 12),
         Wrap(
-          spacing: 8,
-          runSpacing: 8,
+          spacing: 6,
+          runSpacing: 6,
           children: [
             _InfoPill(icon: Icons.place_outlined, label: listing.campus),
             _InfoPill(icon: Icons.sell_outlined, label: listing.category),
@@ -223,28 +369,29 @@ class _Content extends StatelessWidget {
           ],
         ),
         if (notice != null) ...[
-          const SizedBox(height: 16),
+          const SizedBox(height: 12),
           _Notice(message: notice),
         ],
         if (listing.underReview == true) ...[
-          const SizedBox(height: 16),
+          const SizedBox(height: 12),
           const _Notice(
             message: 'Este aviso está en revisión. Sigue visible y disponible.',
           ),
         ],
-        const SizedBox(height: 24),
-        UiText('Descripción', style: Theme.of(context).textTheme.titleMedium),
-        const SizedBox(height: 8),
-        Text(listing.description, style: const TextStyle(height: 1.5)),
-        const SizedBox(height: 24),
-        _SellerCard(listing: listing),
         const SizedBox(height: 16),
+        UiText('Descripción', style: Theme.of(context).textTheme.titleMedium),
+        const SizedBox(height: 4),
+        Text(listing.description),
+        const SizedBox(height: 16),
+        _SellerCard(listing: listing, onOpen: onOpen),
+        const SizedBox(height: 12),
         const _TipBox(),
         if (!isMine && !listing.isWithdrawn) ...[
-          const SizedBox(height: 8),
+          const SizedBox(height: 4),
           Align(
             alignment: Alignment.centerLeft,
             child: TextButton(
+              style: TextButton.styleFrom(padding: EdgeInsets.zero),
               onPressed: () => _report(context, listing),
               child: const UiText('Reportar aviso'),
             ),
@@ -258,13 +405,13 @@ class _Content extends StatelessWidget {
 class _BottomBar extends StatelessWidget {
   const _BottomBar({
     required this.listing,
-    required this.isSaved,
     required this.isMine,
+    required this.onOpen,
   });
 
   final Listing listing;
-  final bool isSaved;
   final bool isMine;
+  final Future<void> Function(String path) onOpen;
 
   @override
   Widget build(BuildContext context) => DecoratedBox(
@@ -275,35 +422,29 @@ class _BottomBar extends StatelessWidget {
     child: SafeArea(
       top: false,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
-        child: isMine
-            ? OutlinedButton(
-                onPressed: () => context.push('/aviso/${listing.id}/editar'),
-                child: const UiText('Editar aviso'),
-              )
-            : Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed: () => toggleSaved(context, listing),
-                      child: UiText(isSaved ? 'Guardado' : 'Guardar aviso'),
-                    ),
+        padding: const EdgeInsets.symmetric(
+          horizontal: upcxGutter,
+          vertical: 8,
+        ),
+        // Saving stays in the heart above; this bar has one job.
+        child: SizedBox(
+          width: double.infinity,
+          child: isMine
+              ? OutlinedButton(
+                  onPressed: () => onOpen('/aviso/${listing.id}/editar'),
+                  child: const UiText('Editar aviso'),
+                )
+              : FilledButton(
+                  onPressed: listing.isAvailable
+                      ? () => _contact(context)
+                      : null,
+                  child: UiText(
+                    listing.isAvailable
+                        ? 'Contactar a ${firstName(listing.sellerName)}'
+                        : listingStatusLabel(listing.status),
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: FilledButton(
-                      onPressed: listing.isAvailable
-                          ? () => _contact(context)
-                          : null,
-                      child: UiText(
-                        listing.isAvailable
-                            ? 'Contactar a ${firstName(listing.sellerName)}'
-                            : listingStatusLabel(listing.status),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
+                ),
+        ),
       ),
     ),
   );
@@ -321,7 +462,7 @@ class _BottomBar extends StatelessWidget {
         return;
       }
       final id = (data as Map)['id'] as String;
-      await context.push('/chats/$id');
+      await onOpen('/chats/$id');
       if (context.mounted) {
         unawaited(context.read<InboxController>().refresh());
       }
@@ -332,23 +473,24 @@ class _BottomBar extends StatelessWidget {
 }
 
 class _SellerCard extends StatelessWidget {
-  const _SellerCard({required this.listing});
+  const _SellerCard({required this.listing, required this.onOpen});
 
   final Listing listing;
+  final Future<void> Function(String path) onOpen;
 
   @override
   Widget build(BuildContext context) => Material(
     color: Colors.white,
-    borderRadius: BorderRadius.circular(20),
+    borderRadius: BorderRadius.circular(upcxRadiusCard),
     clipBehavior: Clip.antiAlias,
     child: InkWell(
-      onTap: () => context.push('/estudiantes/${listing.sellerId}'),
+      onTap: () => onOpen('/estudiantes/${listing.sellerId}'),
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(12),
         child: Row(
           children: [
-            InitialsAvatar(name: listing.sellerName),
-            const SizedBox(width: 14),
+            InitialsAvatar(name: listing.sellerName, radius: 20),
+            const SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -357,7 +499,7 @@ class _SellerCard extends StatelessWidget {
                     listing.sellerName,
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
-                  const SizedBox(height: 6),
+                  const SizedBox(height: 4),
                   const VerifiedPill(),
                 ],
               ),
@@ -375,20 +517,20 @@ class _TipBox extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.all(16),
+    padding: const EdgeInsets.all(12),
     decoration: BoxDecoration(
       color: upcxTealSoft,
-      borderRadius: BorderRadius.circular(18),
+      borderRadius: BorderRadius.circular(upcxRadiusCard),
     ),
     child: const Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Icon(Icons.shield_outlined, color: upcxTeal),
-        SizedBox(width: 12),
+        Icon(Icons.shield_outlined, color: upcxTeal, size: 20),
+        SizedBox(width: 8),
         Expanded(
           child: UiText(
             'Pacta siempre en zonas concurridas de la sede y paga al recibir el producto.',
-            style: TextStyle(color: upcxInk, height: 1.4),
+            style: TextStyle(color: upcxInk, fontSize: 13),
           ),
         ),
       ],
@@ -473,8 +615,14 @@ class _ReportDialogState extends State<_ReportDialog> {
       mainAxisSize: MainAxisSize.min,
       children: [
         DropdownButtonFormField<String>(
+          borderRadius: BorderRadius.circular(upcxRadiusControl),
+          style: upcxFieldText,
           initialValue: _reason,
-          decoration: localizedInputDecoration(context, labelText: 'Motivo'),
+          decoration: localizedInputDecoration(
+            context,
+            contentPadding: upcxDropdownPadding,
+            labelText: 'Motivo',
+          ),
           items: [
             for (final entry in reportReasons.entries)
               DropdownMenuItem(value: entry.key, child: UiText(entry.value)),
@@ -520,12 +668,12 @@ class _Notice extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.all(14),
+    padding: const EdgeInsets.all(12),
     decoration: BoxDecoration(
       color: upcxSand,
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: BorderRadius.circular(upcxRadiusControl),
     ),
-    child: UiText(message, style: const TextStyle(height: 1.4)),
+    child: UiText(message, style: const TextStyle(fontSize: 13)),
   );
 }
 
@@ -537,19 +685,19 @@ class _InfoPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
     decoration: BoxDecoration(
       color: upcxSand,
-      borderRadius: BorderRadius.circular(999),
+      borderRadius: BorderRadius.circular(upcxRadiusBadge),
     ),
     child: Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(icon, size: 16, color: upcxMuted),
-        const SizedBox(width: 6),
+        Icon(icon, size: 14, color: upcxMuted),
+        const SizedBox(width: 4),
         UiText(
           label,
-          style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+          style: const TextStyle(fontWeight: FontWeight.w500, fontSize: 12),
         ),
       ],
     ),
@@ -570,13 +718,18 @@ class _RoundButton extends StatelessWidget {
   final Color color;
 
   @override
-  Widget build(BuildContext context) => Material(
-    color: Colors.white,
-    shape: const CircleBorder(),
-    child: IconButton(
-      tooltip: translate(tooltip),
-      onPressed: onPressed,
-      icon: Icon(icon, color: color),
+  Widget build(BuildContext context) => IconButton(
+    tooltip: translate(tooltip),
+    onPressed: onPressed,
+    style: IconButton.styleFrom(
+      backgroundColor: Colors.white,
+      elevation: 2,
+      shadowColor: Colors.black38,
+      fixedSize: const Size.square(40),
+      minimumSize: const Size.square(40),
+      padding: EdgeInsets.zero,
+      iconSize: 20,
     ),
+    icon: Icon(icon, color: color),
   );
 }

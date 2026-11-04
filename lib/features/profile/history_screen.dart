@@ -5,6 +5,8 @@ import 'package:provider/provider.dart';
 import '../../core/api/upcx_api.dart';
 import '../../core/format.dart';
 import '../../core/l10n/locale_controller.dart';
+import '../../core/theme/upcx_theme.dart';
+import '../../core/widgets/upcx_segmented.dart';
 
 class HistoryScreen extends StatefulWidget {
   const HistoryScreen({super.key});
@@ -62,53 +64,54 @@ class _HistoryScreenState extends State<HistoryScreen> {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const UiText('Historial')),
-    body: RefreshIndicator(
-      onRefresh: _load,
-      child: ListView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.all(20),
-        children: [
-          SegmentedButton<String>(
-            segments: const [
-              ButtonSegment(value: 'buying', label: UiText('Compras')),
-              ButtonSegment(value: 'selling', label: UiText('Ventas')),
-            ],
-            selected: {_role},
-            onSelectionChanged: (values) {
-              _role = values.single;
-              _load();
-            },
-          ),
-          const SizedBox(height: 16),
-          if (_rows.isEmpty && !_loading && _error == null)
-            const UiText('Todavía no hay operaciones completadas.'),
-          for (final row in _rows)
-            Card(
-              child: ListTile(
-                title: Text(row['title'] as String),
-                subtitle: Text(
-                  '${row['counterpart_name']} · ${formatDate(DateTime.parse(row['meeting_at'] as String))} · ${formatPrice(row['price'] as num)}',
-                ),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => context.push(
-                  '/chats/${row['conversation_id']}/cierre?acuerdo=${row['deal_id']}',
+    body: SafeArea(
+      child: RefreshIndicator(
+        onRefresh: _load,
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.all(upcxGutter),
+          children: [
+            UpcxSegmented(
+              labels: const ['Compras', 'Ventas'],
+              selected: _role == 'buying' ? 0 : 1,
+              onChanged: (index) {
+                final role = index == 0 ? 'buying' : 'selling';
+                if (role == _role) return;
+                _role = role;
+                _load();
+              },
+            ),
+            const SizedBox(height: 16),
+            if (_rows.isEmpty && !_loading && _error == null)
+              const UiText('Todavía no hay operaciones completadas.'),
+            for (final row in _rows)
+              Card(
+                child: ListTile(
+                  title: Text(row['title'] as String),
+                  subtitle: Text(
+                    '${row['counterpart_name']} · ${formatDate(DateTime.parse(row['meeting_at'] as String))} · ${formatPrice(row['price'] as num)}',
+                  ),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => context.push(
+                    '/chats/${row['conversation_id']}/cierre?acuerdo=${row['deal_id']}',
+                  ),
                 ),
               ),
-            ),
-          if (_error != null) ...[
-            UiText(_error!),
-            TextButton(
-              onPressed: () => _load(more: _rows.isNotEmpty),
-              child: const UiText('Reintentar'),
-            ),
+            if (_error != null) ...[
+              UiText(_error!),
+              TextButton(
+                onPressed: () => _load(more: _rows.isNotEmpty),
+                child: const UiText('Reintentar'),
+              ),
+            ],
+            if (_loading) const Center(child: CircularProgressIndicator()),
+            if (_more && !_loading && _rows.isNotEmpty)
+              TextButton(
+                onPressed: () => _load(more: true),
+                child: const UiText('Cargar más'),
+              ),
           ],
-          if (_loading) const Center(child: CircularProgressIndicator()),
-          if (_more && !_loading && _rows.isNotEmpty)
-            TextButton(
-              onPressed: () => _load(more: true),
-              child: const UiText('Cargar más'),
-            ),
-        ],
+        ),
       ),
     ),
   );

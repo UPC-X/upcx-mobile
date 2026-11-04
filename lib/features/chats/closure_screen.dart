@@ -120,6 +120,32 @@ class _ClosureScreenState extends State<ClosureScreen>
     }
   }
 
+  Future<void> _confirmDelivery(Deal deal) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const UiText('¿Confirmar la entrega?'),
+        content: const UiText(
+          'Confirma solo si la entrega ya ocurrió. Esta confirmación no se '
+          'puede deshacer. La operación se completará cuando ambos confirmen.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const UiText('Volver'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const UiText('Confirmar entrega'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true && mounted) {
+      await _run('/deal/confirm', {'dealId': deal.id});
+    }
+  }
+
   Future<void> _confirmNoShow(Deal deal, String name) async {
     final confirmed = await showDialog<bool>(
       context: context,
@@ -133,7 +159,7 @@ class _ClosureScreenState extends State<ClosureScreen>
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const UiText('Conservar acuerdo'),
+            child: const UiText('Volver'),
           ),
           FilledButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
@@ -188,7 +214,7 @@ class _ClosureScreenState extends State<ClosureScreen>
       child: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(8, 8, 20, 0),
+            padding: const EdgeInsets.fromLTRB(4, 2, upcxGutter, 0),
             child: Row(
               children: [
                 IconButton(
@@ -197,7 +223,12 @@ class _ClosureScreenState extends State<ClosureScreen>
                   icon: const Icon(Icons.arrow_back),
                 ),
                 const SizedBox(width: 4),
-                UiText('Gestionar cierre', style: displayStyle(size: 22)),
+                Expanded(
+                  child: UiText(
+                    'Gestionar cierre',
+                    style: displayStyle(size: 18),
+                  ),
+                ),
               ],
             ),
           ),
@@ -225,7 +256,7 @@ class _ClosureScreenState extends State<ClosureScreen>
     final deal = detail.dealById(widget.dealId);
     if (deal == null) {
       return const Padding(
-        padding: EdgeInsets.all(20),
+        padding: EdgeInsets.all(upcxGutter),
         child: InfoPanel(
           icon: Icons.event_outlined,
           title: 'Aún no hay encuentro',
@@ -249,7 +280,7 @@ class _ClosureScreenState extends State<ClosureScreen>
         ? detail.sellerName
         : translate('un participante');
     return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+      padding: const EdgeInsets.fromLTRB(upcxGutter, 4, upcxGutter, 24),
       children: [
         if (previous) ...[
           InfoPanel(
@@ -295,7 +326,7 @@ class _ClosureScreenState extends State<ClosureScreen>
             done: deal.confirmedBy(buyer: !buyer),
           ),
         ],
-        const SizedBox(height: 24),
+        const SizedBox(height: 16),
         if (!previous && detail.canAccept(me, now))
           FilledButton(
             onPressed: acting
@@ -308,9 +339,7 @@ class _ClosureScreenState extends State<ClosureScreen>
           ),
         if (!previous && deal.isAgreed && !deal.confirmedBy(buyer: buyer))
           FilledButton(
-            onPressed: acting
-                ? null
-                : () => _run('/deal/confirm', {'dealId': deal.id}),
+            onPressed: acting ? null : () => _confirmDelivery(deal),
             child: const UiText('Confirmar entrega'),
           ),
         if (!previous && noShowFrom != null) ...[
@@ -353,7 +382,7 @@ class _ClosureScreenState extends State<ClosureScreen>
           ),
         ],
         if (deal.events.isNotEmpty) ...[
-          const SizedBox(height: 28),
+          const SizedBox(height: 24),
           const _SectionTitle('Pasos del acuerdo'),
           for (final event in deal.events)
             _StepRow(
@@ -363,7 +392,7 @@ class _ClosureScreenState extends State<ClosureScreen>
             ),
         ],
         if (!previous && detail.previousDeals.isNotEmpty) ...[
-          const SizedBox(height: 28),
+          const SizedBox(height: 24),
           const _SectionTitle('Acuerdos anteriores'),
           const UiText(
             'Cada acuerdo cerrado conserva sus pasos, evidencias y reseñas.',
@@ -386,23 +415,26 @@ class _ClosureScreenState extends State<ClosureScreen>
   }
 
   Widget _reviewForm(Deal deal) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
+    crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       const UiText(
         'Califica la entrega',
-        style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
+        style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
       ),
       const SizedBox(height: 8),
       Row(
         children: [
           for (var star = 1; star <= 5; star++)
             IconButton(
+              alignment: Alignment.centerLeft,
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
               tooltip: translate(countLabel(star, 'estrella', 'estrellas')),
               onPressed: () => setState(() => _rating = star),
               icon: Icon(
                 star <= _rating ? Icons.star : Icons.star_border,
                 color: upcxGranate,
-                size: 34,
+                size: 28,
               ),
             ),
         ],
@@ -436,7 +468,7 @@ class _SectionTitle extends StatelessWidget {
     padding: const EdgeInsets.only(bottom: 8),
     child: UiText(
       text,
-      style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
+      style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
     ),
   );
 }
@@ -454,9 +486,10 @@ class _StepRow extends StatelessWidget {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        UiText(label, style: const TextStyle(fontWeight: FontWeight.w600)),
         UiText(
-          '$label · ${formatDate(when)} ${formatClock(when)}',
-          style: const TextStyle(fontWeight: FontWeight.w600),
+          '${formatDate(when)} · ${formatClock(when)}',
+          style: const TextStyle(color: upcxMuted, fontSize: 12),
         ),
         if (reason != null && reason!.isNotEmpty)
           UiText(
@@ -486,10 +519,10 @@ class _PastDeal extends StatelessWidget {
   Widget build(BuildContext context) {
     final reason = deal.lastEvent('cancelled')?.reason;
     return Container(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(upcxRadiusCard),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -536,14 +569,14 @@ class _CheckRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 6),
+    padding: const EdgeInsets.symmetric(vertical: 4),
     child: Row(
       children: [
         Icon(
           done ? Icons.check_circle : Icons.radio_button_unchecked,
           color: done ? upcxTeal : upcxMuted,
         ),
-        const SizedBox(width: 10),
+        const SizedBox(width: 8),
         Expanded(
           child: UiText(
             done ? '$label: entrega confirmada' : '$label: pendiente',

@@ -1,13 +1,17 @@
 import '../../core/l10n/locale_controller.dart';
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/api/upcx_api.dart';
 import '../../core/format.dart';
 import '../../core/models/models.dart';
+import '../../core/session/session_controller.dart';
 import '../../core/theme/upcx_theme.dart';
 import '../../core/widgets/upcx_widgets.dart';
+import '../safety/student_safety_dialog.dart';
 
 const _starColor = Color(0xffb7791f);
 
@@ -27,9 +31,14 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
   bool _loadingMore = false;
   String? _moreError;
 
+  /// Nobody reports or blocks their own account.
+  late final bool _isSelf;
+
   @override
   void initState() {
     super.initState();
+    _isSelf =
+        widget.own || widget.id == context.read<SessionController>().me?.id;
     _profile = _fetch();
   }
 
@@ -70,38 +79,53 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
     });
   }
 
+  void _openSafety(PublicProfile profile) => unawaited(
+    showStudentSafety(
+      context,
+      studentId: profile.id,
+      name: profile.name,
+      blocked: profile.blockedByMe,
+      onBlockChanged: (_) {
+        if (mounted) _retry();
+      },
+    ),
+  );
+
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
       title: UiText(widget.own ? 'Mi reputación' : 'Perfil del estudiante'),
     ),
-    body: FutureBuilder<PublicProfile>(
-      future: _profile,
-      builder: (context, snapshot) {
-        if (snapshot.hasError) {
-          return Center(
-            child: StateMessage(
-              icon: Icons.person_off_outlined,
-              title: 'No pudimos abrir este perfil',
-              message: userMessage(snapshot.error!),
-              actionLabel: 'Reintentar',
-              onAction: _retry,
-            ),
+    body: SafeArea(
+      child: FutureBuilder<PublicProfile>(
+        future: _profile,
+        builder: (context, snapshot) {
+          if (snapshot.hasError) {
+            return Center(
+              child: StateMessage(
+                icon: Icons.person_off_outlined,
+                title: 'No pudimos abrir este perfil',
+                message: userMessage(snapshot.error!),
+                actionLabel: 'Reintentar',
+                onAction: _retry,
+              ),
+            );
+          }
+          final profile = snapshot.data;
+          if (profile == null) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          return _ProfileBody(
+            profile: profile,
+            own: widget.own,
+            reviews: [...profile.reviews, ..._extra],
+            loadingMore: _loadingMore,
+            moreError: _moreError,
+            onMore: () => _loadMore(profile),
+            onSafety: _isSelf ? null : () => _openSafety(profile),
           );
-        }
-        final profile = snapshot.data;
-        if (profile == null) {
-          return const Center(child: CircularProgressIndicator());
-        }
-        return _ProfileBody(
-          profile: profile,
-          own: widget.own,
-          reviews: [...profile.reviews, ..._extra],
-          loadingMore: _loadingMore,
-          moreError: _moreError,
-          onMore: () => _loadMore(profile),
-        );
-      },
+        },
+      ),
     ),
   );
 }
@@ -114,6 +138,7 @@ class _ProfileBody extends StatelessWidget {
     required this.loadingMore,
     required this.moreError,
     required this.onMore,
+    required this.onSafety,
   });
 
   final PublicProfile profile;
@@ -122,6 +147,7 @@ class _ProfileBody extends StatelessWidget {
   final bool loadingMore;
   final String? moreError;
   final VoidCallback onMore;
+  final VoidCallback? onSafety;
 
   @override
   Widget build(BuildContext context) {
@@ -131,79 +157,106 @@ class _ProfileBody extends StatelessWidget {
       profile.cycle,
     ].whereType<String>().where((part) => part.isNotEmpty).join(' · ');
     return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+      padding: const EdgeInsets.fromLTRB(upcxGutter, 12, upcxGutter, 24),
       children: [
         Container(
-          padding: const EdgeInsets.all(20),
+          padding: const EdgeInsets.all(upcxGutter),
           decoration: BoxDecoration(
             color: Colors.white,
-            borderRadius: BorderRadius.circular(24),
+            borderRadius: BorderRadius.circular(upcxRadiusCard),
           ),
           child: Column(
             children: [
-              InitialsAvatar(name: profile.name, radius: 44),
-              const SizedBox(height: 16),
+              InitialsAvatar(name: profile.name, radius: 32),
+              const SizedBox(height: 8),
               Text(
                 profile.name,
                 textAlign: TextAlign.center,
-                style: displayStyle(size: 24),
+                style: displayStyle(size: 18),
               ),
               if (academic.isNotEmpty) ...[
-                const SizedBox(height: 6),
+                const SizedBox(height: 2),
                 Text(
                   academic,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: upcxMuted, fontSize: 13),
+                ),
+              ],
+              const SizedBox(height: 12),
+              const VerifiedPill(),
+              if (profile.blockedByMe) ...[
+                const SizedBox(height: 12),
+                UiText(
+                  'Bloqueaste a ${profile.name}.',
                   textAlign: TextAlign.center,
                   style: const TextStyle(color: upcxMuted),
                 ),
               ],
-              const SizedBox(height: 14),
-              const VerifiedPill(),
+              if (onSafety != null) ...[
+                const SizedBox(height: 12),
+                OutlinedButton.icon(
+                  onPressed: onSafety,
+                  icon: const Icon(Icons.flag_outlined),
+                  label: const UiText('Reportar o bloquear'),
+                ),
+              ],
             ],
           ),
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 12),
         UiText(
           countLabel(
             profile.activeListingsCount,
             'aviso activo',
             'avisos activos',
           ),
-          style: const TextStyle(color: upcxMuted),
+          style: const TextStyle(color: upcxMuted, fontSize: 13),
         ),
-        const SizedBox(height: 12),
-        Row(
-          children: [
-            Expanded(
-              child: _StatCard(
-                icon: Icons.star_rounded,
-                iconColor: _starColor,
-                value: profile.reviewCount == 0
-                    ? 'Nuevo'
-                    : profile.rating.toStringAsFixed(1),
-                label: profile.reviewCount == 0
-                    ? 'Sin reseñas aún'
-                    : countLabel(profile.reviewCount, 'reseña', 'reseñas'),
+        const SizedBox(height: 8),
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: _StatCard(
+                  icon: Icons.star_rounded,
+                  iconColor: _starColor,
+                  value: profile.reviewCount == 0
+                      ? 'Nuevo'
+                      : profile.rating.toStringAsFixed(1),
+                  label: profile.reviewCount == 0
+                      ? 'Sin reseñas aún'
+                      : countLabel(profile.reviewCount, 'reseña', 'reseñas'),
+                ),
               ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: _StatCard(
-                icon: Icons.sell_outlined,
-                iconColor: upcxGranate,
-                value:
-                    '${own ? profile.completedDealsCount : profile.salesCount}',
-                label: own
-                    ? 'Operaciones completadas'
-                    : profile.salesCount == 1
-                    ? 'venta completada'
-                    : 'ventas completadas',
+              const SizedBox(width: 12),
+              Expanded(
+                child: _StatCard(
+                  icon: Icons.sell_outlined,
+                  iconColor: upcxGranate,
+                  value:
+                      '${own ? profile.completedDealsCount : profile.salesCount}',
+                  label: own
+                      ? profile.completedDealsCount == 1
+                            ? 'Operación completada'
+                            : 'Operaciones completadas'
+                      : profile.salesCount == 1
+                      ? 'venta completada'
+                      : 'ventas completadas',
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
         if (own) ...[
           const SizedBox(height: 16),
-          UiText('${profile.positiveReviews} valoraciones positivas'),
+          UiText(
+            countLabel(
+              profile.positiveReviews,
+              'valoración positiva',
+              'valoraciones positivas',
+            ),
+          ),
           const SizedBox(height: 8),
           for (var stars = 5; stars >= 1; stars--)
             UiText('$stars ★: ${profile.ratingBreakdown['$stars'] ?? 0}'),
@@ -216,7 +269,7 @@ class _ProfileBody extends StatelessWidget {
             style: const TextStyle(color: upcxMuted, height: 1.4),
           ),
         ],
-        const SizedBox(height: 28),
+        const SizedBox(height: 24),
         UiText('Reseñas', style: Theme.of(context).textTheme.titleLarge),
         const SizedBox(height: 12),
         if (reviews.isEmpty)
@@ -256,19 +309,19 @@ class _StatCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.all(16),
+    padding: const EdgeInsets.all(12),
     decoration: BoxDecoration(
       color: Colors.white,
-      borderRadius: BorderRadius.circular(18),
+      borderRadius: BorderRadius.circular(upcxRadiusCard),
     ),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Icon(icon, color: iconColor),
-        const SizedBox(height: 10),
-        UiText(value, style: displayStyle(size: 22)),
+        const SizedBox(height: 4),
+        UiText(value, style: displayStyle(size: 18)),
         const SizedBox(height: 2),
-        UiText(label, style: const TextStyle(color: upcxMuted, fontSize: 13)),
+        UiText(label, style: const TextStyle(color: upcxMuted, fontSize: 12)),
       ],
     ),
   );
@@ -281,10 +334,10 @@ class _ReviewCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.all(16),
+    padding: const EdgeInsets.all(12),
     decoration: BoxDecoration(
       color: Colors.white,
-      borderRadius: BorderRadius.circular(18),
+      borderRadius: BorderRadius.circular(upcxRadiusCard),
     ),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -307,7 +360,7 @@ class _ReviewCard extends StatelessWidget {
           ],
         ),
         if (review.comment.isNotEmpty) ...[
-          const SizedBox(height: 10),
+          const SizedBox(height: 8),
           Text(review.comment, style: const TextStyle(height: 1.4)),
         ],
       ],

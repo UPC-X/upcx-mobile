@@ -228,4 +228,35 @@ void main() {
     expect(evidence.replacedWith('e3').replacedBy, 'e3');
     expect(PaymentEvidence.fromJson(evidenceJson('e4')).isSent, isTrue);
   });
+
+  test('a closed contact stops every step of agreeing and keeps the flag', () {
+    ConversationDetail closed(Map<String, dynamic>? deal) =>
+        ConversationDetail.fromJson({
+          ...conversationJson(deal: deal),
+          'contact_closed': true,
+          'blocked_by_me': true,
+        });
+    final meeting = DateTime.now().add(const Duration(days: 2));
+    final proposed = dealJson(
+      status: 'proposed',
+      meetingAt: meeting.toUtc().toIso8601String(),
+      sellerConfirmed: false,
+    );
+
+    expect(
+      _thread(deal: proposed).canAccept('seller-1', DateTime.now()),
+      isTrue,
+    );
+    expect(_thread(deal: proposed).canReschedule, isTrue);
+    expect(closed(proposed).canAccept('seller-1', DateTime.now()), isFalse);
+    expect(closed(proposed).canReschedule, isFalse);
+    expect(_thread().canPropose, isTrue);
+    expect(closed(null).canPropose, isFalse);
+
+    final withMessages = closed(null).withMessages(const []);
+    expect(withMessages.contactClosed, isTrue);
+    expect(withMessages.blockedByMe, isTrue);
+    expect(_thread().contactClosed, isFalse);
+    expect(_thread().blockedByMe, isFalse);
+  });
 }

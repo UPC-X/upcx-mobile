@@ -131,6 +131,10 @@ class Meta {
   }
 }
 
+/// The version of the terms of use this build shows. It mirrors
+/// CurrentTerms.VERSION of the API, which refuses any other.
+const currentTermsVersion = '2026-11';
+
 class Profile {
   const Profile({
     required this.id,
@@ -141,6 +145,7 @@ class Profile {
     this.cycle,
     this.paymentPhone,
     this.language = 'es',
+    this.termsAccepted = true,
   });
 
   factory Profile.fromJson(Map<String, dynamic> json) => Profile(
@@ -152,6 +157,8 @@ class Profile {
     cycle: json['cycle'] as String?,
     paymentPhone: json['payment_phone'] as String?,
     language: json['language'] as String? ?? 'es',
+    // An API without the terms gate does not send this, nor require it.
+    termsAccepted: json['terms_accepted'] as bool? ?? true,
   );
 
   final String id;
@@ -162,6 +169,34 @@ class Profile {
   final String? cycle;
   final String? paymentPhone;
   final String language;
+
+  /// False while the current terms of use await this student's acceptance.
+  final bool termsAccepted;
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'email': email,
+    'name': name,
+    'campus': campus,
+    'career': career,
+    'cycle': cycle,
+    'payment_phone': paymentPhone,
+    'language': language,
+    'terms_accepted': termsAccepted,
+    'terms_version': currentTermsVersion,
+  };
+
+  Profile withTermsAccepted(bool accepted) => Profile(
+    id: id,
+    email: email,
+    name: name,
+    campus: campus,
+    career: career,
+    cycle: cycle,
+    paymentPhone: paymentPhone,
+    language: language,
+    termsAccepted: accepted,
+  );
 }
 
 class PublicReview {
@@ -197,6 +232,7 @@ class PublicProfile {
     this.campus,
     this.career,
     this.cycle,
+    this.blockedByMe = false,
   });
 
   factory PublicProfile.fromJson(Map<String, dynamic> json) => PublicProfile(
@@ -209,6 +245,7 @@ class PublicProfile {
     reviewCount: json['review_count'] as int,
     salesCount: json['sales_count'] as int? ?? 0,
     noShowDeclarations: json['no_show_declarations'] as int? ?? 0,
+    blockedByMe: json['blocked_by_me'] as bool? ?? false,
     activeListingsCount: json['active_listings_count'] as int? ?? 0,
     completedDealsCount: json['completed_deals_count'] as int? ?? 0,
     ratingBreakdown: {
@@ -238,4 +275,24 @@ class PublicProfile {
   /// No-shows that counterparts reported about this student.
   final int noShowDeclarations;
   final List<PublicReview> reviews;
+  final bool blockedByMe;
+}
+
+/// A row of the people this student blocked.
+class BlockedStudent {
+  const BlockedStudent({
+    required this.id,
+    required this.name,
+    required this.since,
+  });
+
+  factory BlockedStudent.fromJson(Map<String, dynamic> json) => BlockedStudent(
+    id: json['student_id'] as String,
+    name: json['name'] as String,
+    since: DateTime.parse(json['created_at'] as String).toLocal(),
+  );
+
+  final String id;
+  final String name;
+  final DateTime since;
 }

@@ -1,6 +1,7 @@
 import '../l10n/locale_controller.dart';
 
 import 'package:flutter/material.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:provider/provider.dart';
 
 import '../api/upcx_api.dart';
@@ -31,52 +32,52 @@ class UpcxBottomBar extends StatelessWidget {
   final ValueChanged<int> onTap;
   final int chatBadge;
 
+  /// Everything in a tab but its label: margins, indicator and icon.
+  static const _tabChrome = 44.0;
+
   @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, constraints) => DecoratedBox(
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        border: Border(top: BorderSide(color: upcxLine)),
-      ),
-      child: SafeArea(
-        top: false,
-        child: SizedBox(
-          height: _barHeight(context, constraints.maxWidth),
-          child: Row(
-            children: [
-              _tab(0, Icons.home_outlined, Icons.home, 'Inicio'),
-              _tab(1, Icons.favorite_border, Icons.favorite, 'Guardados'),
-              _publish(),
-              _tab(
-                3,
-                Icons.chat_bubble_outline,
-                Icons.chat_bubble,
-                'Chats',
-                badge: chatBadge,
-              ),
-              _tab(4, Icons.person_outline, Icons.person, 'Perfil'),
-            ],
+  Widget build(BuildContext context) {
+    Localizations.localeOf(context);
+    return LayoutBuilder(
+      builder: (context, constraints) => DecoratedBox(
+        decoration: const BoxDecoration(
+          color: Colors.white,
+          border: Border(top: BorderSide(color: upcxLine)),
+        ),
+        child: SafeArea(
+          top: false,
+          child: SizedBox(
+            height: _barHeight(context, constraints.maxWidth),
+            child: Row(
+              children: [
+                _tab(0, Icons.home_outlined, Icons.home, 'Inicio'),
+                _tab(1, Icons.favorite_border, Icons.favorite, 'Guardados'),
+                _publish(),
+                _tab(
+                  3,
+                  Icons.chat_bubble_outline,
+                  Icons.chat_bubble,
+                  'Chats',
+                  badge: chatBadge,
+                ),
+                _tab(4, Icons.person_outline, Icons.person, 'Perfil'),
+              ],
+            ),
           ),
         ),
       ),
-    ),
-  );
+    );
+  }
 
   double _barHeight(BuildContext context, double width) {
     var labelHeight = 0.0;
-    for (final label in [
-      'Inicio',
-      'Guardados',
-      'Publicar',
-      'Chats',
-      'Perfil',
-    ]) {
+    for (final label in ['Inicio', 'Guardados', 'Chats', 'Perfil']) {
       final painter = TextPainter(
         text: TextSpan(
           text: translate(label),
           style: const TextStyle(
             fontFamily: 'Inter',
-            fontSize: 12,
+            fontSize: 11,
             height: 1.25,
             fontWeight: FontWeight.w700,
           ),
@@ -88,7 +89,7 @@ class UpcxBottomBar extends StatelessWidget {
       if (painter.height > labelHeight) labelHeight = painter.height;
       painter.dispose();
     }
-    return (60 + labelHeight).clamp(76, double.infinity);
+    return (_tabChrome + labelHeight).clamp(60, double.infinity);
   }
 
   Widget _tab(
@@ -101,106 +102,105 @@ class UpcxBottomBar extends StatelessWidget {
     final selected = index == currentIndex;
     final color = selected ? upcxGranate : upcxMuted;
     return Expanded(
-      child: InkWell(
-        onTap: () => onTap(index),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Container(
-              height: 3,
-              width: 28,
-              margin: const EdgeInsets.only(bottom: 6),
-              decoration: BoxDecoration(
-                color: selected ? upcxGranate : Colors.transparent,
-                borderRadius: BorderRadius.circular(2),
-              ),
-            ),
-            Stack(
-              clipBehavior: Clip.none,
-              children: [
-                Icon(selected ? selectedIcon : icon, color: color, size: 26),
-                if (badge > 0)
-                  Positioned(
-                    right: -10,
-                    top: -4,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 5,
-                        vertical: 1,
-                      ),
-                      decoration: BoxDecoration(
-                        color: upcxGranate,
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: UiText(
-                        '$badge',
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
+      child: Semantics(
+        button: true,
+        selected: selected,
+        child: InkWell(
+          onTap: () => onTap(index),
+          child: Column(
+            children: [
+              _indicator(selected),
+              Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  Icon(selected ? selectedIcon : icon, color: color, size: 24),
+                  if (badge > 0)
+                    Positioned(
+                      right: -10,
+                      top: -2,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 5,
+                          vertical: 1,
+                        ),
+                        decoration: BoxDecoration(
+                          color: upcxGranate,
+                          border: Border.all(color: Colors.white, width: 1.5),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: UiText(
+                          '$badge',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
                       ),
                     ),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 4),
-            UiText(
-              label,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: color,
-                fontSize: 12,
-                height: 1.25,
-                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                ],
               ),
-            ),
-          ],
+              const SizedBox(height: 2),
+              UiText(
+                label,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: color,
+                  fontSize: 11,
+                  height: 1.25,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
   }
 
-  Widget _publish() => Expanded(
-    child: InkWell(
-      onTap: () => onTap(2),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            width: 52,
-            height: 52,
-            decoration: BoxDecoration(
-              color: upcxGranate,
-              shape: BoxShape.circle,
-              boxShadow: [
-                BoxShadow(
-                  color: upcxGranate.withValues(alpha: 0.3),
-                  blurRadius: 16,
-                  offset: const Offset(0, 6),
+  /// The plus is an action that everyone reads as such, so it shows no label;
+  /// screen readers and a long press still name it.
+  Widget _publish() {
+    final selected = currentIndex == 2;
+    return Expanded(
+      child: Tooltip(
+        message: translate('Publicar'),
+        excludeFromSemantics: true,
+        child: Semantics(
+          button: true,
+          selected: selected,
+          label: translate('Publicar'),
+          child: InkWell(
+            onTap: () => onTap(2),
+            child: Column(
+              children: [
+                _indicator(selected),
+                Container(
+                  width: 46,
+                  height: 42,
+                  decoration: BoxDecoration(
+                    color: selected ? upcxGranateDeep : upcxGranate,
+                    borderRadius: BorderRadius.circular(upcxRadiusCard),
+                  ),
+                  child: const Icon(Icons.add, color: Colors.white, size: 24),
                 ),
               ],
             ),
-            child: const Icon(Icons.add, color: Colors.white, size: 28),
           ),
-          const SizedBox(height: 4),
-          const UiText(
-            'Publicar',
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              color: upcxMuted,
-              fontSize: 12,
-              height: 1.25,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ],
+        ),
       ),
+    );
+  }
+
+  Widget _indicator(bool selected) => Container(
+    height: 3,
+    width: 24,
+    margin: const EdgeInsets.only(top: 6, bottom: 3),
+    decoration: BoxDecoration(
+      color: selected ? upcxGranate : Colors.transparent,
+      borderRadius: BorderRadius.circular(2),
     ),
   );
 }
@@ -225,7 +225,7 @@ class ListingCard extends StatelessWidget {
     final theme = Theme.of(context);
     return Material(
       color: Colors.white,
-      borderRadius: BorderRadius.circular(20),
+      borderRadius: BorderRadius.circular(upcxRadiusCard),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onOpen,
@@ -236,22 +236,25 @@ class ListingCard extends StatelessWidget {
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  ListingPhoto(url: api.image(listing.imageId)),
+                  ListingPhoto(url: api.image(listing.imageId, thumb: true)),
                   Positioned(
-                    top: 10,
-                    right: 10,
-                    child: Material(
-                      color: Colors.white,
-                      shape: const CircleBorder(),
-                      child: IconButton(
-                        tooltip: translate(
-                          saved ? 'Quitar de guardados' : 'Guardar aviso',
-                        ),
-                        onPressed: onToggleSaved,
-                        icon: Icon(
-                          saved ? Icons.favorite : Icons.favorite_border,
-                          color: upcxGranate,
-                        ),
+                    top: 0,
+                    right: 0,
+                    child: IconButton(
+                      tooltip: translate(
+                        saved ? 'Quitar de guardados' : 'Guardar aviso',
+                      ),
+                      onPressed: onToggleSaved,
+                      style: IconButton.styleFrom(
+                        backgroundColor: Colors.white,
+                        fixedSize: const Size.square(34),
+                        minimumSize: const Size.square(34),
+                        padding: EdgeInsets.zero,
+                        iconSize: 18,
+                      ),
+                      icon: Icon(
+                        saved ? Icons.favorite : Icons.favorite_border,
+                        color: upcxGranate,
                       ),
                     ),
                   ),
@@ -259,7 +262,7 @@ class ListingCard extends StatelessWidget {
               ),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
+              padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -269,12 +272,12 @@ class ListingCard extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.titleMedium,
                   ),
-                  const SizedBox(height: 4),
+                  const SizedBox(height: 2),
                   UiText(
                     formatPrice(listing.price),
-                    style: displayStyle(size: 19),
+                    style: displayStyle(size: 16),
                   ),
-                  const SizedBox(height: 4),
+                  const SizedBox(height: 2),
                   UiText(
                     '${listing.campus} · ${relativeTime(listing.createdAt)}',
                     maxLines: 1,
@@ -292,20 +295,25 @@ class ListingCard extends StatelessWidget {
 }
 
 class ListingPhoto extends StatelessWidget {
-  const ListingPhoto({super.key, required this.url});
+  const ListingPhoto({super.key, required this.url, this.fit = BoxFit.cover});
 
   final String url;
+  final BoxFit fit;
 
   @override
-  Widget build(BuildContext context) => Image.network(
-    url,
-    fit: BoxFit.cover,
-    loadingBuilder: (context, child, progress) =>
-        progress == null ? child : const ColoredBox(color: upcxSand),
-    errorBuilder: (context, error, stack) => const ColoredBox(
+  Widget build(BuildContext context) => CachedNetworkImage(
+    imageUrl: url,
+    memCacheWidth:
+        (MediaQuery.sizeOf(context).width *
+                MediaQuery.devicePixelRatioOf(context))
+            .round()
+            .clamp(1, 1600),
+    fit: fit,
+    placeholder: (context, url) => const ColoredBox(color: upcxSand),
+    errorWidget: (context, url, error) => const ColoredBox(
       color: upcxSand,
       child: Center(
-        child: Icon(Icons.image_outlined, color: upcxMuted, size: 36),
+        child: Icon(Icons.image_outlined, color: upcxMuted, size: 32),
       ),
     ),
   );
@@ -332,6 +340,20 @@ class InitialsAvatar extends StatelessWidget {
   );
 }
 
+/// The currency before a price, visible also while the field is still empty.
+class CurrencyPrefix extends StatelessWidget {
+  const CurrencyPrefix({super.key});
+
+  @override
+  Widget build(BuildContext context) => const Center(
+    widthFactor: 1,
+    child: UiText(
+      'S/',
+      style: TextStyle(color: upcxMuted, fontWeight: FontWeight.w500),
+    ),
+  );
+}
+
 class StatusChip extends StatelessWidget {
   const StatusChip({super.key, required this.status});
 
@@ -345,17 +367,17 @@ class StatusChip extends StatelessWidget {
       _ => (upcxMuted, upcxSand),
     };
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
         color: background,
-        borderRadius: BorderRadius.circular(999),
+        borderRadius: BorderRadius.circular(upcxRadiusBadge),
       ),
       child: UiText(
         listingStatusLabel(status),
         style: TextStyle(
           color: color,
-          fontWeight: FontWeight.w700,
-          fontSize: 13,
+          fontWeight: FontWeight.w600,
+          fontSize: 12,
         ),
       ),
     );
@@ -367,22 +389,24 @@ class VerifiedPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
     decoration: BoxDecoration(
       color: upcxTealSoft,
-      borderRadius: BorderRadius.circular(999),
+      borderRadius: BorderRadius.circular(upcxRadiusBadge),
     ),
     child: const Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(Icons.verified_user_outlined, size: 16, color: upcxTeal),
-        SizedBox(width: 6),
-        UiText(
-          'Correo UPC verificado',
-          style: TextStyle(
-            color: upcxTeal,
-            fontWeight: FontWeight.w700,
-            fontSize: 13,
+        Icon(Icons.verified_user_outlined, size: 14, color: upcxTeal),
+        SizedBox(width: 4),
+        Flexible(
+          child: UiText(
+            'Correo UPC verificado',
+            style: TextStyle(
+              color: upcxTeal,
+              fontWeight: FontWeight.w600,
+              fontSize: 12,
+            ),
           ),
         ),
       ],
@@ -400,13 +424,13 @@ class StarRating extends StatelessWidget {
   Widget build(BuildContext context) => Row(
     mainAxisSize: MainAxisSize.min,
     children: [
-      const Icon(Icons.star, color: _amber, size: 18),
+      const Icon(Icons.star, color: _amber, size: 16),
       const SizedBox(width: 4),
       UiText(
         count == 0
             ? 'Sin reseñas aún'
             : '${rating.toStringAsFixed(1)} · ${countLabel(count, 'reseña', 'reseñas')}',
-        style: const TextStyle(color: upcxMuted),
+        style: const TextStyle(color: upcxMuted, fontSize: 13),
       ),
     ],
   );
@@ -430,29 +454,29 @@ class StateMessage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 32, horizontal: 24),
+    padding: const EdgeInsets.symmetric(vertical: 24, horizontal: upcxGutter),
     child: Column(
       mainAxisSize: MainAxisSize.min,
       children: [
         CircleAvatar(
-          radius: 32,
+          radius: 28,
           backgroundColor: upcxRose,
-          child: Icon(icon, color: upcxGranate, size: 30),
+          child: Icon(icon, color: upcxGranate, size: 26),
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 12),
         UiText(
           title,
           textAlign: TextAlign.center,
           style: Theme.of(context).textTheme.titleLarge,
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 4),
         UiText(
           message,
           textAlign: TextAlign.center,
-          style: const TextStyle(color: upcxMuted, height: 1.4),
+          style: const TextStyle(color: upcxMuted),
         ),
         if (actionLabel != null && onAction != null) ...[
-          const SizedBox(height: 20),
+          const SizedBox(height: 16),
           OutlinedButton(onPressed: onAction, child: UiText(actionLabel!)),
         ],
       ],
@@ -467,7 +491,7 @@ class SkeletonBlock extends StatelessWidget {
   Widget build(BuildContext context) => const DecoratedBox(
     decoration: BoxDecoration(
       color: upcxSand,
-      borderRadius: BorderRadius.all(Radius.circular(20)),
+      borderRadius: BorderRadius.all(Radius.circular(upcxRadiusCard)),
     ),
   );
 }

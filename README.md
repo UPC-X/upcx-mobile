@@ -4,6 +4,8 @@ Flutter 3.47.4 estable · Dart 3.13.3 · Java 21 · SDK Android.
 
 Cliente Android del marketplace UPC-X. Consume la misma API que la web (`upcx-api`).
 
+La preparación de fotos, caché, recuperación del servidor dormido y medición en modo perfil se describen en [rendimiento móvil](docs/rendimiento.md).
+
 ## Samsung por USB
 
 1. Arrancar PostgreSQL, Mailpit y la API desde `../upcx-api`.
@@ -26,7 +28,7 @@ flutter build apk --debug --flavor qa --dart-define=API_URL=http://127.0.0.1:808
 adb install -r build/app/outputs/flutter-apk/app-qa-debug.apk
 ```
 
-Para medir rendimiento en el teléfono físico, usar `flutter run --profile --flavor qa --dart-define=API_URL=http://127.0.0.1:8080`. La variante `qaProfile` permite HTTP únicamente hacia `127.0.0.1` mediante el túnel USB. Los demás destinos conservan HTTPS; esta excepción local no se incluye en producción ni en QA release. El modo debug sirve para diagnosticar errores, pero sus tiempos no representan el rendimiento de entrega.
+Para medir rendimiento en el teléfono físico, usar `flutter run --profile --flavor perf --dart-define=API_URL=http://127.0.0.1:8080`: se instala aparte, como **UPC-X Perf**, y no reemplaza una QA instalada. Las variantes `perfProfile` y `qaProfile` permiten HTTP únicamente hacia `127.0.0.1` mediante el túnel USB. Los demás destinos conservan HTTPS; esta excepción local no se incluye en producción ni en QA release. El modo debug sirve para diagnosticar errores, pero sus tiempos no representan el rendimiento de entrega.
 
 ## Verificación
 
@@ -45,7 +47,7 @@ UPCX_TEST_HANDOFF=/ruta/privada.json dart run tool/api_smoke.dart
 
 ## Coordinación y cierre
 
-Requiere el contrato 0.8.0 de `upcx-api`. La API decide las reglas; la app las muestra y envía lo que cada paso necesita.
+Funciona con el contrato 0.9.0 de `upcx-api` y aprovecha lo que agrega 0.10.0, que es el que corre en producción y staging. La API decide las reglas; la app las muestra y envía lo que cada paso necesita.
 
 - A lo sumo un acuerdo abierto por conversación. Tras una cancelación (motivo opcional, hasta 300 caracteres) o una inasistencia se puede proponer otro en el mismo chat, hasta tres no concretados. El precio puede ser 0.
 - Cada paso envía el `dealId` que muestra la pantalla, y aceptar envía también su `revision`. Si la pantalla quedó desactualizada, la API responde 409 con un `code` y la app vuelve a leer el hilo.
@@ -66,9 +68,17 @@ Guardados, Chats y Mis avisos cargan páginas con `X-Total-Count`; los corazones
 
 ## Sesión y distribución
 
-El token bearer se guarda con `flutter_secure_storage`, respaldado por el almacén seguro de Android; cerrar sesión lo revoca en la API. `API_URL` se define al compilar. El tráfico HTTP solo está permitido en el manifiesto de depuración; producción exige HTTPS.
+Se entra con correo y contraseña, sin gastar correo. Solo crear la cuenta, recuperar el acceso o eliminar la cuenta envían un código; quien no tiene contraseña la crea desde la recuperación, que además cierra las sesiones de otros dispositivos. La sesión sigue abierta hasta pasar 30 días sin usar la app.
+
+El token bearer se guarda con `flutter_secure_storage`, respaldado por el almacén seguro de Android; cerrar sesión lo revoca en la API. `API_URL` y `MEDIA_URL` se definen al compilar: sin `MEDIA_URL` las fotos pasan por la API y esperan a que despierte. El tráfico HTTP solo está permitido en el manifiesto de depuración; producción exige HTTPS.
 
 El APK de depuración es para revisión local. Una distribución de producción requiere la clave de firma del titular, que no forma parte del repositorio. No se ha publicado en Google Play.
+
+## Seguridad y cuenta
+
+Desde el perfil de otra persona y desde la conversación, «Reportar o bloquear» envía un reporte con motivo y detalle opcional, y bloquea o desbloquea; cada mensaje recibido se puede reportar como referencia. La API decide con `contact_closed`: mientras esté activo, la conversación cambia el redactor por un aviso, no permite proponer ni aceptar, y deja cancelar, confirmar o cerrar un acuerdo abierto. Perfil lista a las personas bloqueadas y abre «Eliminar mi cuenta», que explica qué se borra y qué se conserva y confirma con un código enviado al correo.
+
+`currentTermsVersion` en `lib/core/models/models.dart` es la versión de los términos que muestra este build y debe coincidir con `CurrentTerms.VERSION` de la API; `tool/api_smoke.dart` lo comprueba. Si la sesión inicia sin aceptar la versión vigente, o la API responde `terms.acceptance_required`, la app abre la aceptación sobre la pantalla actual, sin perder lo escrito. «Ahora no» deja un aviso sobre la navegación.
 
 ## Reportes y soporte
 
@@ -76,7 +86,7 @@ En el detalle de un aviso ajeno, «Reportar aviso» envía el motivo y un detall
 
 ## Perfil, reputación e historial
 
-Perfil permite corregir el nombre provisional del acceso por código y editar campus, carrera, ciclo y número de cobro. Un número nuevo o cambiado tiene exactamente nueve dígitos; un valor legado puede conservarse, pero no compartirse hasta corregirlo. «Compartir número de cobro» es una acción explícita del vendedor dentro de un chat: envía un mensaje normal, con el mismo `clientId` al reintentar. El teléfono permanece privado en el perfil y nunca se añade al catálogo ni al perfil público.
+Perfil permite corregir el nombre y editar campus, carrera, ciclo y número de cobro. Un número nuevo o cambiado tiene exactamente nueve dígitos; un valor legado puede conservarse, pero no compartirse hasta corregirlo. «Compartir número de cobro» es una acción explícita del vendedor dentro de un chat: envía un mensaje normal, con el mismo `clientId` al reintentar. El teléfono permanece privado en el perfil y nunca se añade al catálogo ni al perfil público.
 
 «Mi reputación» muestra el total exacto de operaciones completadas como comprador o vendedor, promedio, valoraciones positivas (4 o 5 estrellas), desglose y reseñas paginadas. El servidor cuenta la última reseña por autor para el promedio y su desglose. Historial separa Compras y Ventas y abre el acuerdo original. «Mis consultas» permite seguir los tickets propios con paginación y estados del servidor.
 
@@ -95,8 +105,8 @@ flutter build apk --debug --flavor qa --dart-define=API_URL="$QA_API_ORIGIN"
 Una entrega QA o producción firmada requiere las cuatro variables de entorno `UPCX_KEYSTORE_PATH`, `UPCX_KEYSTORE_PASSWORD`, `UPCX_KEY_ALIAS` y `UPCX_KEY_PASSWORD`, suministradas por el titular o el almacén de secretos del CI. Una compilación release falla claramente si falta alguna; las claves y credenciales temporales están excluidas de Git.
 
 ```bash
-flutter build apk --release --flavor qa --dart-define=API_URL="$QA_API_ORIGIN" --build-number=2
-flutter build apk --release --flavor prod --dart-define=API_URL=https://api.upcx.tech --build-number=2
+flutter build apk --release --flavor qa --dart-define=API_URL="$QA_API_ORIGIN" --dart-define=MEDIA_URL=https://media-staging.upcx.tech --build-number=2
+flutter build apk --release --flavor prod --dart-define=API_URL=https://api.upcx.tech --dart-define=MEDIA_URL=https://media.upcx.tech --build-number=2
 ```
 
 Salidas: `build/app/outputs/flutter-apk/app-qa-debug.apk`, `app-qa-release.apk` o `app-prod-release.apk`. El número de build debe crecer al distribuir. Compilar un artefacto no acredita su publicación ni instalación por testers; Firebase App Distribution depende de la configuración externa del workflow.

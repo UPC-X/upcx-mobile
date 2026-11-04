@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import '../../core/l10n/locale_controller.dart';
 
 import 'dart:io';
@@ -10,6 +12,7 @@ import 'package:provider/provider.dart';
 import '../../core/api/upcx_api.dart';
 import '../../core/format.dart';
 import '../../core/models/models.dart';
+import '../../core/router/tab_activity.dart';
 import '../../core/theme/upcx_theme.dart';
 import '../../core/widgets/upcx_segmented.dart';
 import '../../core/widgets/upcx_widgets.dart';
@@ -56,6 +59,14 @@ class _EditListingScreenState extends State<EditListingScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(
+      leading: IconButton(
+        tooltip: translate('Volver'),
+        onPressed: _back,
+        icon: const Icon(Icons.arrow_back),
+      ),
+      title: UiText(widget.republish ? 'Volver a publicar' : 'Editar aviso'),
+    ),
     body: SafeArea(
       child: FutureBuilder<Listing>(
         future: _listing,
@@ -128,8 +139,12 @@ class _PublishScreenState extends State<PublishScreen> {
   String? _saveError;
   bool _saving = false;
   String? _savedId;
+  TabActivity? _tabs;
 
   bool get _editing => widget.editing != null;
+
+  /// Editing and publishing again happen under an app bar of their own.
+  bool get _underAppBar => _editing || widget.copyFrom != null;
 
   @override
   void initState() {
@@ -141,10 +156,19 @@ class _PublishScreenState extends State<PublishScreen> {
           ? PublishDraft()
           : PublishDraft.fromListing((widget.editing ?? widget.copyFrom)!),
     );
+    _tabs = context.read<TabActivity?>();
+    _tabs?.addListener(_onTabVisit);
+  }
+
+  void _onTabVisit() {
+    if (_tabs?.index == 2 && _savedId != null && !_underAppBar) {
+      _reset();
+    }
   }
 
   @override
   void dispose() {
+    _tabs?.removeListener(_onTabVisit);
     _title.dispose();
     _price.dispose();
     _description.dispose();
@@ -210,10 +234,24 @@ class _PublishScreenState extends State<PublishScreen> {
       }
       _photoError = null;
     });
+    for (final photo in _draft.photos.where((photo) => photo.path != null)) {
+      unawaited(_uploadSelected(photo));
+    }
+  }
+
+  Future<void> _uploadSelected(PhotoSlot photo) async {
+    final task = _repo.uploadPhoto(photo);
+    if (mounted) setState(() {});
+    try {
+      await task;
+    } catch (_) {
+      /* The tile offers retry and Publish retries. */
+    }
+    if (mounted) setState(() {});
   }
 
   Future<List<String>> _fromGallery(int limit) async {
-    final files = await _picker.pickMultiImage(limit: limit, imageQuality: 85);
+    final files = await _picker.pickMultiImage(limit: limit);
     return [for (final file in files) file.path];
   }
 
@@ -257,7 +295,12 @@ class _PublishScreenState extends State<PublishScreen> {
     bottom: false,
     child: ListView(
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-      padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+      padding: EdgeInsets.fromLTRB(
+        upcxGutter,
+        _underAppBar ? 4 : 12,
+        upcxGutter,
+        24,
+      ),
       children: [
         ..._header(),
         switch (_step) {
@@ -270,7 +313,9 @@ class _PublishScreenState extends State<PublishScreen> {
                   title: 'No pudimos cargar el formulario',
                   message: userMessage(snapshot.error!),
                   actionLabel: 'Reintentar',
-                  onAction: () => setState(() => _meta = _repo.meta()),
+                  onAction: () => setState(() {
+                    _meta = _repo.meta();
+                  }),
                 );
               }
               final meta = snapshot.data;
@@ -296,7 +341,7 @@ class _PublishScreenState extends State<PublishScreen> {
       return const [];
     }
     final title = switch (_step) {
-      0 => _editing ? 'Editar aviso' : 'Publicar aviso',
+      0 => 'Publicar aviso',
       1 => 'Fotos del aviso',
       _ => 'Vista previa',
     };
@@ -304,31 +349,21 @@ class _PublishScreenState extends State<PublishScreen> {
       0 =>
         _editing
             ? 'Revisa los datos antes de guardar los cambios.'
+            : widget.copyFrom != null
+            ? 'Revisa los datos antes de publicarlo de nuevo.'
             : 'Comparte lo que ya no necesitas',
       1 => 'Agrega hasta $maxPhotos fotos y elige la portada.',
       _ => 'Así lo verán los estudiantes en el catálogo.',
     };
     return [
-      if (_editing && _step == 0)
-        Align(
-          alignment: Alignment.centerLeft,
-          child: IconButton(
-            tooltip: translate('Volver'),
-            onPressed: () {
-              if (context.canPop()) {
-                context.pop();
-              } else {
-                context.go('/mis-avisos');
-              }
-            },
-            icon: const Icon(Icons.arrow_back),
-          ),
-        ),
-      UiText(title, style: displayStyle(size: 28)),
-      const SizedBox(height: 4),
-      UiText(subtitle, style: const TextStyle(color: upcxMuted)),
+      // The app bar already names the first step.
+      if (!_underAppBar || _step > 0) ...[
+        UiText(title, style: displayStyle()),
+        const SizedBox(height: 4),
+      ],
+      UiText(subtitle, style: const TextStyle(color: upcxMuted, fontSize: 13)),
       if (_step < 2) ...[
-        const SizedBox(height: 20),
+        const SizedBox(height: 12),
         Wrap(
           alignment: WrapAlignment.spaceBetween,
           spacing: 16,
@@ -338,12 +373,13 @@ class _PublishScreenState extends State<PublishScreen> {
               'Paso ${_step + 1} de 2',
               style: const TextStyle(
                 color: upcxGranate,
-                fontWeight: FontWeight.w800,
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
               ),
             ),
             UiText(
               _step == 0 ? 'Datos del aviso' : 'Fotos',
-              style: const TextStyle(color: upcxMuted),
+              style: const TextStyle(color: upcxMuted, fontSize: 13),
             ),
           ],
         ),
@@ -356,14 +392,14 @@ class _PublishScreenState extends State<PublishScreen> {
           ],
         ),
       ],
-      const SizedBox(height: 22),
+      const SizedBox(height: 16),
     ];
   }
 
   Widget _detailsForm(Meta meta) {
     final product = _draft.isProduct;
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const _Label('¿Qué quieres publicar?'),
         UpcxSegmented(
@@ -376,7 +412,7 @@ class _PublishScreenState extends State<PublishScreen> {
           selected: _types.indexOf(_draft.type),
           onChanged: _chooseType,
         ),
-        const SizedBox(height: 18),
+        const SizedBox(height: 12),
         const _Label('Título del aviso'),
         TextField(
           controller: _title,
@@ -389,26 +425,29 @@ class _PublishScreenState extends State<PublishScreen> {
             errorText: _errors['title'],
           ),
         ),
-        const SizedBox(height: 18),
+        const SizedBox(height: 12),
         const _Label('Precio'),
         TextField(
           controller: _price,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
           decoration: localizedInputDecoration(
             context,
-            prefixText: 'S/ ',
+            prefixIcon: const CurrencyPrefix(),
             hintText: '0.00',
             errorText: _errors['price'],
           ),
         ),
-        const SizedBox(height: 18),
+        const SizedBox(height: 12),
         const _Label('Categoría'),
         DropdownButtonFormField<String>(
+          borderRadius: BorderRadius.circular(upcxRadiusControl),
+          style: upcxFieldText,
           initialValue: _draft.category,
           isExpanded: true,
           hint: const UiText('Elige una categoría'),
           decoration: localizedInputDecoration(
             context,
+            contentPadding: upcxDropdownPadding,
             errorText: _errors['category'],
           ),
           items: [
@@ -418,14 +457,17 @@ class _PublishScreenState extends State<PublishScreen> {
           onChanged: (value) => setState(() => _draft.category = value),
         ),
         if (product) ...[
-          const SizedBox(height: 18),
+          const SizedBox(height: 12),
           const _Label('Condición'),
           DropdownButtonFormField<String>(
+            borderRadius: BorderRadius.circular(upcxRadiusControl),
+            style: upcxFieldText,
             initialValue: _draft.condition,
             isExpanded: true,
             hint: const UiText('Elige la condición'),
             decoration: localizedInputDecoration(
               context,
+              contentPadding: upcxDropdownPadding,
               errorText: _errors['condition'],
             ),
             items: [
@@ -435,14 +477,17 @@ class _PublishScreenState extends State<PublishScreen> {
             onChanged: (value) => setState(() => _draft.condition = value),
           ),
         ],
-        const SizedBox(height: 18),
+        const SizedBox(height: 12),
         const _Label('Campus de entrega'),
         DropdownButtonFormField<String>(
+          borderRadius: BorderRadius.circular(upcxRadiusControl),
+          style: upcxFieldText,
           initialValue: _draft.campus,
           isExpanded: true,
           hint: const UiText('Elige un campus'),
           decoration: localizedInputDecoration(
             context,
+            contentPadding: upcxDropdownPadding,
             prefixIcon: const Icon(Icons.place_outlined, color: upcxMuted),
             errorText: _errors['campus'],
           ),
@@ -452,7 +497,7 @@ class _PublishScreenState extends State<PublishScreen> {
           ],
           onChanged: (value) => setState(() => _draft.campus = value),
         ),
-        const SizedBox(height: 18),
+        const SizedBox(height: 12),
         const _Label('Descripción'),
         TextField(
           controller: _description,
@@ -477,7 +522,7 @@ class _PublishScreenState extends State<PublishScreen> {
             value: _draft.continuous,
             onChanged: (value) => setState(() => _draft.continuous = value),
           ),
-        const SizedBox(height: 24),
+        const SizedBox(height: 16),
         FilledButton.icon(
           onPressed: _goToPhotos,
           icon: const Icon(Icons.arrow_forward),
@@ -500,8 +545,12 @@ class _PublishScreenState extends State<PublishScreen> {
           _draft.photos.insert(0, photo);
         }),
         error: _photoError,
+        isUploading: _repo.isUploading,
+        isUploaded: _repo.isUploaded,
+        uploadError: (photo) => _repo.uploadErrors[photo],
+        onRetry: (photo) => unawaited(_uploadSelected(photo)),
       ),
-      const SizedBox(height: 24),
+      const SizedBox(height: 16),
       Row(
         children: [
           Expanded(
@@ -532,23 +581,29 @@ class _PublishScreenState extends State<PublishScreen> {
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
             color: Colors.white,
-            borderRadius: BorderRadius.circular(22),
+            borderRadius: BorderRadius.circular(upcxRadiusCard),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               ClipRRect(
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: BorderRadius.circular(upcxRadiusControl),
                 child: AspectRatio(
-                  aspectRatio: 4 / 3,
-                  child: first == null
-                      ? const ColoredBox(color: upcxSand)
-                      : first.imageId != null
-                      ? ListingPhoto(url: api.image(first.imageId!))
-                      : Image.file(File(first.path!), fit: BoxFit.cover),
+                  aspectRatio: 3 / 2,
+                  child: ColoredBox(
+                    color: upcxSand,
+                    child: first == null
+                        ? null
+                        : first.imageId != null
+                        ? ListingPhoto(
+                            url: api.image(first.imageId!),
+                            fit: BoxFit.contain,
+                          )
+                        : Image.file(File(first.path!), fit: BoxFit.contain),
+                  ),
                 ),
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: 12),
               Wrap(
                 spacing: 8,
                 runSpacing: 8,
@@ -568,7 +623,7 @@ class _PublishScreenState extends State<PublishScreen> {
               const SizedBox(height: 4),
               UiText(
                 formatPrice(_draft.parsedPrice ?? 0),
-                style: displayStyle(size: 26, color: upcxGranate),
+                style: displayStyle(size: 20, color: upcxGranate),
               ),
               const SizedBox(height: 12),
               Text(
@@ -578,13 +633,13 @@ class _PublishScreenState extends State<PublishScreen> {
             ],
           ),
         ),
-        const SizedBox(height: 20),
+        const SizedBox(height: 16),
         if (_saveError != null) ...[
           UiText(
             _saveError!,
             style: const TextStyle(color: upcxGranateDeep, height: 1.4),
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 12),
         ],
         Row(
           children: [
@@ -616,18 +671,21 @@ class _PublishScreenState extends State<PublishScreen> {
   Widget _done() {
     final id = _savedId;
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const SizedBox(height: 24),
-        const CircleAvatar(
-          radius: 36,
-          backgroundColor: upcxTealSoft,
-          child: Icon(Icons.check, color: upcxTeal, size: 36),
+        const SizedBox(height: 16),
+        const Center(
+          child: CircleAvatar(
+            radius: 32,
+            backgroundColor: upcxTealSoft,
+            child: Icon(Icons.check, color: upcxTeal, size: 32),
+          ),
         ),
-        const SizedBox(height: 20),
+        const SizedBox(height: 16),
         UiText(
           _editing ? 'Cambios guardados' : '¡Aviso publicado!',
           textAlign: TextAlign.center,
-          style: displayStyle(size: 26),
+          style: displayStyle(),
         ),
         const SizedBox(height: 8),
         UiText(
@@ -637,7 +695,7 @@ class _PublishScreenState extends State<PublishScreen> {
           textAlign: TextAlign.center,
           style: const TextStyle(color: upcxMuted, height: 1.4),
         ),
-        const SizedBox(height: 28),
+        const SizedBox(height: 24),
         if (id != null)
           FilledButton(
             onPressed: () => context.push('/aviso/$id'),
@@ -648,7 +706,7 @@ class _PublishScreenState extends State<PublishScreen> {
           onPressed: () => context.push('/mis-avisos'),
           child: const UiText('Mis avisos'),
         ),
-        if (!_editing)
+        if (!_underAppBar)
           TextButton(
             onPressed: _reset,
             child: const UiText('Publicar otro aviso'),
@@ -680,8 +738,11 @@ class _Label extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: 8),
-    child: UiText(text, style: const TextStyle(fontWeight: FontWeight.w700)),
+    padding: const EdgeInsets.only(bottom: 6),
+    child: UiText(
+      text,
+      style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+    ),
   );
 }
 
@@ -692,14 +753,14 @@ class _Pill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
     decoration: BoxDecoration(
       color: upcxSand,
-      borderRadius: BorderRadius.circular(999),
+      borderRadius: BorderRadius.circular(upcxRadiusBadge),
     ),
     child: UiText(
       text,
-      style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+      style: const TextStyle(fontWeight: FontWeight.w500, fontSize: 12),
     ),
   );
 }

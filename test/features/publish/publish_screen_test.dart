@@ -71,4 +71,37 @@ void main() {
     expect(find.text('Elige el campus donde se entrega.'), findsOneWidget);
     expect(find.text('Paso 2 de 2'), findsNothing);
   });
+
+  testWidgets('retrying a failed load brings the form', (tester) async {
+    tester.view.physicalSize = const Size(900, 2600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    var reads = 0;
+    final api = UpcxApi(
+      baseUrl: 'http://api.test',
+      client: MockClient(
+        (request) async => ++reads == 1
+            ? jsonResponse({'message': 'Sin conexión.'}, 500)
+            : jsonResponse(metaJson),
+      ),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Provider<UpcxApi>.value(
+          value: api,
+          child: const Scaffold(body: PublishScreen()),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('No pudimos cargar el formulario'), findsOneWidget);
+
+    await tester.tap(find.text('Reintentar'));
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.text('Continuar'), findsOneWidget);
+  });
 }

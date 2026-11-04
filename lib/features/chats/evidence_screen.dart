@@ -134,10 +134,7 @@ class _EvidenceScreenState extends State<EvidenceScreen>
   }
 
   Future<void> _pick() async {
-    final file = await _picker.pickImage(
-      source: ImageSource.gallery,
-      imageQuality: 85,
-    );
+    final file = await _picker.pickImage(source: ImageSource.gallery);
     if (file != null && mounted) {
       setState(() {
         _picked = file;
@@ -187,11 +184,11 @@ class _EvidenceScreenState extends State<EvidenceScreen>
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const UiText('Seguir revisando'),
+            child: const UiText('Revisar'),
           ),
           FilledButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const UiText('Compartir evidencia'),
+            child: const UiText('Compartir'),
           ),
         ],
       ),
@@ -303,7 +300,7 @@ class _EvidenceScreenState extends State<EvidenceScreen>
         child: Column(
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(8, 8, 20, 0),
+              padding: const EdgeInsets.fromLTRB(4, 2, upcxGutter, 0),
               child: Row(
                 children: [
                   IconButton(
@@ -312,20 +309,30 @@ class _EvidenceScreenState extends State<EvidenceScreen>
                     icon: const Icon(Icons.arrow_back),
                   ),
                   const SizedBox(width: 4),
-                  UiText('Comprobante de pago', style: displayStyle(size: 22)),
+                  Expanded(
+                    child: UiText(
+                      'Comprobante de pago',
+                      style: displayStyle(size: 18),
+                    ),
+                  ),
                 ],
               ),
             ),
             Expanded(
               child: ListView(
-                padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+                padding: const EdgeInsets.fromLTRB(
+                  upcxGutter,
+                  4,
+                  upcxGutter,
+                  24,
+                ),
                 children: [
                   const UiText(
                     'El pago ocurre fuera de UPC-X. Adjuntar evidencia es '
                     'opcional: una imagen compartida no confirma el pago.',
                     style: TextStyle(color: upcxMuted, height: 1.4),
                   ),
-                  const SizedBox(height: 20),
+                  const SizedBox(height: 16),
                   if (previous) ...[
                     InfoPanel(
                       icon: Icons.history,
@@ -368,7 +375,7 @@ class _EvidenceScreenState extends State<EvidenceScreen>
                     _loadError,
                     _error,
                   ].whereType<String>()) ...[
-                    const SizedBox(height: 14),
+                    const SizedBox(height: 12),
                     UiText(
                       message,
                       style: const TextStyle(
@@ -377,7 +384,7 @@ class _EvidenceScreenState extends State<EvidenceScreen>
                       ),
                     ),
                   ],
-                  const SizedBox(height: 24),
+                  const SizedBox(height: 16),
                   ..._list(detail, deal, canUpload),
                 ],
               ),
@@ -422,7 +429,7 @@ class _EvidenceScreenState extends State<EvidenceScreen>
           )
         else ...[
           ClipRRect(
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(upcxRadiusControl),
             child: AspectRatio(
               aspectRatio: 4 / 3,
               child: Image.file(
@@ -451,9 +458,12 @@ class _EvidenceScreenState extends State<EvidenceScreen>
         ),
         const SizedBox(height: 12),
         DropdownButtonFormField<String?>(
+          borderRadius: BorderRadius.circular(upcxRadiusControl),
+          style: upcxFieldText,
           initialValue: _method,
           decoration: localizedInputDecoration(
             context,
+            contentPadding: upcxDropdownPadding,
             labelText: 'Medio de pago',
           ),
           items: [
@@ -470,7 +480,7 @@ class _EvidenceScreenState extends State<EvidenceScreen>
           decoration: localizedInputDecoration(
             context,
             labelText: 'Importe en soles',
-            prefixText: 'S/ ',
+            prefixIcon: const CurrencyPrefix(),
             errorText: _amountError,
           ),
         ),
@@ -581,13 +591,13 @@ class _EvidenceCard extends StatelessWidget {
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(upcxRadiusCard),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           ClipRRect(
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(upcxRadiusControl),
             child: AspectRatio(
               aspectRatio: 4 / 3,
               child: Image.network(
@@ -606,7 +616,7 @@ class _EvidenceCard extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 8),
           UiText(
             evidenceStatusLabel(evidence.status),
             style: TextStyle(
@@ -643,7 +653,7 @@ class _EvidenceCard extends StatelessWidget {
               style: TextStyle(color: upcxMuted, height: 1.4),
             ),
           if (actions.isNotEmpty) ...[
-            const SizedBox(height: 10),
+            const SizedBox(height: 8),
             Wrap(spacing: 8, runSpacing: 8, children: actions),
           ],
         ],

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
@@ -28,6 +30,16 @@ class ConversationController extends ChangeNotifier {
   Future<void>? _fetching;
   bool _disposed = false;
   int _evidenceRevision = 0;
+  String? _etag;
+  int _unchangedPolls = 0;
+  ChatMessage? _optimistic;
+  Duration get pollInterval => Duration(
+    seconds: _unchangedPolls < 3
+        ? 5
+        : _unchangedPolls < 8
+        ? 15
+        : 30,
+  );
 
   String get _base => '/conversations/$conversationId';
 
@@ -81,12 +93,24 @@ class ConversationController extends ChangeNotifier {
     final response = await api.send(
       _base,
       query: {if (previous != null) 'include_messages': 'false'},
+      extraHeaders: {
+        if (previous != null && _etag != null) 'If-None-Match': _etag!,
+      },
     );
+    if (response.status == 304) {
+      _unchangedPolls++;
+      return;
+    }
+    _unchangedPolls = 0;
     var next = ConversationDetail.fromJson(
       Map<String, dynamic>.from(response.data as Map),
     );
     if (previous != null) {
-      final messages = [...previous.messages];
+      final messages = [
+        ...previous.messages.where(
+          (message) => !message.id.startsWith('pending:'),
+        ),
+      ];
       String? after = messages.isEmpty ? null : messages.last.id;
       while (true) {
         final page = await api.send(
@@ -103,9 +127,28 @@ class ConversationController extends ChangeNotifier {
       }
       next = next.withMessages(_mergeMessages(messages));
     }
+    if (_optimistic != null &&
+        !next.messages.any(
+          (message) => message.clientId == _optimistic!.clientId,
+        )) {
+      next = next.withMessages([...next.messages, _optimistic!]);
+    }
     detail = next;
+    // Only now: with the new messages still unread, an earlier validator would
+    // answer 304 and hide them until the next change in the conversation.
+    _etag = response.header('ETag');
     error = null;
-    await _markReadIfNeeded();
+    notifyListeners();
+    unawaited(_markReadIfNeeded());
+  }
+
+  /// Waits for the reading in flight; its failure says nothing about this write.
+  Future<void> _readingSettled() async {
+    try {
+      await _fetching;
+    } catch (_) {
+      // The write still goes out.
+    }
   }
 
   /// Marks the thread read once per incoming message the viewer has seen.
@@ -137,23 +180,73 @@ class ConversationController extends ChangeNotifier {
   Future<String?> send(String text) async {
     if (sending) return null;
     sending = true;
+    if (_pendingText != text || _pendingClientId == null) {
+      _pendingText = text;
+      _pendingClientId = _uuid();
+    }
+    if (detail?.messages.any(
+          (message) =>
+              message.clientId == _pendingClientId &&
+              !message.id.startsWith('pending:'),
+        ) ==
+        true) {
+      // Polling already confirmed an earlier request whose response was lost.
+      _pendingText = null;
+      _pendingClientId = null;
+      sending = false;
+      notifyListeners();
+      return null;
+    }
+    _optimistic = ChatMessage(
+      id: 'pending:$_pendingClientId',
+      senderId: myId,
+      content: text,
+      createdAt: DateTime.now(),
+      clientId: _pendingClientId,
+    );
+    detail = detail?.withMessages([
+      ...detail!.messages.where(
+        (message) => !message.id.startsWith('pending:'),
+      ),
+      _optimistic!,
+    ]);
     notifyListeners();
     try {
-      await _fetching;
-      if (_pendingText != text || _pendingClientId == null) {
-        _pendingText = text;
-        _pendingClientId = _uuid();
-      }
+      await _readingSettled();
       final data = await api.call(
-        '$_base/messages',
+        '$_base/messages?return=message',
         method: 'POST',
         body: {'content': text, 'clientId': _pendingClientId},
       );
-      _acceptDetail(data as Map);
+      _optimistic = null;
+      detail = detail?.withMessages(
+        detail!.messages
+            .where((message) => !message.id.startsWith('pending:'))
+            .toList(),
+      );
+      if ((data as Map).containsKey('sender_id')) {
+        final message = ChatMessage.fromJson(Map<String, dynamic>.from(data));
+        detail = detail?.withMessages(
+          _mergeMessages([...detail!.messages, message]),
+        );
+      } else {
+        _acceptDetail(data);
+      } // Compatible with the deployed API.
+      _etag = null;
+      _unchangedPolls = 0;
       _pendingText = null;
       _pendingClientId = null;
       return null;
     } catch (e) {
+      _optimistic = null;
+      detail = detail?.withMessages(
+        detail!.messages
+            .where((message) => !message.id.startsWith('pending:'))
+            .toList(),
+      );
+      if (e is ApiException && e.code == 'contact.closed') {
+        await _reloadAfter(e);
+      }
       return userMessage(e);
     } finally {
       sending = false;
@@ -215,7 +308,7 @@ class ConversationController extends ChangeNotifier {
     acting = true;
     notifyListeners();
     try {
-      await _fetching;
+      await _readingSettled();
       final data = await api.call('$_base$path', method: method, body: body);
       _acceptDetail(data as Map);
       return null;
@@ -229,9 +322,12 @@ class ConversationController extends ChangeNotifier {
   }
 
   /// After a refused step the deal may have changed on another device or by
-  /// the other participant. Access errors leave the screen as it is.
+  /// the other participant, and a contact closed meanwhile must show. Other
+  /// access errors leave the screen as it is.
   Future<void> _reloadAfter(Object error, {bool withEvidences = false}) async {
-    if (error is ApiException && const [401, 403, 404].contains(error.status)) {
+    if (error is ApiException &&
+        error.code != 'contact.closed' &&
+        const [401, 403, 404].contains(error.status)) {
       return;
     }
     try {

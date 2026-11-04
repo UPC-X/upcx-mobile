@@ -92,7 +92,7 @@ class _ReserveScreenState extends State<ReserveScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(4, 8, 16, 0),
+              padding: const EdgeInsets.fromLTRB(4, 2, upcxGutter, 0),
               child: Row(
                 children: [
                   IconButton(
@@ -100,7 +100,13 @@ class _ReserveScreenState extends State<ReserveScreen> {
                     onPressed: _back,
                     icon: const Icon(Icons.arrow_back),
                   ),
-                  UiText('Reservar publicación', style: displayStyle(size: 22)),
+                  const SizedBox(width: 4),
+                  Expanded(
+                    child: UiText(
+                      'Reservar publicación',
+                      style: displayStyle(size: 18),
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -152,15 +158,15 @@ class _ReserveScreenState extends State<ReserveScreen> {
       children: [
         Expanded(
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
+            padding: const EdgeInsets.fromLTRB(upcxGutter, 8, upcxGutter, 12),
             children: [
-              UiText('¿Con quién coordinarás?', style: displayStyle(size: 26)),
-              const SizedBox(height: 6),
+              UiText('¿Con quién coordinarás?', style: displayStyle(size: 20)),
+              const SizedBox(height: 4),
               const UiText(
                 'Elige una conversación de este aviso.',
                 style: TextStyle(color: upcxMuted, height: 1.4),
               ),
-              const SizedBox(height: 18),
+              const SizedBox(height: 12),
               for (final item in items)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 10),
@@ -173,10 +179,10 @@ class _ReserveScreenState extends State<ReserveScreen> {
                 ),
               const SizedBox(height: 8),
               Container(
-                padding: const EdgeInsets.all(16),
+                padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
                   color: upcxSand,
-                  borderRadius: BorderRadius.circular(16),
+                  borderRadius: BorderRadius.circular(upcxRadiusCard),
                 ),
                 child: const UiText(
                   'El aviso se reservará cuando ambos acepten el encuentro.',
@@ -187,8 +193,9 @@ class _ReserveScreenState extends State<ReserveScreen> {
           ),
         ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+          padding: const EdgeInsets.fromLTRB(upcxGutter, 8, upcxGutter, 8),
           child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               FilledButton(
                 onPressed: selected == null
@@ -227,12 +234,12 @@ class _ChoiceCard extends StatelessWidget {
     final name = item.counterpartName(myId);
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(18),
+      borderRadius: BorderRadius.circular(upcxRadiusCard),
       child: Container(
-        padding: const EdgeInsets.all(14),
+        padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
           color: selected ? upcxRose : Colors.white,
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(upcxRadiusCard),
           border: Border.all(
             color: selected ? upcxGranate : upcxLine,
             width: selected ? 1.5 : 1,
@@ -240,7 +247,7 @@ class _ChoiceCard extends StatelessWidget {
         ),
         child: Row(
           children: [
-            InitialsAvatar(name: name, radius: 22),
+            InitialsAvatar(name: name, radius: 20),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
@@ -250,7 +257,7 @@ class _ChoiceCard extends StatelessWidget {
                     name,
                     style: const TextStyle(
                       color: upcxInk,
-                      fontWeight: FontWeight.w700,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                   UiText(

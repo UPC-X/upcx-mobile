@@ -125,126 +125,136 @@ class _NotificationsViewState extends State<_NotificationsView>
     );
     return Scaffold(
       appBar: AppBar(title: const UiText('Notificaciones')),
-      body: RefreshIndicator(
-        onRefresh: controller.load,
-        child: ListView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: UiText(
-                    unread == 0 ? 'Estás al día' : '$unread sin leer',
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                ),
-                TextButton(
-                  onPressed: unread == 0 || controller.marking
-                      ? null
-                      : () => _markRead(),
-                  child: const UiText('Marcar todas leídas'),
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            UpcxSegmented(
-              labels: const ['Todas', 'Sin leer'],
-              selected: controller.unreadOnly ? 1 : 0,
-              onChanged: (index) => controller.setUnreadOnly(index == 1),
-            ),
-            const SizedBox(height: 16),
-            if (controller.loading && controller.items.isEmpty)
-              const Center(child: CircularProgressIndicator())
-            else if (controller.error != null && controller.items.isEmpty)
-              StateMessage(
-                icon: Icons.cloud_off_outlined,
-                title: 'No pudimos cargar tus notificaciones',
-                message: controller.error!,
-                actionLabel: 'Reintentar',
-                onAction: controller.load,
-              )
-            else if (controller.items.isEmpty)
-              StateMessage(
-                icon: Icons.notifications_none,
-                title: controller.unreadOnly
-                    ? 'Todo leído'
-                    : 'Aún no tienes notificaciones',
-                message:
-                    'Aquí verás novedades de tus encuentros, '
-                    'comprobantes y reseñas. Los mensajes están en Chats.',
-              )
-            else ...[
-              UiText(
-                countLabel(controller.total, 'notificación', 'notificaciones'),
-                style: const TextStyle(color: upcxMuted),
-              ),
-              const SizedBox(height: 8),
-              for (final item in controller.items)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 10),
-                  child: Material(
-                    color: item.isUnread ? upcxRose : Colors.white,
-                    borderRadius: BorderRadius.circular(18),
-                    clipBehavior: Clip.antiAlias,
-                    child: ListTile(
-                      contentPadding: const EdgeInsets.all(14),
-                      leading: Icon(
-                        item.kind.startsWith('payment_evidence_')
-                            ? Icons.receipt_long_outlined
-                            : item.kind == 'review_received'
-                            ? Icons.star_outline_rounded
-                            : Icons.event_outlined,
-                        color: upcxGranate,
-                      ),
-                      title: UiText(
-                        item.title,
-                        style: TextStyle(
-                          fontWeight: item.isUnread
-                              ? FontWeight.w800
-                              : FontWeight.w600,
-                        ),
-                      ),
-                      subtitle: Padding(
-                        padding: const EdgeInsets.only(top: 5),
-                        child: Text(
-                          [
-                            if (item.actorName?.isNotEmpty == true)
-                              item.actorName!,
-                            if (item.listingTitle?.isNotEmpty == true)
-                              item.listingTitle!,
-                            '${formatDate(item.createdAt)} · '
-                                '${formatClock(item.createdAt)}',
-                          ].join(' · '),
-                        ),
-                      ),
-                      trailing: item.isUnread
-                          ? const Icon(
-                              Icons.circle,
-                              size: 9,
-                              color: upcxGranate,
-                            )
-                          : null,
-                      onTap: controller.marking ? null : () => _open(item),
+      body: SafeArea(
+        child: RefreshIndicator(
+          onRefresh: controller.load,
+          child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.fromLTRB(upcxGutter, 8, upcxGutter, 24),
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: UiText(
+                      unread == 0 ? 'Estás al día' : '$unread sin leer',
+                      style: Theme.of(context).textTheme.titleMedium,
                     ),
                   ),
-                ),
-              if (controller.hasMore)
-                TextButton(
-                  onPressed: controller.loadingMore || controller.loading
-                      ? null
-                      : controller.loadMore,
-                  child: UiText(
-                    controller.loadingMore ? 'Cargando…' : 'Cargar más',
+                  TextButton(
+                    style: TextButton.styleFrom(
+                      padding: EdgeInsets.zero,
+                      alignment: Alignment.centerRight,
+                    ),
+                    onPressed: unread == 0 || controller.marking
+                        ? null
+                        : () => _markRead(),
+                    child: const UiText('Marcar todas leídas'),
                   ),
-                ),
-              if (controller.error != null)
+                ],
+              ),
+              const SizedBox(height: 8),
+              UpcxSegmented(
+                labels: const ['Todas', 'Sin leer'],
+                selected: controller.unreadOnly ? 1 : 0,
+                onChanged: (index) => controller.setUnreadOnly(index == 1),
+              ),
+              const SizedBox(height: 16),
+              if (controller.loading && controller.items.isEmpty)
+                const Center(child: CircularProgressIndicator())
+              else if (controller.error != null && controller.items.isEmpty)
+                StateMessage(
+                  icon: Icons.cloud_off_outlined,
+                  title: 'No pudimos cargar tus notificaciones',
+                  message: controller.error!,
+                  actionLabel: 'Reintentar',
+                  onAction: controller.load,
+                )
+              else if (controller.items.isEmpty)
+                StateMessage(
+                  icon: Icons.notifications_none,
+                  title: controller.unreadOnly
+                      ? 'Todo leído'
+                      : 'Aún no tienes notificaciones',
+                  message:
+                      'Aquí verás novedades de tus encuentros, '
+                      'comprobantes y reseñas. Los mensajes están en Chats.',
+                )
+              else ...[
                 UiText(
-                  controller.error!,
-                  style: const TextStyle(color: upcxGranate),
+                  countLabel(
+                    controller.total,
+                    'notificación',
+                    'notificaciones',
+                  ),
+                  style: const TextStyle(color: upcxMuted),
                 ),
+                const SizedBox(height: 8),
+                for (final item in controller.items)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: Material(
+                      color: item.isUnread ? upcxRose : Colors.white,
+                      borderRadius: BorderRadius.circular(upcxRadiusCard),
+                      clipBehavior: Clip.antiAlias,
+                      child: ListTile(
+                        contentPadding: const EdgeInsets.all(12),
+                        leading: Icon(
+                          item.kind.startsWith('payment_evidence_')
+                              ? Icons.receipt_long_outlined
+                              : item.kind == 'review_received'
+                              ? Icons.star_outline_rounded
+                              : Icons.event_outlined,
+                          color: upcxGranate,
+                        ),
+                        title: UiText(
+                          item.title,
+                          style: TextStyle(
+                            fontWeight: item.isUnread
+                                ? FontWeight.w800
+                                : FontWeight.w600,
+                          ),
+                        ),
+                        subtitle: Padding(
+                          padding: const EdgeInsets.only(top: 5),
+                          child: Text(
+                            [
+                              if (item.actorName?.isNotEmpty == true)
+                                item.actorName!,
+                              if (item.listingTitle?.isNotEmpty == true)
+                                item.listingTitle!,
+                              '${formatDate(item.createdAt)} · '
+                                  '${formatClock(item.createdAt)}',
+                            ].join(' · '),
+                          ),
+                        ),
+                        trailing: item.isUnread
+                            ? const Icon(
+                                Icons.circle,
+                                size: 9,
+                                color: upcxGranate,
+                              )
+                            : null,
+                        onTap: controller.marking ? null : () => _open(item),
+                      ),
+                    ),
+                  ),
+                if (controller.hasMore)
+                  TextButton(
+                    onPressed: controller.loadingMore || controller.loading
+                        ? null
+                        : controller.loadMore,
+                    child: UiText(
+                      controller.loadingMore ? 'Cargando…' : 'Cargar más',
+                    ),
+                  ),
+                if (controller.error != null)
+                  UiText(
+                    controller.error!,
+                    style: const TextStyle(color: upcxGranate),
+                  ),
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );

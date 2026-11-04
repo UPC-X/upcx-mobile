@@ -138,39 +138,39 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
   Widget build(BuildContext context) {
     final api = context.read<UpcxApi>();
     return Scaffold(
+      appBar: AppBar(
+        leading: IconButton(
+          tooltip: translate('Volver'),
+          onPressed: () {
+            if (context.canPop()) {
+              context.pop();
+            } else {
+              context.go('/perfil');
+            }
+          },
+          icon: const Icon(Icons.arrow_back),
+        ),
+        title: const UiText('Mis avisos'),
+      ),
       body: SafeArea(
         child: RefreshIndicator(
           onRefresh: _load,
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+            padding: const EdgeInsets.fromLTRB(upcxGutter, 4, upcxGutter, 24),
             children: [
-              Row(
-                children: [
-                  IconButton(
-                    tooltip: translate('Volver'),
-                    onPressed: () {
-                      if (context.canPop()) {
-                        context.pop();
-                      } else {
-                        context.go('/perfil');
-                      }
-                    },
-                    icon: const Icon(Icons.arrow_back),
-                  ),
-                ],
-              ),
-              UiText('Mis avisos', style: displayStyle(size: 28)),
-              const SizedBox(height: 4),
               const UiText(
                 'Pausa, marca como vendidos o retira tus avisos.',
-                style: TextStyle(color: upcxMuted),
+                style: TextStyle(color: upcxMuted, fontSize: 13),
               ),
-              const SizedBox(height: 20),
+              const SizedBox(height: 12),
               DropdownButtonFormField<String>(
+                borderRadius: BorderRadius.circular(upcxRadiusControl),
+                style: upcxFieldText,
                 initialValue: _status ?? 'all',
                 decoration: localizedInputDecoration(
                   context,
+                  contentPadding: upcxDropdownPadding,
                   labelText: 'Estado',
                 ),
                 items: const [
@@ -199,9 +199,9 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
               const SizedBox(height: 12),
               UiText(
                 countLabel(_total, 'aviso', 'avisos'),
-                style: const TextStyle(color: upcxMuted),
+                style: const TextStyle(color: upcxMuted, fontSize: 13),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 8),
               ..._content(api),
               if (_offset < _total)
                 TextButton(
@@ -225,7 +225,7 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
         for (var i = 0; i < 2; i++)
           const Padding(
             padding: EdgeInsets.only(bottom: 12),
-            child: SizedBox(height: 150, child: SkeletonBlock()),
+            child: SizedBox(height: 132, child: SkeletonBlock()),
           ),
       ];
     }
@@ -263,7 +263,7 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
     return [
       for (final listing in _items)
         Padding(
-          padding: const EdgeInsets.only(bottom: 14),
+          padding: const EdgeInsets.only(bottom: 12),
           child: _row(api, listing),
         ),
     ];
@@ -279,10 +279,10 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
       _ => null,
     };
     return Container(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(upcxRadiusCard),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -291,14 +291,16 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               ClipRRect(
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: BorderRadius.circular(upcxRadiusControl),
                 child: SizedBox(
-                  width: 84,
-                  height: 84,
-                  child: ListingPhoto(url: api.image(listing.imageId)),
+                  width: 72,
+                  height: 72,
+                  child: ListingPhoto(
+                    url: api.image(listing.imageId, thumb: true),
+                  ),
                 ),
               ),
-              const SizedBox(width: 14),
+              const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -312,7 +314,7 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
                     const SizedBox(height: 4),
                     UiText(
                       formatPrice(listing.price),
-                      style: displayStyle(size: 18),
+                      style: displayStyle(size: 16),
                     ),
                     const SizedBox(height: 6),
                     Wrap(
@@ -335,92 +337,88 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
             ],
           ),
           if (note != null) ...[
-            const SizedBox(height: 10),
+            const SizedBox(height: 8),
             UiText(note, style: const TextStyle(color: upcxMuted, height: 1.4)),
           ],
           if (active) ...[
             const SizedBox(height: 12),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
+            _actionRows([
+              _compact(
+                busy: busy,
+                label: 'Editar',
+                icon: Icons.edit_outlined,
+                onPressed: () async {
+                  await context.push('/aviso/${listing.id}/editar');
+                  unawaited(_load());
+                },
+              ),
+              // A continuous offer is never reserved nor sold.
+              if (listing.isAvailable && !listing.continuous)
                 _compact(
                   busy: busy,
-                  label: 'Editar',
-                  icon: Icons.edit_outlined,
+                  label: 'Reservar',
+                  icon: Icons.lock_outline,
                   onPressed: () async {
-                    await context.push('/aviso/${listing.id}/editar');
+                    await context.push('/aviso/${listing.id}/reservar');
                     unawaited(_load());
                   },
                 ),
-                // A continuous offer is never reserved nor sold.
-                if (listing.isAvailable && !listing.continuous)
-                  _compact(
-                    busy: busy,
-                    label: 'Reservar',
-                    icon: Icons.lock_outline,
-                    onPressed: () async {
-                      await context.push('/aviso/${listing.id}/reservar');
-                      unawaited(_load());
-                    },
+              _compact(
+                busy: busy,
+                label: listing.isPaused ? 'Reactivar' : 'Pausar',
+                icon: listing.isPaused
+                    ? Icons.play_arrow_outlined
+                    : Icons.pause,
+                onPressed: () => _apply(
+                  listing,
+                  () => _repo.setStatus(
+                    listing.id,
+                    listing.isPaused ? 'available' : 'paused',
                   ),
-                _compact(
-                  busy: busy,
-                  label: listing.isPaused ? 'Reactivar' : 'Pausar',
-                  icon: listing.isPaused
-                      ? Icons.play_arrow_outlined
-                      : Icons.pause,
-                  onPressed: () => _apply(
-                    listing,
-                    () => _repo.setStatus(
-                      listing.id,
-                      listing.isPaused ? 'available' : 'paused',
-                    ),
-                    listing.isPaused ? 'Aviso reactivado' : 'Aviso pausado',
-                  ),
+                  listing.isPaused ? 'Aviso reactivado' : 'Aviso pausado',
                 ),
-                if (!listing.continuous)
-                  _compact(
-                    busy: busy,
-                    label: 'Marcar vendido',
-                    icon: Icons.sell_outlined,
-                    onPressed: () async {
-                      final ok = await _confirm(
-                        title: '¿Marcar como vendido?',
-                        message: 'El aviso dejará de aceptar contactos. Podrás crear otro con sus datos y fotos.',
-                        action: 'Marcar vendido',
-                      );
-                      if (ok && mounted) {
-                        await _apply(
-                          listing,
-                          () => _repo.setStatus(listing.id, 'sold'),
-                          'Aviso marcado como vendido',
-                        );
-                      }
-                    },
-                  ),
+              ),
+              if (!listing.continuous)
                 _compact(
                   busy: busy,
-                  label: 'Retirar',
-                  icon: Icons.delete_outline,
-                  tone: upcxGranateDeep,
+                  label: 'Marcar vendido',
+                  icon: Icons.sell_outlined,
                   onPressed: () async {
                     final ok = await _confirm(
-                      title: '¿Retirar este aviso?',
-                      message: 'Dejará de verse en el catálogo. Podrás crear otro aviso con sus datos y fotos.',
-                      action: 'Retirar',
+                      title: '¿Marcar como vendido?',
+                      message: 'El aviso dejará de aceptar contactos. Podrás crear otro con sus datos y fotos.',
+                      action: 'Marcar vendido',
                     );
                     if (ok && mounted) {
                       await _apply(
                         listing,
-                        () => _repo.withdraw(listing.id),
-                        'Aviso retirado',
+                        () => _repo.setStatus(listing.id, 'sold'),
+                        'Aviso marcado como vendido',
                       );
                     }
                   },
                 ),
-              ],
-            ),
+              _compact(
+                busy: busy,
+                label: 'Retirar',
+                icon: Icons.delete_outline,
+                tone: upcxGranateDeep,
+                onPressed: () async {
+                  final ok = await _confirm(
+                    title: '¿Retirar este aviso?',
+                    message: 'Dejará de verse en el catálogo. Podrás crear otro aviso con sus datos y fotos.',
+                    action: 'Retirar',
+                  );
+                  if (ok && mounted) {
+                    await _apply(
+                      listing,
+                      () => _repo.withdraw(listing.id),
+                      'Aviso retirado',
+                    );
+                  }
+                },
+              ),
+            ]),
           ],
           if (listing.isSold || listing.isWithdrawn) ...[
             const SizedBox(height: 12),
@@ -444,17 +442,52 @@ class _MyListingsScreenState extends State<MyListingsScreen> {
     required String label,
     required IconData icon,
     required VoidCallback onPressed,
-    Color tone = upcxGranate,
+    Color tone = upcxInk,
   }) => OutlinedButton.icon(
     onPressed: busy ? null : onPressed,
     icon: Icon(icon, size: 18),
     label: UiText(label),
     style: OutlinedButton.styleFrom(
       foregroundColor: tone,
-      side: BorderSide(color: tone.withValues(alpha: 0.4)),
-      minimumSize: const Size(0, 40),
-      padding: const EdgeInsets.symmetric(horizontal: 12),
-      textStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+      side: BorderSide(color: tone == upcxInk ? upcxLine : tone),
+      minimumSize: const Size(0, 48),
+      padding: const EdgeInsets.symmetric(horizontal: 4),
+      textStyle: Theme.of(context).textTheme.labelLarge?.copyWith(fontSize: 13),
     ),
   );
+
+  /// An odd number of actions starts with three on one line, so they never
+  /// take more than two rows, unless larger text needs two columns.
+  Widget _actionRows(List<Widget> actions) {
+    final thirds =
+        actions.length.isOdd &&
+        MediaQuery.textScalerOf(context).scale(1) <= 1.1;
+    final rows = [
+      if (thirds) actions.take(3).toList(),
+      for (var i = thirds ? 3 : 0; i < actions.length; i += 2)
+        actions.skip(i).take(2).toList(),
+    ];
+    return Column(
+      children: [
+        for (final (index, row) in rows.indexed) ...[
+          if (index > 0) const SizedBox(height: 8),
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final (position, action) in row.indexed) ...[
+                  if (position > 0) const SizedBox(width: 8),
+                  Expanded(child: action),
+                ],
+                if (row.length == 1) ...[
+                  const SizedBox(width: 8),
+                  const Spacer(),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ],
+    );
+  }
 }

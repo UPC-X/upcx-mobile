@@ -12,13 +12,11 @@ import '../../core/session/session_controller.dart';
 import '../../core/session/summary_controller.dart';
 import '../../core/theme/upcx_theme.dart';
 import '../../core/widgets/upcx_widgets.dart';
-import '../publish/listing_repository.dart';
 import '../profile/edit_profile_screen.dart';
+import '../safety/student_safety_dialog.dart';
 import 'chat_widgets.dart';
 import 'conversation_controller.dart';
 import 'deal_rules.dart';
-
-const _pollEvery = Duration(seconds: 5);
 
 class ConversationScreen extends StatefulWidget {
   const ConversationScreen({super.key, required this.id});
@@ -37,7 +35,6 @@ class _ConversationScreenState extends State<ConversationScreen>
   final _scroll = ScrollController();
   Timer? _poll;
   String? _imageUrl;
-  bool _fetchedImage = false;
   int _shownMessages = 0;
   String? _sendError;
 
@@ -88,10 +85,12 @@ class _ConversationScreenState extends State<ConversationScreen>
 
   void _startPolling() {
     _poll?.cancel();
-    _poll = Timer.periodic(_pollEvery, (_) {
+    _poll = Timer(_controller.pollInterval, () async {
+      if (!mounted) return;
       if (ModalRoute.of(context)?.isCurrent == true) {
-        unawaited(_controller.refresh());
+        await _controller.refresh();
       }
+      if (mounted && _poll != null) _startPolling();
     });
   }
 
@@ -105,9 +104,8 @@ class _ConversationScreenState extends State<ConversationScreen>
       return;
     }
     final detail = _controller.detail;
-    if (detail != null && !_fetchedImage) {
-      _fetchedImage = true;
-      unawaited(_loadImage(detail.listingId));
+    if (detail?.listingPhotoId != null) {
+      _imageUrl = _api.image(detail!.listingPhotoId!, thumb: true);
     }
     final count = detail?.messages.length ?? 0;
     if (count > _shownMessages) {
@@ -117,28 +115,26 @@ class _ConversationScreenState extends State<ConversationScreen>
     setState(() {});
   }
 
-  Future<void> _loadImage(String listingId) async {
-    try {
-      final listing = await ListingRepository(_api).fetch(listingId);
-      if (mounted) {
-        setState(() => _imageUrl = _api.image(listing.imageId));
-      }
-    } catch (_) {
-      // The header keeps a placeholder when the photo cannot be loaded.
-    }
-  }
-
-  void _scrollToEnd() {
+  void _scrollToEnd([int attempts = 8]) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (_scroll.hasClients) {
+      if (!mounted || !_scroll.hasClients) return;
+      final end = _scroll.position.maxScrollExtent;
+      final distance = end - _scroll.position.pixels;
+      if (distance <= 0) return;
+      if (distance < 400) {
         unawaited(
           _scroll.animateTo(
-            _scroll.position.maxScrollExtent,
+            end,
             duration: const Duration(milliseconds: 250),
             curve: Curves.easeOut,
           ),
         );
+        return;
       }
+      // The list builds its rows lazily, so the end is only an estimate until
+      // the last ones exist. A long chat needs a few steps to really arrive.
+      _scroll.jumpTo(end);
+      if (attempts > 1) _scrollToEnd(attempts - 1);
     });
   }
 
@@ -152,6 +148,8 @@ class _ConversationScreenState extends State<ConversationScreen>
     if (!mounted) {
       return;
     }
+    // After a long silence the next poll could be 30 s away, and an answer is likely now.
+    if (_poll != null) _startPolling();
     setState(() {
       _sendError = error;
       if (error == null && _composer.text == draft) {
@@ -171,8 +169,26 @@ class _ConversationScreenState extends State<ConversationScreen>
 
   /// Opens a child screen and refreshes the thread when it closes.
   void _open(String path) {
+    unawaited(_push('$_base$path'));
+  }
+
+  Future<void> _push(String path) async {
+    await context.push<void>(path);
+    if (mounted) await _controller.refresh();
+  }
+
+  void _openSafety(ConversationDetail detail, {String? messageId}) {
+    final me = _controller.myId;
     unawaited(
-      context.push<void>('$_base$path').then((_) => _controller.refresh()),
+      showStudentSafety(
+        context,
+        studentId: detail.isBuyer(me) ? detail.sellerId : detail.buyerId,
+        name: detail.counterpartName(me),
+        blocked: detail.blockedByMe,
+        conversationId: detail.id,
+        messageId: messageId,
+        onBlockChanged: (_) => unawaited(_controller.refresh()),
+      ),
     );
   }
 
@@ -197,14 +213,21 @@ class _ConversationScreenState extends State<ConversationScreen>
                   ? 'Chat'
                   : detail.counterpartName(_controller.myId),
               onBack: _back,
+              onSafety: detail == null ? null : () => _openSafety(detail),
               onProfile: detail == null
                   ? null
-                  : () => context.push(
+                  : () => _push(
                       '/estudiantes/${detail.isBuyer(_controller.myId) ? detail.sellerId : detail.buyerId}',
                     ),
             ),
             Expanded(child: _body(detail)),
-            if (detail != null) SafeArea(top: false, child: _composerBar()),
+            if (detail != null)
+              SafeArea(
+                top: false,
+                child: detail.contactClosed
+                    ? _closedBar(detail)
+                    : _composerBar(),
+              ),
           ],
         ),
       ),
@@ -228,40 +251,67 @@ class _ConversationScreenState extends State<ConversationScreen>
     }
     final me = _controller.myId;
     final messages = detail.messages;
-    return ListView(
+    return ListView.builder(
       controller: _scroll,
-      padding: const EdgeInsets.fromLTRB(20, 4, 20, 16),
-      children: [
-        ListingHeader(
-          title: detail.title,
-          price: detail.price,
-          campus: detail.campus,
-          imageUrl: _imageUrl,
-          onTap: () => context.push('/aviso/${detail.listingId}'),
-        ),
-        const CampusNotice(),
-        if (messages.isEmpty)
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 24),
-            child: Center(
-              child: UiText(
-                'Aún no hay mensajes. Saluda para empezar.',
-                style: TextStyle(color: upcxMuted),
-              ),
+      padding: const EdgeInsets.fromLTRB(upcxGutter, 4, upcxGutter, 12),
+      itemCount: messages.length + 4,
+      itemBuilder: (context, index) {
+        if (index == 0) {
+          return ListingHeader(
+            title: detail.title,
+            price: detail.price,
+            campus: detail.campus,
+            imageUrl: _imageUrl,
+            onTap: () => _push('/aviso/${detail.listingId}'),
+          );
+        }
+        if (index == 1) {
+          return Column(
+            children: [
+              const CampusNotice(),
+              if (messages.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 24),
+                  child: Center(
+                    child: UiText(
+                      'Aún no hay mensajes. Saluda para empezar.',
+                      style: TextStyle(color: upcxMuted),
+                    ),
+                  ),
+                ),
+            ],
+          );
+        }
+        if (index == messages.length + 2) {
+          return Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: _dealPanel(detail),
+          );
+        }
+        if (index == messages.length + 3) {
+          return Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: _actions(detail),
+          );
+        }
+        final i = index - 2;
+        final message = messages[i];
+        return Column(
+          children: [
+            if (i == 0 ||
+                dayTitle(messages[i - 1].createdAt) !=
+                    dayTitle(message.createdAt))
+              DayDivider(label: dayTitle(message.createdAt)),
+            MessageBubble(
+              message: message,
+              mine: message.senderId == me,
+              onReport: message.senderId == me
+                  ? null
+                  : () => _openSafety(detail, messageId: message.id),
             ),
-          ),
-        for (var i = 0; i < messages.length; i++) ...[
-          if (i == 0 ||
-              dayTitle(messages[i - 1].createdAt) !=
-                  dayTitle(messages[i].createdAt))
-            DayDivider(label: dayTitle(messages[i].createdAt)),
-          MessageBubble(message: messages[i], mine: messages[i].senderId == me),
-        ],
-        const SizedBox(height: 8),
-        _dealPanel(detail),
-        const SizedBox(height: 12),
-        _actions(detail),
-      ],
+          ],
+        );
+      },
     );
   }
 
@@ -299,7 +349,9 @@ class _ConversationScreenState extends State<ConversationScreen>
     }
     if (deal.awaitsAcceptanceFrom(buyer: detail.isBuyer(me))) {
       final canAccept = detail.canAccept(me, DateTime.now());
-      final blocker = deal.meetingAt.isAfter(DateTime.now())
+      final blocker = detail.contactClosed
+          ? closedDealText
+          : deal.meetingAt.isAfter(DateTime.now())
           ? 'El aviso ya no está disponible para aceptar este encuentro.'
           : 'La fecha del encuentro ya pasó. Reprográmalo o cancélalo.';
       return InfoPanel(
@@ -338,7 +390,9 @@ class _ConversationScreenState extends State<ConversationScreen>
       return InfoPanel(
         icon: Icons.schedule,
         title: 'Propuesta enviada',
-        body: '${dealSummary(deal)}\nEsperando que $name acepte.',
+        body: detail.contactClosed
+            ? '${dealSummary(deal)}\n$closedDealText'
+            : '${dealSummary(deal)}\nEsperando que $name acepte.',
         tone: upcxGranateDeep,
         background: upcxRose,
       );
@@ -378,19 +432,25 @@ class _ConversationScreenState extends State<ConversationScreen>
     final agreeLabel = deal == null
         ? 'Acordar encuentro'
         : !open
-        ? 'Proponer otro encuentro'
+        ? 'Nuevo encuentro'
         : deal.isAgreed
         ? 'Reprogramar'
         : 'Editar propuesta';
+    // Both actions share one line on a phone.
+    final compact = OutlinedButton.styleFrom(
+      padding: const EdgeInsets.symmetric(horizontal: 8),
+      textStyle: Theme.of(context).textTheme.labelLarge?.copyWith(fontSize: 13),
+    );
     return Column(
       children: [
         Row(
           children: [
-            if (!awaitingAcceptance) ...[
+            if (!awaitingAcceptance && (open || canAgree)) ...[
               Expanded(
                 child: OutlinedButton.icon(
+                  style: compact,
                   onPressed: canAgree ? () => _open('/acuerdo') : null,
-                  icon: const Icon(Icons.event_outlined, size: 20),
+                  icon: const Icon(Icons.event_outlined, size: 18),
                   label: UiText(agreeLabel),
                 ),
               ),
@@ -398,14 +458,15 @@ class _ConversationScreenState extends State<ConversationScreen>
             ],
             Expanded(
               child: OutlinedButton.icon(
+                style: compact,
                 onPressed: deal == null ? null : () => _open('/cierre'),
-                icon: const Icon(Icons.check, size: 20),
+                icon: const Icon(Icons.check, size: 18),
                 label: const UiText('Gestionar cierre'),
               ),
             ),
           ],
         ),
-        if (!detail.isBuyer(_controller.myId)) ...[
+        if (!detail.isBuyer(_controller.myId) && !detail.contactClosed) ...[
           Builder(
             builder: (context) {
               final phone = context.watch<SessionController>().me?.paymentPhone;
@@ -414,7 +475,7 @@ class _ConversationScreenState extends State<ConversationScreen>
                     ? null
                     : () async {
                         if (!validPaymentPhone(phone)) {
-                          await context.push('/perfil/editar');
+                          await _push('/perfil/editar');
                           return;
                         }
                         final error = await _controller.sharePaymentPhone(
@@ -435,6 +496,7 @@ class _ConversationScreenState extends State<ConversationScreen>
           ),
           const UiText(
             'Solo se enviará a esta conversación cuando lo compartas.',
+            style: TextStyle(color: upcxMuted, fontSize: 12),
           ),
         ],
         TextButton.icon(
@@ -446,9 +508,36 @@ class _ConversationScreenState extends State<ConversationScreen>
     );
   }
 
+  Widget _closedBar(ConversationDetail detail) => Container(
+    width: double.infinity,
+    color: upcxCream,
+    padding: const EdgeInsets.fromLTRB(upcxGutter, 8, upcxGutter, 8),
+    child: Semantics(
+      liveRegion: true,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          UiText(
+            detail.blockedByMe
+                ? 'Bloqueaste a ${detail.counterpartName(_controller.myId)}, así que ya no pueden escribirse. El historial sigue disponible.'
+                : 'Esta conversación ya no admite mensajes. El historial sigue disponible.',
+            style: const TextStyle(color: upcxMuted, fontSize: 13, height: 1.4),
+          ),
+          if (detail.blockedByMe)
+            TextButton(
+              style: TextButton.styleFrom(padding: EdgeInsets.zero),
+              onPressed: () => _openSafety(detail),
+              child: const UiText('Gestionar el bloqueo'),
+            ),
+        ],
+      ),
+    ),
+  );
+
   Widget _composerBar() => Container(
     color: upcxCream,
-    padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+    padding: const EdgeInsets.symmetric(horizontal: upcxGutter, vertical: 8),
     child: Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -473,7 +562,7 @@ class _ConversationScreenState extends State<ConversationScreen>
                 icon: const Icon(Icons.attach_file),
               ),
             ),
-            const SizedBox(width: 10),
+            const SizedBox(width: 8),
             Expanded(
               child: TextField(
                 controller: _composer,
@@ -489,7 +578,7 @@ class _ConversationScreenState extends State<ConversationScreen>
                 ),
               ),
             ),
-            const SizedBox(width: 10),
+            const SizedBox(width: 8),
             _SendButton(
               enabled: _composer.text.trim().isNotEmpty && !_controller.sending,
               sending: _controller.sending,
@@ -506,16 +595,18 @@ class _Header extends StatelessWidget {
   const _Header({
     required this.name,
     required this.onBack,
+    required this.onSafety,
     required this.onProfile,
   });
 
   final String name;
   final VoidCallback onBack;
+  final VoidCallback? onSafety;
   final VoidCallback? onProfile;
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(8, 8, 16, 8),
+    padding: const EdgeInsets.all(4),
     child: Row(
       children: [
         IconButton(
@@ -532,15 +623,21 @@ class _Header extends StatelessWidget {
                 name,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: displayStyle(size: 20),
+                style: displayStyle(size: 16),
               ),
               const UiText(
                 'Correo UPC verificado',
-                style: TextStyle(color: upcxMuted, fontSize: 13),
+                style: TextStyle(color: upcxMuted, fontSize: 12),
               ),
             ],
           ),
         ),
+        if (onSafety != null)
+          IconButton(
+            tooltip: translate('Reportar o bloquear'),
+            onPressed: onSafety,
+            icon: const Icon(Icons.flag_outlined),
+          ),
         if (onProfile != null)
           IconButton(
             tooltip: translate('Ver perfil'),
@@ -568,11 +665,11 @@ class _SendButton extends StatelessWidget {
     message: translate('Enviar'),
     excludeFromSemantics: true,
     child: SizedBox(
-      width: 52,
-      height: 52,
+      width: 48,
+      height: 48,
       child: FilledButton(
         style: FilledButton.styleFrom(
-          minimumSize: const Size(52, 52),
+          minimumSize: const Size(48, 48),
           padding: EdgeInsets.zero,
           shape: const CircleBorder(),
         ),
