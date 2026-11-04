@@ -1,6 +1,6 @@
 # Eficiencia móvil
 
-Trabajo del 3-nov-2026. No se ha publicado una nueva QA ni se ha cambiado el servidor compartido.
+Trabajo del 3-nov-2026. Las cifras de este documento son de la compilación de perfil contra una API local; la API y la QA en la nube se registran en el [rendimiento de la API](https://github.com/UPC-X/upcx-api/blob/main/docs/rendimiento.md).
 
 ## Qué cambia
 
@@ -69,4 +69,4 @@ También con el código final y datos sintéticos:
 
 Sin medir: botón Publicar hasta la confirmación, porque el recorrido no abre el selector de fotos del sistema en un teléfono personal, y primer frame del mensaje con precisión de frame. Modo avión real: esta compilación apunta a `127.0.0.1` por USB, de modo que el modo avión no cambia su conexión; requiere una QA firmada contra un origen público. La validación contra R2/CDN y Render suspendido requiere el entorno correspondiente y se documenta aparte. El objetivo completo de menos de un segundo sigue sujeto a esas mediciones.
 
-La arquitectura de la APK QA se conserva hasta confirmar que todos los teléfonos del grupo son ARM64. El equipo conectado sí informó arm64; eso no acredita la arquitectura de los otros cuatro teléfonos. Este trabajo no hace envíos de Firebase.
+La arquitectura de la APK QA se conserva hasta confirmar que todos los teléfonos del grupo son ARM64. El equipo conectado sí informó arm64; eso no acredita la arquitectura de los otros cuatro teléfonos.
