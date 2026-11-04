@@ -47,7 +47,7 @@ UPCX_TEST_HANDOFF=/ruta/privada.json dart run tool/api_smoke.dart
 
 ## Coordinación y cierre
 
-Requiere el contrato 0.9.0 de `upcx-api`. La API decide las reglas; la app las muestra y envía lo que cada paso necesita.
+Funciona con el contrato 0.9.0 de `upcx-api` y aprovecha lo que agrega 0.10.0, que es el que corre en producción y staging. La API decide las reglas; la app las muestra y envía lo que cada paso necesita.
 
 - A lo sumo un acuerdo abierto por conversación. Tras una cancelación (motivo opcional, hasta 300 caracteres) o una inasistencia se puede proponer otro en el mismo chat, hasta tres no concretados. El precio puede ser 0.
 - Cada paso envía el `dealId` que muestra la pantalla, y aceptar envía también su `revision`. Si la pantalla quedó desactualizada, la API responde 409 con un `code` y la app vuelve a leer el hilo.
@@ -70,7 +70,7 @@ Guardados, Chats y Mis avisos cargan páginas con `X-Total-Count`; los corazones
 
 Se entra con correo y contraseña, sin gastar correo. Solo crear la cuenta, recuperar el acceso o eliminar la cuenta envían un código; quien no tiene contraseña la crea desde la recuperación, que además cierra las sesiones de otros dispositivos. La sesión sigue abierta hasta pasar 30 días sin usar la app.
 
-El token bearer se guarda con `flutter_secure_storage`, respaldado por el almacén seguro de Android; cerrar sesión lo revoca en la API. `API_URL` se define al compilar. El tráfico HTTP solo está permitido en el manifiesto de depuración; producción exige HTTPS.
+El token bearer se guarda con `flutter_secure_storage`, respaldado por el almacén seguro de Android; cerrar sesión lo revoca en la API. `API_URL` y `MEDIA_URL` se definen al compilar: sin `MEDIA_URL` las fotos pasan por la API y esperan a que despierte. El tráfico HTTP solo está permitido en el manifiesto de depuración; producción exige HTTPS.
 
 El APK de depuración es para revisión local. Una distribución de producción requiere la clave de firma del titular, que no forma parte del repositorio. No se ha publicado en Google Play.
 
@@ -105,8 +105,8 @@ flutter build apk --debug --flavor qa --dart-define=API_URL="$QA_API_ORIGIN"
 Una entrega QA o producción firmada requiere las cuatro variables de entorno `UPCX_KEYSTORE_PATH`, `UPCX_KEYSTORE_PASSWORD`, `UPCX_KEY_ALIAS` y `UPCX_KEY_PASSWORD`, suministradas por el titular o el almacén de secretos del CI. Una compilación release falla claramente si falta alguna; las claves y credenciales temporales están excluidas de Git.
 
 ```bash
-flutter build apk --release --flavor qa --dart-define=API_URL="$QA_API_ORIGIN" --build-number=2
-flutter build apk --release --flavor prod --dart-define=API_URL=https://api.upcx.tech --build-number=2
+flutter build apk --release --flavor qa --dart-define=API_URL="$QA_API_ORIGIN" --dart-define=MEDIA_URL=https://media-staging.upcx.tech --build-number=2
+flutter build apk --release --flavor prod --dart-define=API_URL=https://api.upcx.tech --dart-define=MEDIA_URL=https://media.upcx.tech --build-number=2
 ```
 
 Salidas: `build/app/outputs/flutter-apk/app-qa-debug.apk`, `app-qa-release.apk` o `app-prod-release.apk`. El número de build debe crecer al distribuir. Compilar un artefacto no acredita su publicación ni instalación por testers; Firebase App Distribution depende de la configuración externa del workflow.
