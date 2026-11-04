@@ -20,6 +20,9 @@ class NotificationsButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Localizations.localeOf(
+      context,
+    ); // Rebuild when the application's selected locale changes.
     final count = context.select<SummaryController, int>(
       (summary) => summary.value.unreadNotifications,
     );

@@ -178,18 +178,27 @@ class UpcxApi {
     if (token != null) 'Authorization': 'Bearer $token',
   };
 
-  String _cacheKey(String path, Map<String, String>? query) {
+  String _cacheKey(
+    String path,
+    Map<String, String>? query, {
+    String? language,
+  }) {
     final entries = (query ?? {}).entries.toList()
       ..sort((a, b) => a.key.compareTo(b.key));
-    return '$baseUrl|${JsonCache.digest(token ?? "guest")}|$language|$path|${Uri(queryParameters: Map.fromEntries(entries))}';
+    return '$baseUrl|${JsonCache.digest(token ?? "guest")}|${language ?? this.language}|$path|${Uri(queryParameters: Map.fromEntries(entries))}';
   }
 
   String _snapshotTag(String path) =>
       JsonCache.digest('$baseUrl|${JsonCache.digest(token ?? "guest")}|$path');
 
+  /// Lists a confirmed change made out of date during this run, which reads them
+  /// from the API. The disk keeps them for the next start.
+  final _outdatedTags = <String>{};
+
   Future<void> _invalidateAfterMutation(String path) async {
     final resource = path.split('?').first;
     final paths = <String>{};
+    var isBlock = false;
     if (resource.startsWith('/me/favorites/')) {
       paths.addAll({'/me/favorites', '/listings'});
     } else if (resource == '/listings' || resource.startsWith('/listings/')) {
@@ -206,6 +215,7 @@ class UpcxApi {
     } else if (resource.startsWith('/students/') &&
         resource.endsWith('/block')) {
       paths.addAll({'/listings', '/me/favorites', '/conversations'});
+      isBlock = true;
     }
     if (paths.isEmpty) return;
     _cacheGeneration++; // A reading started before the commit cannot repopulate stale data.
@@ -214,7 +224,15 @@ class UpcxApi {
       (key, _) =>
           key.startsWith(scope) && paths.any((path) => key.contains('|$path|')),
     );
-    await cache?.invalidate(paths.map(_snapshotTag).toSet());
+    final tags = paths.map(_snapshotTag).toSet();
+    // The next start paints a list and rereads it at once: a moment old beats an
+    // empty screen while the server wakes. Someone just blocked must not come
+    // back even for that moment, and the profile is saved again after its change.
+    if (isBlock || paths.contains('/auth/me')) {
+      await cache?.invalidate(tags);
+    } else {
+      _outdatedTags.addAll(tags);
+    }
   }
 
   bool _snapshotAllowed(String path, Map<String, String>? query) =>
@@ -238,7 +256,19 @@ class UpcxApi {
     final key = _cacheKey(path, query);
     final memory = _memory[key];
     if (memory != null) return memory.$2;
-    final saved = await cache?.read(key);
+    if (_outdatedTags.contains(_snapshotTag(path))) return null;
+    // Only /meta comes translated, so a language change keeps the other screens.
+    final saved =
+        await cache?.read(key) ??
+        (path == '/meta'
+            ? null
+            : await cache?.read(
+                _cacheKey(
+                  path,
+                  query,
+                  language: language == 'en-US' ? 'es-419' : 'en-US',
+                ),
+              ));
     if (saved == null ||
         generation != _cacheGeneration ||
         key != _cacheKey(path, query)) {
@@ -273,6 +303,7 @@ class UpcxApi {
     _cacheGeneration++;
     _memory.clear();
     _sharedReads.clear();
+    _outdatedTags.clear();
     await cache?.clear();
   }
 

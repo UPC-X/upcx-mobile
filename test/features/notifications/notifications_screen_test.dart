@@ -1,10 +1,12 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/testing.dart';
 import 'package:provider/provider.dart';
 import 'package:upcx_mobile/core/api/upcx_api.dart';
+import 'package:upcx_mobile/core/l10n/locale_controller.dart';
 import 'package:upcx_mobile/core/session/summary_controller.dart';
 import 'package:upcx_mobile/features/notifications/notifications_screen.dart';
 
@@ -70,5 +72,38 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
     summary.dispose();
     api.close();
+  });
+
+  testWidgets('the notifications button name follows the selected language', (
+    tester,
+  ) async {
+    final api = UpcxApi(
+      baseUrl: 'http://api.test',
+      client: MockClient((_) async => jsonResponse({})),
+    );
+    final summary = SummaryController(api);
+    addTearDown(() {
+      currentLanguage = 'es';
+      summary.dispose();
+      api.close();
+    });
+    Widget app(Locale locale) => ChangeNotifierProvider.value(
+      value: summary,
+      child: MaterialApp(
+        locale: locale,
+        supportedLocales: const [Locale('es', '419'), Locale('en', 'US')],
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
+        // A const child: its parent alone cannot rebuild it on a language change.
+        home: const Scaffold(body: NotificationsButton()),
+      ),
+    );
+    currentLanguage = 'es';
+    await tester.pumpWidget(app(const Locale('es', '419')));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Notificaciones'), findsOneWidget);
+    currentLanguage = 'en';
+    await tester.pumpWidget(app(const Locale('en', 'US')));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Notifications'), findsOneWidget);
   });
 }
