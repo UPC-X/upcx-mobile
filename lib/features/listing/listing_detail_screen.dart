@@ -185,14 +185,19 @@ class _DetailView extends StatelessWidget {
                         onPressed: onBack,
                       ),
                       const Spacer(),
-                      _RoundButton(
-                        icon: isSaved ? Icons.favorite : Icons.favorite_border,
-                        tooltip: translate(
-                          isSaved ? 'Quitar de guardados' : 'Guardar aviso',
+                      // Saving one's own listing says nothing; one saved
+                      // before can still be taken out.
+                      if (!isMine || isSaved)
+                        _RoundButton(
+                          icon: isSaved
+                              ? Icons.favorite
+                              : Icons.favorite_border,
+                          tooltip: translate(
+                            isSaved ? 'Quitar de guardados' : 'Guardar aviso',
+                          ),
+                          color: upcxGranate,
+                          onPressed: () => toggleSaved(context, listing),
                         ),
-                        color: upcxGranate,
-                        onPressed: () => toggleSaved(context, listing),
-                      ),
                     ],
                   ),
                 ),
@@ -333,30 +338,23 @@ class _Content extends StatelessWidget {
       children: [
         Row(
           children: [
-            StatusChip(status: listing.status),
-            const Spacer(),
-            UiText(
-              listing.typeLabel,
-              style: const TextStyle(
-                color: upcxMuted,
-                fontSize: 13,
-                fontWeight: FontWeight.w500,
+            // In the catalog everything is available; only the rest is news.
+            if (listing.status != 'available')
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: StatusChip(status: listing.status),
               ),
-            ),
           ],
         ),
-        const SizedBox(height: 8),
         Text(listing.title, style: displayStyle(size: 20)),
         const SizedBox(height: 4),
-        UiText(
-          formatPrice(listing.price),
-          style: displayStyle(size: 24, color: upcxGranate),
-        ),
+        UiText(formatPrice(listing.price), style: displayStyle(size: 24)),
         const SizedBox(height: 12),
         Wrap(
           spacing: 6,
           runSpacing: 6,
           children: [
+            _InfoPill(icon: Icons.category_outlined, label: listing.typeLabel),
             _InfoPill(icon: Icons.place_outlined, label: listing.campus),
             _InfoPill(icon: Icons.sell_outlined, label: listing.category),
             if (listing.condition != null)
@@ -384,8 +382,6 @@ class _Content extends StatelessWidget {
         Text(listing.description),
         const SizedBox(height: 16),
         _SellerCard(listing: listing, onOpen: onOpen),
-        const SizedBox(height: 12),
-        const _TipBox(),
         if (!isMine && !listing.isWithdrawn) ...[
           const SizedBox(height: 4),
           Align(
@@ -495,12 +491,14 @@ class _SellerCard extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  const UiText(
+                    'Publicado por',
+                    style: TextStyle(color: upcxMuted, fontSize: 12),
+                  ),
                   Text(
                     listing.sellerName,
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
-                  const SizedBox(height: 4),
-                  const VerifiedPill(),
                 ],
               ),
             ),
@@ -508,32 +506,6 @@ class _SellerCard extends StatelessWidget {
           ],
         ),
       ),
-    ),
-  );
-}
-
-class _TipBox extends StatelessWidget {
-  const _TipBox();
-
-  @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.all(12),
-    decoration: BoxDecoration(
-      color: upcxTealSoft,
-      borderRadius: BorderRadius.circular(upcxRadiusCard),
-    ),
-    child: const Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Icon(Icons.shield_outlined, color: upcxTeal, size: 20),
-        SizedBox(width: 8),
-        Expanded(
-          child: UiText(
-            'Pacta siempre en zonas concurridas de la sede y paga al recibir el producto.',
-            style: TextStyle(color: upcxInk, fontSize: 13),
-          ),
-        ),
-      ],
     ),
   );
 }

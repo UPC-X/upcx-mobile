@@ -99,19 +99,16 @@ class _SavedScreenState extends State<SavedScreen> {
         onRefresh: saved.load,
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(upcxGutter, 12, upcxGutter, 16),
+          padding: const EdgeInsets.fromLTRB(upcxGutter, 8, upcxGutter, 16),
           children: [
-            UiText('Guardados', style: displayStyle()),
-            const SizedBox(height: 4),
-            UiText(
-              count == 0
-                  ? 'Tus avisos favoritos'
-                  : count == 1
-                  ? '1 aviso guardado'
-                  : '$count avisos guardados',
-              style: const TextStyle(color: upcxMuted, fontSize: 13),
-            ),
-            const SizedBox(height: 12),
+            const TabTitle('Guardados'),
+            if (count > 0) ...[
+              UiText(
+                count == 1 ? '1 aviso guardado' : '$count avisos guardados',
+                style: const TextStyle(color: upcxMuted, fontSize: 13),
+              ),
+              const SizedBox(height: 12),
+            ],
             ..._content(context, saved),
             if (saved.hasMore)
               TextButton(
@@ -151,6 +148,7 @@ class _SavedScreenState extends State<SavedScreen> {
     }
     if (saved.items.isEmpty) {
       return [
+        SizedBox(height: MediaQuery.sizeOf(context).height * 0.1),
         StateMessage(
           icon: Icons.favorite_border,
           title: 'Aún no tienes avisos guardados',

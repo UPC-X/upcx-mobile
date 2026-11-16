@@ -426,7 +426,7 @@ void main() {
       _usePhone(tester, _phone);
       await _openApp(tester);
 
-      await tester.tap(find.byTooltip('Filtrar avisos'));
+      await tester.tap(find.text('Campus'));
       await tester.pumpAndSettle();
 
       expect(find.text('Inicio').hitTestable(), findsNothing);
@@ -450,7 +450,7 @@ void main() {
         },
       );
 
-      await tester.tap(find.byTooltip('Filtrar avisos'));
+      await tester.tap(find.text('Campus'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Villa'));
       await tester.pump();
@@ -617,7 +617,7 @@ void main() {
           _usePhone(tester, size, scale: scale);
           await _openApp(tester, language: language);
 
-          await tester.tap(find.byTooltip(translate('Filtrar avisos')));
+          await tester.tap(find.text(translate('Campus')));
           await tester.pumpAndSettle();
           expect(tester.takeException(), isNull);
           // However long the filters get, their actions stay within reach.

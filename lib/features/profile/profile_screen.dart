@@ -21,15 +21,10 @@ class ProfileScreen extends StatelessWidget {
     return SafeArea(
       bottom: false,
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(upcxGutter, 4, upcxGutter, 8),
+        padding: const EdgeInsets.fromLTRB(upcxGutter, 8, upcxGutter, 8),
         children: [
-          Row(
-            children: [
-              Expanded(child: UiText('Perfil', style: displayStyle())),
-              const NotificationsButton(),
-            ],
-          ),
-          const SizedBox(height: 4),
+          const TabTitle('Perfil', trailing: NotificationsButton()),
+          const SizedBox(height: 8),
           if (me != null) ...[_ProfileCard(me: me), const SizedBox(height: 12)],
           const _Group(
             children: [
@@ -167,8 +162,6 @@ class _ProfileCard extends StatelessWidget {
                     style: const TextStyle(color: upcxMuted, fontSize: 12),
                   ),
                 ],
-                const SizedBox(height: 6),
-                const VerifiedPill(),
               ],
             ),
           ),

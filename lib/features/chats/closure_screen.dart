@@ -315,15 +315,22 @@ class _ClosureScreenState extends State<ClosureScreen>
           tone: deal.isUnsuccessful ? upcxMuted : upcxTeal,
           background: deal.isUnsuccessful ? upcxSand : upcxTealSoft,
         ),
-        if (deal.isAgreed || deal.isCompleted) ...[
-          const SizedBox(height: 16),
-          _CheckRow(
-            label: translate('Tú'),
-            done: deal.confirmedBy(buyer: buyer),
-          ),
-          _CheckRow(
-            label: name,
-            done: deal.confirmedBy(buyer: !buyer),
+        // Once completed, the panel above and the steps below already say
+        // that both confirmed.
+        if (deal.isAgreed) ...[
+          const SizedBox(height: 12),
+          _Card(
+            children: [
+              const _SectionTitle('Confirmación de la entrega'),
+              _CheckRow(
+                label: translate('Tú'),
+                done: deal.confirmedBy(buyer: buyer),
+              ),
+              _CheckRow(
+                label: name,
+                done: deal.confirmedBy(buyer: !buyer),
+              ),
+            ],
           ),
         ],
         const SizedBox(height: 16),
@@ -367,7 +374,8 @@ class _ClosureScreenState extends State<ClosureScreen>
             child: const UiText('Cancelar acuerdo'),
           ),
         ],
-        if (deal.isCompleted && !deal.reviewedBy(me)) _reviewForm(deal),
+        if (deal.isCompleted && !deal.reviewedBy(me))
+          _Card(children: [_reviewForm(deal)]),
         if (deal.isCompleted && deal.reviewedBy(me))
           const InfoPanel(
             icon: Icons.star_outline,
@@ -382,14 +390,20 @@ class _ClosureScreenState extends State<ClosureScreen>
           ),
         ],
         if (deal.events.isNotEmpty) ...[
-          const SizedBox(height: 24),
-          const _SectionTitle('Pasos del acuerdo'),
-          for (final event in deal.events)
-            _StepRow(
-              label: dealEventLabel(event, nameOf),
-              when: event.createdAt,
-              reason: event.reason,
-            ),
+          const SizedBox(height: 16),
+          _Card(
+            children: [
+              const _SectionTitle('Pasos del acuerdo'),
+              for (final (index, event) in deal.events.indexed)
+                _StepRow(
+                  label: dealEventLabel(event, nameOf),
+                  when: event.createdAt,
+                  reason: event.reason,
+                  type: event.type,
+                  last: index == deal.events.length - 1,
+                ),
+            ],
+          ),
         ],
         if (!previous && detail.previousDeals.isNotEmpty) ...[
           const SizedBox(height: 24),
@@ -421,20 +435,20 @@ class _ClosureScreenState extends State<ClosureScreen>
         'Califica la entrega',
         style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
       ),
-      const SizedBox(height: 8),
+      const SizedBox(height: 4),
       Row(
+        mainAxisAlignment: MainAxisAlignment.center,
         children: [
           for (var star = 1; star <= 5; star++)
             IconButton(
-              alignment: Alignment.centerLeft,
               padding: EdgeInsets.zero,
               constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
               tooltip: translate(countLabel(star, 'estrella', 'estrellas')),
               onPressed: () => setState(() => _rating = star),
               icon: Icon(
                 star <= _rating ? Icons.star : Icons.star_border,
-                color: upcxGranate,
-                size: 28,
+                color: star <= _rating ? upcxAmber : upcxMuted,
+                size: 32,
               ),
             ),
         ],
@@ -447,6 +461,7 @@ class _ClosureScreenState extends State<ClosureScreen>
         decoration: localizedInputDecoration(
           context,
           hintText: 'Cuenta cómo fue el encuentro (opcional)',
+          fillColor: upcxCream,
         ),
       ),
       const SizedBox(height: 12),
@@ -473,32 +488,102 @@ class _SectionTitle extends StatelessWidget {
   );
 }
 
+/// A white panel that groups one block of the closure.
+class _Card extends StatelessWidget {
+  const _Card({required this.children});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: double.infinity,
+    padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
+    decoration: BoxDecoration(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(upcxRadiusCard),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: children,
+    ),
+  );
+}
+
+/// One step of the deal on a timeline: a mark, the line to the next step and
+/// what happened.
 class _StepRow extends StatelessWidget {
-  const _StepRow({required this.label, required this.when, this.reason});
+  const _StepRow({
+    required this.label,
+    required this.when,
+    required this.type,
+    required this.last,
+    this.reason,
+  });
 
   final String label;
   final DateTime when;
+  final String type;
+  final bool last;
   final String? reason;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 4),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        UiText(label, style: const TextStyle(fontWeight: FontWeight.w600)),
-        UiText(
-          '${formatDate(when)} · ${formatClock(when)}',
-          style: const TextStyle(color: upcxMuted, fontSize: 12),
-        ),
-        if (reason != null && reason!.isNotEmpty)
-          UiText(
-            'Motivo: $reason',
-            style: const TextStyle(color: upcxMuted, height: 1.4),
+  Widget build(BuildContext context) {
+    final (icon, tone, background) = switch (type) {
+      'confirmed' => (Icons.check, upcxTeal, upcxTealSoft),
+      'accepted' => (Icons.handshake_outlined, upcxTeal, upcxTealSoft),
+      'cancelled' ||
+      'expired' ||
+      'no_show_reported' => (Icons.close, upcxGranateDeep, upcxRose),
+      'revised' => (Icons.edit_calendar_outlined, upcxMuted, upcxSand),
+      _ => (Icons.event_outlined, upcxMuted, upcxSand),
+    };
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Column(
+            children: [
+              Container(
+                width: 28,
+                height: 28,
+                decoration: BoxDecoration(
+                  color: background,
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(icon, size: 16, color: tone),
+              ),
+              if (!last)
+                const Expanded(child: VerticalDivider(width: 2, thickness: 2)),
+            ],
           ),
-      ],
-    ),
-  );
+          const SizedBox(width: 12),
+          Expanded(
+            child: Padding(
+              padding: EdgeInsets.only(top: 3, bottom: last ? 4 : 14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  UiText(
+                    label,
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                  UiText(
+                    '${formatShortDate(when)}, ${formatClock(when)}',
+                    style: const TextStyle(color: upcxMuted, fontSize: 12),
+                  ),
+                  if (reason != null && reason!.isNotEmpty)
+                    UiText(
+                      'Motivo: $reason',
+                      style: const TextStyle(color: upcxMuted, height: 1.4),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 /// A closed deal of the thread, with links to its closure and its receipts.

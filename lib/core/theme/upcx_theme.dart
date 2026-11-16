@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 const upcxGranate = Color(0xffa6192e);
 const upcxGranateDeep = Color(0xff7c1022);
@@ -10,10 +11,26 @@ const upcxTealSoft = Color(0xffe8f3ef);
 const upcxInk = Color(0xff1c1b1a);
 const upcxMuted = Color(0xff68635f);
 const upcxLine = Color(0xffe4e2dd);
+
+/// Stars, and nothing else.
+const upcxAmber = Color(0xffb7791f);
 const upcxHeroTop = Color(0xff360c16);
 const upcxHeroBottom = Color(0xff641023);
 const upcxHeroAccent = Color(0xffebbdba);
 const upcxHeroSoft = Color(0xffedcdd1);
+
+/// Dark clock and dark system buttons over whatever the screen draws under
+/// them, instead of a black band that cuts the app.
+const upcxSystemBars = SystemUiOverlayStyle(
+  statusBarColor: Colors.transparent,
+  statusBarIconBrightness: Brightness.dark,
+  statusBarBrightness: Brightness.light,
+  // The app draws under the bar; the system adds no veil of its own.
+  systemNavigationBarColor: Colors.transparent,
+  systemNavigationBarContrastEnforced: false,
+  systemNavigationBarIconBrightness: Brightness.dark,
+  systemNavigationBarDividerColor: Colors.transparent,
+);
 
 /// The side margin of every screen.
 const upcxGutter = 16.0;

@@ -9,8 +9,6 @@ import '../format.dart';
 import '../models/models.dart';
 import '../theme/upcx_theme.dart';
 
-const _amber = Color(0xffb7791f);
-
 String listingStatusLabel(String status) => switch (status) {
   'available' => 'Disponible',
   'reserved' => 'Reservado',
@@ -194,15 +192,9 @@ class UpcxBottomBar extends StatelessWidget {
     );
   }
 
-  Widget _indicator(bool selected) => Container(
-    height: 3,
-    width: 24,
-    margin: const EdgeInsets.only(top: 6, bottom: 3),
-    decoration: BoxDecoration(
-      color: selected ? upcxGranate : Colors.transparent,
-      borderRadius: BorderRadius.circular(2),
-    ),
-  );
+  /// The filled icon, its colour and the weight of the label already say
+  /// which tab is open; no bar on top repeats it.
+  Widget _indicator(bool selected) => const SizedBox(height: 12);
 }
 
 class ListingCard extends StatelessWidget {
@@ -217,7 +209,9 @@ class ListingCard extends StatelessWidget {
   final Listing listing;
   final bool saved;
   final VoidCallback onOpen;
-  final VoidCallback onToggleSaved;
+
+  /// Null on the student's own listing, which shows no heart.
+  final VoidCallback? onToggleSaved;
 
   @override
   Widget build(BuildContext context) {
@@ -238,26 +232,36 @@ class ListingCard extends StatelessWidget {
                 children: [
                   ListingPhoto(url: api.image(listing.imageId, thumb: true)),
                   Positioned(
-                    top: 0,
-                    right: 0,
-                    child: IconButton(
-                      tooltip: translate(
-                        saved ? 'Quitar de guardados' : 'Guardar aviso',
-                      ),
-                      onPressed: onToggleSaved,
-                      style: IconButton.styleFrom(
-                        backgroundColor: Colors.white,
-                        fixedSize: const Size.square(34),
-                        minimumSize: const Size.square(34),
-                        padding: EdgeInsets.zero,
-                        iconSize: 18,
-                      ),
-                      icon: Icon(
-                        saved ? Icons.favorite : Icons.favorite_border,
-                        color: upcxGranate,
-                      ),
+                    left: 8,
+                    right: 8,
+                    bottom: 8,
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: PriceTag(price: listing.price),
                     ),
                   ),
+                  if (onToggleSaved != null)
+                    Positioned(
+                      top: 0,
+                      right: 0,
+                      child: IconButton(
+                        tooltip: translate(
+                          saved ? 'Quitar de guardados' : 'Guardar aviso',
+                        ),
+                        onPressed: onToggleSaved,
+                        style: IconButton.styleFrom(
+                          backgroundColor: Colors.white,
+                          fixedSize: const Size.square(34),
+                          minimumSize: const Size.square(34),
+                          padding: EdgeInsets.zero,
+                          iconSize: 18,
+                        ),
+                        icon: Icon(
+                          saved ? Icons.favorite : Icons.favorite_border,
+                          color: upcxGranate,
+                        ),
+                      ),
+                    ),
                 ],
               ),
             ),
@@ -274,11 +278,6 @@ class ListingCard extends StatelessWidget {
                   ),
                   const SizedBox(height: 2),
                   UiText(
-                    formatPrice(listing.price),
-                    style: displayStyle(size: 16),
-                  ),
-                  const SizedBox(height: 2),
-                  UiText(
                     '${listing.campus} · ${relativeTime(listing.createdAt)}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -292,6 +291,47 @@ class ListingCard extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The price as a label on the photo: the one mark every listing carries.
+class PriceTag extends StatelessWidget {
+  const PriceTag({super.key, required this.price});
+
+  final num price;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+    decoration: BoxDecoration(
+      color: upcxInk,
+      borderRadius: BorderRadius.circular(upcxRadiusBadge),
+    ),
+    child: UiText(
+      formatPrice(price),
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: displayStyle(size: 14, color: Colors.white),
+    ),
+  );
+}
+
+/// The title of a tab, on the same line and at the same height in all of them.
+class TabTitle extends StatelessWidget {
+  const TabTitle(this.title, {super.key, this.trailing});
+
+  final String title;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) => ConstrainedBox(
+    constraints: const BoxConstraints(minHeight: 48),
+    child: Row(
+      children: [
+        Expanded(child: UiText(title, style: displayStyle())),
+        ?trailing,
+      ],
+    ),
+  );
 }
 
 class ListingPhoto extends StatelessWidget {
@@ -384,36 +424,6 @@ class StatusChip extends StatelessWidget {
   }
 }
 
-class VerifiedPill extends StatelessWidget {
-  const VerifiedPill({super.key});
-
-  @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-    decoration: BoxDecoration(
-      color: upcxTealSoft,
-      borderRadius: BorderRadius.circular(upcxRadiusBadge),
-    ),
-    child: const Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(Icons.verified_user_outlined, size: 14, color: upcxTeal),
-        SizedBox(width: 4),
-        Flexible(
-          child: UiText(
-            'Correo UPC verificado',
-            style: TextStyle(
-              color: upcxTeal,
-              fontWeight: FontWeight.w600,
-              fontSize: 12,
-            ),
-          ),
-        ),
-      ],
-    ),
-  );
-}
-
 class StarRating extends StatelessWidget {
   const StarRating({super.key, required this.rating, required this.count});
 
@@ -424,7 +434,7 @@ class StarRating extends StatelessWidget {
   Widget build(BuildContext context) => Row(
     mainAxisSize: MainAxisSize.min,
     children: [
-      const Icon(Icons.star, color: _amber, size: 16),
+      const Icon(Icons.star, color: upcxAmber, size: 16),
       const SizedBox(width: 4),
       UiText(
         count == 0

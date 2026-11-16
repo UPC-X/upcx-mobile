@@ -13,8 +13,6 @@ import '../../core/theme/upcx_theme.dart';
 import '../../core/widgets/upcx_widgets.dart';
 import '../safety/student_safety_dialog.dart';
 
-const _starColor = Color(0xffb7791f);
-
 class PublicProfileScreen extends StatefulWidget {
   const PublicProfileScreen({super.key, required this.id, this.own = false});
 
@@ -182,8 +180,6 @@ class _ProfileBody extends StatelessWidget {
                   style: const TextStyle(color: upcxMuted, fontSize: 13),
                 ),
               ],
-              const SizedBox(height: 12),
-              const VerifiedPill(),
               if (profile.blockedByMe) ...[
                 const SizedBox(height: 12),
                 UiText(
@@ -220,7 +216,7 @@ class _ProfileBody extends StatelessWidget {
               Expanded(
                 child: _StatCard(
                   icon: Icons.star_rounded,
-                  iconColor: _starColor,
+                  iconColor: upcxAmber,
                   value: profile.reviewCount == 0
                       ? 'Nuevo'
                       : profile.rating.toStringAsFixed(1),
@@ -350,7 +346,7 @@ class _ReviewCard extends StatelessWidget {
                     ? Icons.star_rounded
                     : Icons.star_outline_rounded,
                 size: 18,
-                color: _starColor,
+                color: upcxAmber,
               ),
             const Spacer(),
             Text(

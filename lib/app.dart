@@ -127,7 +127,7 @@ class _UpcxAppState extends State<UpcxApp> {
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       theme: buildUpcxTheme(),
       builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
-        value: SystemUiOverlayStyle.dark,
+        value: upcxSystemBars,
         child: StreamBuilder<bool>(
           stream: widget.api.warmupChanges,
           initialData: widget.api.warming,
@@ -138,7 +138,7 @@ class _UpcxAppState extends State<UpcxApp> {
               children: [
                 if (warming)
                   Material(
-                    color: const Color(0xfffff3d6),
+                    color: upcxSand,
                     child: SafeArea(
                       bottom: false,
                       child: Padding(

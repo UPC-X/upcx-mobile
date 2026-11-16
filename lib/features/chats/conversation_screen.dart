@@ -266,19 +266,21 @@ class _ConversationScreenState extends State<ConversationScreen>
           );
         }
         if (index == 1) {
-          return Column(
+          // The advice opens the thread; once they are talking it is not
+          // repeated, and the agreement screen gives it again.
+          if (messages.isNotEmpty) return const SizedBox(height: 8);
+          return const Column(
             children: [
-              const CampusNotice(),
-              if (messages.isEmpty)
-                const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 24),
-                  child: Center(
-                    child: UiText(
-                      'Aún no hay mensajes. Saluda para empezar.',
-                      style: TextStyle(color: upcxMuted),
-                    ),
+              CampusNotice(),
+              Padding(
+                padding: EdgeInsets.symmetric(vertical: 24),
+                child: Center(
+                  child: UiText(
+                    'Aún no hay mensajes. Saluda para empezar.',
+                    style: TextStyle(color: upcxMuted),
                   ),
                 ),
+              ),
             ],
           );
         }
@@ -499,11 +501,13 @@ class _ConversationScreenState extends State<ConversationScreen>
             style: TextStyle(color: upcxMuted, fontSize: 12),
           ),
         ],
-        TextButton.icon(
-          onPressed: deal == null ? null : () => _open('/comprobante'),
-          icon: const Icon(Icons.receipt_long_outlined),
-          label: const UiText('Adjuntar evidencia de pago'),
-        ),
+        // With the composer gone, its clip is gone too.
+        if (detail.contactClosed)
+          TextButton.icon(
+            onPressed: deal == null ? null : () => _open('/comprobante'),
+            icon: const Icon(Icons.receipt_long_outlined),
+            label: const UiText('Ver evidencias de pago'),
+          ),
       ],
     );
   }
@@ -616,20 +620,11 @@ class _Header extends StatelessWidget {
         ),
         const SizedBox(width: 4),
         Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                name,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: displayStyle(size: 16),
-              ),
-              const UiText(
-                'Correo UPC verificado',
-                style: TextStyle(color: upcxMuted, fontSize: 12),
-              ),
-            ],
+          child: Text(
+            name,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: displayStyle(size: 18),
           ),
         ),
         if (onSafety != null)
