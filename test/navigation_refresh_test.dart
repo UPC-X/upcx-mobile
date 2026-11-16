@@ -158,7 +158,7 @@ void main() {
       await tester.tap(find.text('Contactar a Ana'));
       await tester.pumpAndSettle();
       if (throughClosure) {
-        await tester.tap(find.text('Gestionar cierre'));
+        await tester.tap(find.byTooltip('Detalle del trato'));
         await tester.pumpAndSettle();
         await tester.tap(find.byTooltip('Volver'));
         await tester.pumpAndSettle();

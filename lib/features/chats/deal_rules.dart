@@ -7,7 +7,7 @@ final _reference = RegExp(r'^[A-Za-z0-9]{1,4}$');
 const priceError =
     'Ingresa un precio entre S/ 0.00 y S/ 99,999,999.99 con hasta dos decimales.';
 const closedDealText =
-    'Este encuentro ya no se puede aceptar ni cambiar. Aún se puede cancelar desde Gestionar cierre.';
+    'Este trato ya no se puede aceptar ni cambiar. Aún se puede cancelar desde su detalle.';
 const reasonLimit = 300;
 const noteLimit = 300;
 const commentLimit = 1000;

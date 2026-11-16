@@ -488,7 +488,6 @@ const Map<String, String> englishMessages = {
   'Se corrigió con una evidencia más reciente.': 'Replaced by newer evidence.',
   'Los comprobantes se adjuntan a un acuerdo.':
       'Payment evidence is attached to a deal.',
-  'Gestionar cierre': 'Manage closeout',
   'Cierre': 'Closeout',
   'Confirmar entrega': 'Confirm delivery',
   'Entrega completada': 'Delivery completed',
@@ -499,8 +498,6 @@ const Map<String, String> englishMessages = {
   'No se concretó': 'Did not take place',
   'No pudimos abrir el cierre': 'Could not open the closeout',
   'Califica la entrega': 'Rate the delivery',
-  'Cuenta cómo fue el encuentro (opcional)': 'Describe the meeting (optional)',
-  'Enviar reseña': 'Send review',
   'Reseñar esta entrega': 'Review this delivery',
   'Reseña enviada': 'Review sent',
   'Gracias. Tu reseña ya aparece en el perfil de la otra persona.':
@@ -624,6 +621,26 @@ const Map<String, String> englishMessages = {
   'Solicitud rechazada.': 'Request rejected.',
   'Tus avisos favoritos': 'Your saved listings',
   'Tomar una foto': 'Take a photo',
+  'Detalle del trato': 'Deal details',
+  '{name} propone un trato': '{name} proposes a deal',
+  'Propuesta enviada · esperando a {name}':
+      'Proposal sent · waiting for {name}',
+  'Esperando que {name} confirme': 'Waiting for {name} to confirm',
+  '{name} ya confirmó la entrega': '{name} already confirmed the handover',
+  'Trato cerrado · califica a {name}': 'Deal closed · rate {name}',
+  'Califica a {name}': 'Rate {name}',
+  'Cerrar trato': 'Close a deal',
+  'Nuevo trato': 'New deal',
+  'Cambiar propuesta': 'Change proposal',
+  'Ya se entregó': 'It was handed over',
+  'Trato cerrado': 'Deal closed',
+  'Trato acordado': 'Deal agreed',
+  'Trato acordado · aviso apartado': 'Deal agreed · listing reserved',
+  'Enviar reseña': 'Send review',
+  'Cuenta cómo fue el encuentro (opcional)':
+      'Tell how the meeting went (optional)',
+  'Fuera de UPC-X no hay reseñas, apartado ni reportes.':
+      'Outside UPC-X there are no reviews, reservations or reports.',
   'Quitar filtro': 'Remove filter',
   'Publicado por': 'Posted by',
   'Ver evidencias de pago': 'See payment evidence',
@@ -737,7 +754,7 @@ const Map<String, String> englishMessages = {
   'No has bloqueado a nadie.': 'You have not blocked anyone.',
   'Desde el {date}': 'Since {date}',
   'Desbloquear': 'Unblock',
-  'Este encuentro ya no se puede aceptar ni cambiar. Aún se puede cancelar desde Gestionar cierre.': 'This meeting can no longer be accepted or changed. It can still be cancelled from Manage closeout.',
+  'Este trato ya no se puede aceptar ni cambiar. Aún se puede cancelar desde su detalle.': 'This deal can no longer be accepted or changed. It can still be cancelled from its details.',
   'Esta conversación ya no admite propuestas.':
       'This conversation no longer takes proposals.',
   'Conversación cerrada': 'Conversation closed',

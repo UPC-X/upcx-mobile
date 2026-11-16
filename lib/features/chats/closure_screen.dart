@@ -225,7 +225,7 @@ class _ClosureScreenState extends State<ClosureScreen>
                 const SizedBox(width: 4),
                 Expanded(
                   child: UiText(
-                    'Gestionar cierre',
+                    'Detalle del trato',
                     style: displayStyle(size: 18),
                   ),
                 ),

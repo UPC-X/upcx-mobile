@@ -411,7 +411,11 @@ void main() {
         isNull,
       );
       expect(
-        _button<OutlinedButton>(tester, 'Gestionar cierre').onPressed,
+        tester
+            .widget<IconButton>(
+              find.widgetWithIcon(IconButton, Icons.more_horiz),
+            )
+            .onPressed,
         isNotNull,
       );
       expect(find.textContaining('número de cobro'), findsNothing);
