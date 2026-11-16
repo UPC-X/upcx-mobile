@@ -321,6 +321,70 @@ void main() {
     expect(find.textContaining('número de cobro'), findsNothing);
   });
 
+  testWidgets('an answer names the message it replies to', (tester) async {
+    final sent = await _show(tester, const ConversationScreen(id: 'conv-1'), (
+      request,
+    ) async {
+      if (request.method == 'POST') {
+        return jsonResponse({
+          ...messageJson('m9', sender: 'buyer-1', content: 'Sí, a las 3'),
+          'reply_to_id': 'm1',
+        });
+      }
+      return jsonResponse(
+        conversationJson(
+          messages: [messageJson('m1', content: '¿Puedes hoy?')],
+        ),
+      );
+    });
+
+    await tester.longPress(find.text('¿Puedes hoy?'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Responder'));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Cancelar respuesta'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField), 'Sí, a las 3');
+    await tester.pump();
+    await tester.tap(find.byTooltip('Enviar'));
+    await tester.pumpAndSettle();
+
+    expect((sent.last.last as Map)['replyTo'], 'm1');
+    expect(find.byTooltip('Cancelar respuesta'), findsNothing);
+    // The question shows once as itself and once quoted in the answer.
+    expect(find.text('¿Puedes hoy?'), findsNWidgets(2));
+  });
+
+  testWidgets('a photo message shows its picture and the photo buttons give '
+      'way to the text', (tester) async {
+    await _show(
+      tester,
+      const ConversationScreen(id: 'conv-1'),
+      (request) async => jsonResponse(
+        conversationJson(
+          messages: [
+            {...messageJson('m1', content: ''), 'image_id': 'img-1'},
+          ],
+        ),
+      ),
+    );
+
+    final picture = tester.widget<Image>(
+      find.byWidgetPredicate(
+        (widget) => widget is Image && widget.image is NetworkImage,
+      ),
+    );
+    expect(
+      (picture.image as NetworkImage).url,
+      'http://api.test/api/messages/m1/photo',
+    );
+    expect(find.byTooltip('Tomar una foto'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'Hola');
+    await tester.pump();
+    expect(find.byTooltip('Tomar una foto'), findsNothing);
+    expect(find.byTooltip('Elegir de la galería'), findsNothing);
+  });
+
   test('a phone number in a message is recognised however it is spaced', () {
     expect(mentionsPhone('escríbeme al 987654321'), isTrue);
     expect(mentionsPhone('mi cel 987 654 321'), isTrue);

@@ -9,6 +9,17 @@ const priceError =
 const closedDealText =
     'Este trato ya no se puede aceptar ni cambiar. Aún se puede cancelar desde su detalle.';
 const reasonLimit = 300;
+
+/// What students write over and over while closing a trade.
+const quickReplies = [
+  '¿Sigue disponible?',
+  '¿Dónde nos vemos?',
+  '¿Aceptas Yape?',
+  'Voy en camino',
+  'Ya llegué',
+  'Trato hecho',
+  'Gracias',
+];
 const noteLimit = 300;
 const commentLimit = 1000;
 

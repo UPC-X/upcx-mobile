@@ -174,6 +174,55 @@ class ConversationController extends ChangeNotifier {
   String? _pendingText;
   String? _pendingClientId;
 
+  /// The message the next one answers, shown over the composer.
+  ChatMessage? replyingTo;
+
+  void replyTo(ChatMessage? message) {
+    replyingTo = message == null || message.isPending ? null : message;
+    notifyListeners();
+  }
+
+  String? _pendingPhoto;
+  String? _pendingPhotoId;
+
+  /// Sends the photo at [filePath]. Returns an error message, or null once
+  /// the server stored it; a retry of the same file keeps a single message.
+  Future<String?> sendPhoto(String filePath) async {
+    if (sending) return null;
+    sending = true;
+    if (_pendingPhoto != filePath || _pendingPhotoId == null) {
+      _pendingPhoto = filePath;
+      _pendingPhotoId = _uuid();
+    }
+    notifyListeners();
+    try {
+      await _readingSettled();
+      final data = await api.uploadFile(
+        '$_base/photos',
+        filePath,
+        fields: {'clientId': _pendingPhotoId!, 'replyTo': ?replyingTo?.id},
+      );
+      final message = ChatMessage.fromJson(data);
+      detail = detail?.withMessages(
+        _mergeMessages([...detail!.messages, message]),
+      );
+      _etag = null;
+      _unchangedPolls = 0;
+      _pendingPhoto = null;
+      _pendingPhotoId = null;
+      replyingTo = null;
+      return null;
+    } catch (e) {
+      if (e is ApiException && e.code == 'contact.closed') {
+        await _reloadAfter(e);
+      }
+      return userMessage(e);
+    } finally {
+      sending = false;
+      notifyListeners();
+    }
+  }
+
   /// Returns an error message, or null once the server stored the message.
   /// A retry sends the same clientId. The server can recognize a stored
   /// message even when its first response never reached the phone.
@@ -203,6 +252,7 @@ class ConversationController extends ChangeNotifier {
       content: text,
       createdAt: DateTime.now(),
       clientId: _pendingClientId,
+      replyToId: replyingTo?.id,
     );
     detail = detail?.withMessages([
       ...detail!.messages.where(
@@ -216,7 +266,11 @@ class ConversationController extends ChangeNotifier {
       final data = await api.call(
         '$_base/messages?return=message',
         method: 'POST',
-        body: {'content': text, 'clientId': _pendingClientId},
+        body: {
+          'content': text,
+          'clientId': _pendingClientId,
+          'replyTo': ?replyingTo?.id,
+        },
       );
       _optimistic = null;
       detail = detail?.withMessages(
@@ -236,6 +290,7 @@ class ConversationController extends ChangeNotifier {
       _unchangedPolls = 0;
       _pendingText = null;
       _pendingClientId = null;
+      replyingTo = null;
       return null;
     } catch (e) {
       _optimistic = null;

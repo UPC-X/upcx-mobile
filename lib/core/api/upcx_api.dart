@@ -527,7 +527,10 @@ class UpcxApi {
     Map<String, String> fields = const {},
     String? thumbnailPath,
   }) async {
-    if (prepareUpload == null || !path.endsWith('/payment-evidences')) {
+    // Private images travel whole but reduced; only listings add a thumbnail.
+    final private =
+        path.endsWith('/payment-evidences') || path.endsWith('/photos');
+    if (prepareUpload == null || !private) {
       return _uploadFile(
         path,
         filePath,

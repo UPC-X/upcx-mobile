@@ -322,9 +322,17 @@ void main() {
         },
       );
 
-      expect(find.byTooltip('Reportar este mensaje'), findsOneWidget);
+      // Holding a message opens its options; only a received one is reported.
+      await tester.longPress(find.text('Hola'));
+      await tester.pumpAndSettle();
+      expect(find.text('Responder'), findsOneWidget);
+      expect(find.text('Reportar este mensaje'), findsNothing);
+      await tester.tapAt(const Offset(10, 10));
+      await tester.pumpAndSettle();
 
-      await tester.tap(find.byTooltip('Reportar este mensaje'));
+      await tester.longPress(find.text('Mensaje recibido'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Reportar este mensaje'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Enviar reporte'));
       await tester.pumpAndSettle();

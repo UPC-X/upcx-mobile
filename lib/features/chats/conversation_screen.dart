@@ -4,6 +4,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/api/upcx_api.dart';
@@ -16,6 +17,7 @@ import '../../core/widgets/upcx_widgets.dart';
 import '../safety/student_safety_dialog.dart';
 import 'chat_widgets.dart';
 import 'conversation_controller.dart';
+import 'deal_rules.dart';
 import 'trade_bar.dart';
 
 class ConversationScreen extends StatefulWidget {
@@ -32,6 +34,7 @@ class _ConversationScreenState extends State<ConversationScreen>
   late final UpcxApi _api;
   late final ConversationController _controller;
   final _composer = TextEditingController();
+  final _picker = ImagePicker();
   final _scroll = ScrollController();
   Timer? _poll;
   String? _imageUrl;
@@ -156,6 +159,72 @@ class _ConversationScreenState extends State<ConversationScreen>
         _composer.clear();
       }
     });
+  }
+
+  /// A photo goes straight from the gallery or the camera to the thread.
+  Future<void> _sendPhoto(ImageSource source) async {
+    if (_controller.sending) return;
+    final file = await _picker.pickImage(source: source);
+    if (file == null || !mounted) return;
+    final error = await _controller.sendPhoto(file.path);
+    if (!mounted) return;
+    if (_poll != null) _startPolling();
+    if (error != null) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: UiText(error)));
+    }
+  }
+
+  /// The phrases a trade is made of, one tap away.
+  Future<void> _quickReplies() async {
+    final phrase = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      backgroundColor: Colors.white,
+      builder: (sheet) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(upcxGutter, 0, upcxGutter, 16),
+          child: Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final phrase in quickReplies)
+                ActionChip(
+                  label: UiText(phrase),
+                  backgroundColor: upcxCream,
+                  side: const BorderSide(color: upcxLine),
+                  onPressed: () => Navigator.of(sheet).pop(translate(phrase)),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (phrase == null || !mounted) return;
+    final error = await _controller.send(phrase);
+    if (!mounted) return;
+    if (_poll != null) _startPolling();
+    setState(() => _sendError = error);
+  }
+
+  void _openPhoto(String url) {
+    showDialog<void>(
+      context: context,
+      builder: (dialog) => GestureDetector(
+        onTap: () => Navigator.of(dialog).pop(),
+        child: InteractiveViewer(
+          maxScale: 4,
+          child: Center(
+            child: Image.network(
+              url,
+              headers: _api.headers,
+              fit: BoxFit.contain,
+              semanticLabel: translate('Foto'),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   /// Runs a deal step inline; errors go to a snackbar.
@@ -317,6 +386,8 @@ class _ConversationScreenState extends State<ConversationScreen>
         ],
       );
     }
+    final byId = {for (final message in messages) message.id: message};
+    final other = firstName(detail.counterpartName(me));
     return ListView.builder(
       controller: _scroll,
       padding: const EdgeInsets.fromLTRB(upcxGutter, 4, upcxGutter, 12),
@@ -324,6 +395,10 @@ class _ConversationScreenState extends State<ConversationScreen>
       itemBuilder: (context, i) {
         final message = messages[i];
         final mine = message.senderId == me;
+        final quoted = byId[message.replyToId];
+        final photo = message.hasPhoto && !message.isPending
+            ? '${_api.baseUrl}/api/messages/${message.id}/photo'
+            : null;
         return Column(
           children: [
             if (i == 0 ||
@@ -333,6 +408,18 @@ class _ConversationScreenState extends State<ConversationScreen>
             MessageBubble(
               message: message,
               mine: mine,
+              quoted: quoted,
+              quotedAuthor: quoted == null
+                  ? null
+                  : quoted.senderId == me
+                  ? translate('Tú')
+                  : other,
+              photoUrl: photo,
+              photoHeaders: _api.headers,
+              onOpenPhoto: photo == null ? null : () => _openPhoto(photo),
+              onReply: message.isPending || detail.contactClosed
+                  ? null
+                  : () => _controller.replyTo(message),
               onReport: mine
                   ? null
                   : () => _openSafety(detail, messageId: message.id),
@@ -392,32 +479,87 @@ class _ConversationScreenState extends State<ConversationScreen>
               style: const TextStyle(color: upcxGranateDeep, fontSize: 13),
             ),
           ),
-        Row(
-          children: [
-            Material(
-              color: Colors.white,
-              shape: const CircleBorder(),
-              child: IconButton(
-                tooltip: translate('Adjuntar evidencia de pago'),
-                onPressed: _controller.detail?.deal == null
-                    ? null
-                    : () => _open('/comprobante'),
-                icon: const Icon(Icons.attach_file),
-              ),
+        if (_controller.replyingTo != null)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Row(
+              children: [
+                Expanded(
+                  child: QuotedMessage(
+                    author: _controller.replyingTo!.senderId == _controller.myId
+                        ? translate('Tú')
+                        : firstName(
+                            _controller.detail!.counterpartName(
+                              _controller.myId,
+                            ),
+                          ),
+                    message: _controller.replyingTo,
+                  ),
+                ),
+                IconButton(
+                  tooltip: translate('Cancelar respuesta'),
+                  onPressed: () => _controller.replyTo(null),
+                  icon: const Icon(Icons.close),
+                ),
+              ],
             ),
-            const SizedBox(width: 8),
+          ),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
             Expanded(
-              child: TextField(
-                controller: _composer,
-                minLines: 1,
-                maxLines: 4,
-                maxLength: 2000,
-                textCapitalization: TextCapitalization.sentences,
-                onChanged: (_) => setState(() {}),
-                decoration: localizedInputDecoration(
-                  context,
-                  hintText: 'Escribe un mensaje...',
-                  counterText: '',
+              child: Material(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(24),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    IconButton(
+                      tooltip: translate('Respuestas rápidas'),
+                      onPressed: _controller.sending ? null : _quickReplies,
+                      icon: const Icon(Icons.bolt_outlined),
+                    ),
+                    Expanded(
+                      child: TextField(
+                        controller: _composer,
+                        minLines: 1,
+                        maxLines: 4,
+                        maxLength: 2000,
+                        textCapitalization: TextCapitalization.sentences,
+                        onChanged: (_) => setState(() {}),
+                        decoration: InputDecoration(
+                          hintText: translate('Mensaje'),
+                          counterText: '',
+                          filled: false,
+                          border: InputBorder.none,
+                          enabledBorder: InputBorder.none,
+                          focusedBorder: InputBorder.none,
+                          contentPadding: const EdgeInsets.symmetric(
+                            vertical: 12,
+                          ),
+                        ),
+                      ),
+                    ),
+                    // While writing, the field takes the room of the photo
+                    // buttons.
+                    if (_composer.text.isEmpty) ...[
+                      IconButton(
+                        tooltip: translate('Elegir de la galería'),
+                        onPressed: _controller.sending
+                            ? null
+                            : () => _sendPhoto(ImageSource.gallery),
+                        icon: const Icon(Icons.image_outlined),
+                      ),
+                      IconButton(
+                        tooltip: translate('Tomar una foto'),
+                        onPressed: _controller.sending
+                            ? null
+                            : () => _sendPhoto(ImageSource.camera),
+                        icon: const Icon(Icons.photo_camera_outlined),
+                      ),
+                    ] else
+                      const SizedBox(width: 12),
+                  ],
                 ),
               ),
             ),
