@@ -366,7 +366,6 @@ const Map<String, String> englishMessages = {
   'Aún no hay mensajes. Saluda para empezar.':
       'No messages yet. Say hello to get started.',
   'Escribe un mensaje...': 'Write a message...',
-  'Mensaje': 'Message',
   'Tu mensaje sigue escrito; intenta enviarlo otra vez.':
       'Your message is still here; try sending it again.',
   '{error} Tu mensaje sigue escrito; intenta enviarlo otra vez.':
@@ -622,6 +621,20 @@ const Map<String, String> englishMessages = {
   'Tus avisos favoritos': 'Your saved listings',
   'Tomar una foto': 'Take a photo',
   'Detalle del trato': 'Deal details',
+  'Foto': 'Photo',
+  'Mensaje': 'Message',
+  'Responder': 'Reply',
+  'Cancelar respuesta': 'Cancel reply',
+  'Mensaje anterior': 'Earlier message',
+  'Opciones del mensaje': 'Message options',
+  'Respuestas rápidas': 'Quick replies',
+  '¿Sigue disponible?': 'Is it still available?',
+  '¿Dónde nos vemos?': 'Where do we meet?',
+  '¿Aceptas Yape?': 'Do you take Yape?',
+  'Voy en camino': 'On my way',
+  'Ya llegué': 'I am here',
+  'Trato hecho': 'Deal',
+  'Gracias': 'Thanks',
   '{name} propone un trato': '{name} proposes a deal',
   'Propuesta enviada · esperando a {name}':
       'Proposal sent · waiting for {name}',

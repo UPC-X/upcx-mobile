@@ -168,7 +168,10 @@ class _ConversationRow extends StatelessWidget {
     final unread = item.unreadCount > 0;
     final name = item.counterpartName(myId);
     final isSeller = !item.isBuyer(myId);
-    final preview = item.lastMessage ?? translate('Aún no hay mensajes');
+    final words = item.lastMessage ?? '';
+    final preview = item.lastMessageHasPhoto
+        ? (words.isEmpty ? translate('Foto') : '${translate('Foto')} · $words')
+        : item.lastMessage ?? translate('Aún no hay mensajes');
     return InkWell(
       onTap: () => unawaited(
         context.push<void>('/chats/${item.id}').then((_) => inbox.refresh()),

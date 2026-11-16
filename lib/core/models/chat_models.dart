@@ -24,6 +24,8 @@ class ChatMessage {
     required this.content,
     required this.createdAt,
     this.clientId,
+    this.imageId,
+    this.replyToId,
   });
 
   factory ChatMessage.fromJson(Map<String, dynamic> json) => ChatMessage(
@@ -32,6 +34,8 @@ class ChatMessage {
     content: json['content'] as String,
     createdAt: _instant(json['created_at']),
     clientId: json['client_id'] as String?,
+    imageId: json['image_id'] as String?,
+    replyToId: json['reply_to_id'] as String?,
   );
 
   final String id;
@@ -39,6 +43,15 @@ class ChatMessage {
   final String content;
   final DateTime createdAt;
   final String? clientId;
+
+  /// Set when the message carries a private photo of the conversation.
+  final String? imageId;
+
+  /// The earlier message of the conversation this one answers.
+  final String? replyToId;
+
+  bool get hasPhoto => imageId != null;
+  bool get isPending => id.startsWith('pending:');
 }
 
 /// A step of a deal (DealEvent): proposed, revised, accepted, confirmed,
@@ -214,6 +227,7 @@ class ConversationSummary {
     required this.lastActivityAt,
     required this.unreadCount,
     this.lastMessage,
+    this.lastMessageHasPhoto = false,
     this.lastMessageAt,
   });
 
@@ -228,6 +242,7 @@ class ConversationSummary {
         lastActivityAt: _instant(json['last_activity_at']),
         unreadCount: json['unread_count'] as int? ?? 0,
         lastMessage: json['last_message'] as String?,
+        lastMessageHasPhoto: json['last_message_has_photo'] as bool? ?? false,
         lastMessageAt: json['last_message_at'] == null
             ? null
             : _instant(json['last_message_at']),
@@ -242,6 +257,7 @@ class ConversationSummary {
   final DateTime lastActivityAt;
   final int unreadCount;
   final String? lastMessage;
+  final bool lastMessageHasPhoto;
   final DateTime? lastMessageAt;
 
   bool isBuyer(String myId) => myId == buyerId;
