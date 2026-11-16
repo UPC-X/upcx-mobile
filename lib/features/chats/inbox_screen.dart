@@ -50,15 +50,10 @@ class _InboxScreenState extends State<InboxScreen> {
         onRefresh: inbox.load,
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(upcxGutter, 12, upcxGutter, 16),
+          padding: const EdgeInsets.fromLTRB(upcxGutter, 8, upcxGutter, 16),
           children: [
-            UiText('Chats', style: displayStyle()),
-            const SizedBox(height: 4),
-            const UiText(
-              'Conecta y coordina con tu comunidad',
-              style: TextStyle(color: upcxMuted, fontSize: 13),
-            ),
-            const SizedBox(height: 12),
+            const TabTitle('Chats'),
+            const SizedBox(height: 8),
             TextField(
               controller: _search,
               onChanged: inbox.setQuery,
@@ -128,6 +123,7 @@ class _InboxScreenState extends State<InboxScreen> {
         ];
       }
       return [
+        SizedBox(height: MediaQuery.sizeOf(context).height * 0.1),
         StateMessage(
           icon: Icons.chat_bubble_outline,
           title: 'Aún no tienes conversaciones',
@@ -156,16 +152,7 @@ class _InboxScreenState extends State<InboxScreen> {
               ),
       ];
     }
-    return [
-      for (final item in rows) _ConversationRow(item: item, myId: myId),
-      const SizedBox(height: 16),
-      const Center(
-        child: UiText(
-          'Tus conversaciones, más recientes primero.',
-          style: TextStyle(color: upcxMuted, fontSize: 13),
-        ),
-      ),
-    ];
+    return [for (final item in rows) _ConversationRow(item: item, myId: myId)];
   }
 }
 
@@ -218,8 +205,9 @@ class _ConversationRow extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
-                          color: upcxGranateDeep,
+                          color: upcxInk,
                           fontSize: 12,
+                          fontWeight: FontWeight.w500,
                         ),
                       ),
                       const SizedBox(height: 2),

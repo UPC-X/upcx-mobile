@@ -6,6 +6,9 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
+
+import '../../core/widgets/photo_source_sheet.dart';
+
 import 'package:provider/provider.dart';
 
 import '../../core/api/upcx_api.dart';
@@ -134,7 +137,13 @@ class _EvidenceScreenState extends State<EvidenceScreen>
   }
 
   Future<void> _pick() async {
-    final file = await _picker.pickImage(source: ImageSource.gallery);
+    final source = await choosePhotoSource(context);
+    if (source == null) return;
+    final file = await _picker.pickImage(
+      source: source == PhotoSource.camera
+          ? ImageSource.camera
+          : ImageSource.gallery,
+    );
     if (file != null && mounted) {
       setState(() {
         _picked = file;

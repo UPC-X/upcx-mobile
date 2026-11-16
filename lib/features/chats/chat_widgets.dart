@@ -18,12 +18,12 @@ String dayTitle(DateTime value, {DateTime? now}) {
   ).difference(DateTime(local.year, local.month, local.day)).inDays;
   if (days == 0) return currentLanguage == 'en' ? 'Today' : 'Hoy';
   if (days == 1) return currentLanguage == 'en' ? 'Yesterday' : 'Ayer';
-  return formatDate(local);
+  return formatShortDate(local, now: reference);
 }
 
-/// "Biblioteca · 18/10/2026 14:30 · S/ 40.00"
+/// "Biblioteca · 18 oct, 14:30 · S/ 40.00"
 String dealSummary(Deal deal) =>
-    '${deal.meetingPoint} · ${formatDate(deal.meetingAt)} '
+    '${deal.meetingPoint} · ${formatShortDate(deal.meetingAt)}, '
     '${formatClock(deal.meetingAt)} · ${formatPrice(deal.price)}';
 
 class DayDivider extends StatelessWidget {
@@ -36,12 +36,11 @@ class DayDivider extends StatelessWidget {
     padding: const EdgeInsets.symmetric(vertical: 8),
     child: Center(
       child: UiText(
-        label.toUpperCase(),
+        label,
         style: const TextStyle(
           color: upcxMuted,
           fontSize: 12,
           fontWeight: FontWeight.w600,
-          letterSpacing: 0.6,
         ),
       ),
     ),
@@ -66,13 +65,18 @@ class MessageBubble extends StatelessWidget {
   Widget build(BuildContext context) {
     const round = Radius.circular(upcxRadiusCard);
     const square = Radius.circular(4);
+    // Sent messages take the accent colour on the right; received ones stay
+    // neutral on the left.
+    final ink = mine ? Colors.white : upcxInk;
     final bubble = ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 300),
+      constraints: BoxConstraints(
+        maxWidth: MediaQuery.sizeOf(context).width * 0.76,
+      ),
       child: Container(
         margin: const EdgeInsets.only(bottom: 6),
         padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
         decoration: BoxDecoration(
-          color: mine ? upcxRose : Colors.white,
+          color: mine ? upcxGranate : Colors.white,
           border: mine ? null : Border.all(color: upcxLine),
           borderRadius: BorderRadius.only(
             topLeft: round,
@@ -81,22 +85,20 @@ class MessageBubble extends StatelessWidget {
             bottomRight: mine ? square : round,
           ),
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.end,
+        child: Wrap(
+          alignment: WrapAlignment.end,
+          crossAxisAlignment: WrapCrossAlignment.end,
+          spacing: 8,
           children: [
-            Align(
-              alignment: Alignment.centerLeft,
-              child: Text(
-                message.content,
-                style: const TextStyle(height: 1.4, color: upcxInk),
-              ),
-            ),
-            const SizedBox(height: 2),
+            Text(message.content, style: TextStyle(height: 1.4, color: ink)),
             UiText(
               message.id.startsWith('pending:')
                   ? 'Enviando…'
                   : formatClock(message.createdAt),
-              style: const TextStyle(color: upcxMuted, fontSize: 11),
+              style: TextStyle(
+                color: mine ? Colors.white.withValues(alpha: 0.82) : upcxMuted,
+                fontSize: 11,
+              ),
             ),
           ],
         ),

@@ -109,7 +109,11 @@ class _AccessScreenState extends State<AccessScreen> {
         MediaQuery.sizeOf(context).height <
             680 * MediaQuery.textScalerOf(context).scale(1);
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.light,
+      // Light clock over the hero, white system bar under the form.
+      value: upcxSystemBars.copyWith(
+        statusBarIconBrightness: Brightness.light,
+        statusBarBrightness: Brightness.dark,
+      ),
       child: Scaffold(
         // Shows through the rounded corners of the form.
         backgroundColor: upcxHeroBottom,

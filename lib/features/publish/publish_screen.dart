@@ -7,6 +7,9 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
+
+import '../../core/widgets/photo_source_sheet.dart';
+
 import 'package:provider/provider.dart';
 
 import '../../core/api/upcx_api.dart';
@@ -224,7 +227,7 @@ class _PublishScreenState extends State<PublishScreen> {
     if (remaining <= 0) {
       return;
     }
-    final paths = await (widget.pickPhotos ?? _fromGallery)(remaining);
+    final paths = await (widget.pickPhotos ?? _fromDevice)(remaining);
     if (!mounted || paths.isEmpty) {
       return;
     }
@@ -250,7 +253,13 @@ class _PublishScreenState extends State<PublishScreen> {
     if (mounted) setState(() {});
   }
 
-  Future<List<String>> _fromGallery(int limit) async {
+  Future<List<String>> _fromDevice(int limit) async {
+    final source = await choosePhotoSource(context);
+    if (source == null) return const [];
+    if (source == PhotoSource.camera) {
+      final shot = await _picker.pickImage(source: ImageSource.camera);
+      return [if (shot != null) shot.path];
+    }
     final files = await _picker.pickMultiImage(limit: limit);
     return [for (final file in files) file.path];
   }
@@ -297,7 +306,7 @@ class _PublishScreenState extends State<PublishScreen> {
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       padding: EdgeInsets.fromLTRB(
         upcxGutter,
-        _underAppBar ? 4 : 12,
+        _underAppBar ? 4 : 8,
         upcxGutter,
         24,
       ),
@@ -351,37 +360,27 @@ class _PublishScreenState extends State<PublishScreen> {
             ? 'Revisa los datos antes de guardar los cambios.'
             : widget.copyFrom != null
             ? 'Revisa los datos antes de publicarlo de nuevo.'
-            : 'Comparte lo que ya no necesitas',
+            : null,
       1 => 'Agrega hasta $maxPhotos fotos y elige la portada.',
       _ => 'Así lo verán los estudiantes en el catálogo.',
     };
     return [
       // The app bar already names the first step.
-      if (!_underAppBar || _step > 0) ...[
-        UiText(title, style: displayStyle()),
-        const SizedBox(height: 4),
-      ],
-      UiText(subtitle, style: const TextStyle(color: upcxMuted, fontSize: 13)),
+      if (!_underAppBar || _step > 0) ...[TabTitle(title)],
+      if (subtitle != null)
+        UiText(
+          subtitle,
+          style: const TextStyle(color: upcxMuted, fontSize: 13),
+        ),
       if (_step < 2) ...[
-        const SizedBox(height: 12),
-        Wrap(
-          alignment: WrapAlignment.spaceBetween,
-          spacing: 16,
-          runSpacing: 4,
-          children: [
-            UiText(
-              'Paso ${_step + 1} de 2',
-              style: const TextStyle(
-                color: upcxGranate,
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            UiText(
-              _step == 0 ? 'Datos del aviso' : 'Fotos',
-              style: const TextStyle(color: upcxMuted, fontSize: 13),
-            ),
-          ],
+        if (subtitle != null) const SizedBox(height: 12),
+        UiText(
+          'Paso ${_step + 1} de 2',
+          style: const TextStyle(
+            color: upcxGranate,
+            fontSize: 13,
+            fontWeight: FontWeight.w700,
+          ),
         ),
         const SizedBox(height: 8),
         Row(

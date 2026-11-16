@@ -46,6 +46,47 @@ String formatDate(DateTime value) {
       : '${_two(local.day)}/${_two(local.month)}/${local.year}';
 }
 
+const _monthsEs = [
+  'ene',
+  'feb',
+  'mar',
+  'abr',
+  'may',
+  'jun',
+  'jul',
+  'ago',
+  'sep',
+  'oct',
+  'nov',
+  'dic',
+];
+const _monthsEn = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+];
+
+/// "2 nov", and "2 nov 2025" outside the current year: the short date of
+/// lists and threads, where the full one only adds digits.
+String formatShortDate(DateTime value, {DateTime? now}) {
+  final local = value.toLocal();
+  final year = local.year == (now ?? DateTime.now()).toLocal().year
+      ? ''
+      : ' ${local.year}';
+  return currentLanguage == 'en'
+      ? '${_monthsEn[local.month - 1]} ${local.day}$year'
+      : '${local.day} ${_monthsEs[local.month - 1]}$year';
+}
+
 /// 14:30, on the device clock.
 String formatClock(DateTime value) {
   final local = value.toLocal();
@@ -64,10 +105,29 @@ String formatDayLabel(DateTime value, {DateTime? now}) {
   final difference = today.difference(day).inDays;
   if (difference == 0) return formatClock(local);
   if (difference == 1) return currentLanguage == 'en' ? 'Yesterday' : 'Ayer';
-  return formatDate(local);
+  return formatShortDate(local, now: reference);
 }
 
 String _two(int value) => value.toString().padLeft(2, '0');
+
+/// "Alma E." for "Alma Espinoza Navarro": enough to tell who sells without
+/// printing the whole name on every card.
+String shortName(String name) {
+  final parts = name.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty);
+  if (parts.length < 2) return parts.isEmpty ? '' : parts.first;
+  return '${parts.first} ${parts.elementAt(1)[0].toUpperCase()}.';
+}
+
+/// The way students call each campus: "sanmi", "sani", "monte", "villa".
+String campusTag(String campus) {
+  final name = campus.toLowerCase();
+  if (name.contains('miguel')) return 'sanmi';
+  if (name.contains('isidro')) return 'sani';
+  if (name.contains('monterrico')) return 'monte';
+  if (name.contains('villa')) return 'villa';
+  final word = name.trim().split(RegExp(r'\s+')).first;
+  return word.length <= 5 ? word : word.substring(0, 5);
+}
 
 String firstName(String name) => name.trim().split(RegExp(r'\s+')).first;
 
