@@ -624,6 +624,7 @@ const Map<String, String> englishMessages = {
   'Solicitud rechazada.': 'Request rejected.',
   'Tus avisos favoritos': 'Your saved listings',
   'Tomar una foto': 'Take a photo',
+  'Quitar filtro': 'Remove filter',
   'Publicado por': 'Posted by',
   'Ver evidencias de pago': 'See payment evidence',
   'Elegir de la galería': 'Choose from gallery',

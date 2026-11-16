@@ -117,7 +117,7 @@ void main() {
     await tester.enterText(search, 'libro');
     await tester.pump();
     expect(tester.testTextInput.isVisible, isTrue);
-    await tester.tap(find.text('Campus'));
+    await tester.tap(find.byTooltip('Filtrar avisos'));
     await tester.pumpAndSettle();
     Navigator.of(tester.element(find.byType(CatalogFiltersSheet))).pop();
     await tester.pumpAndSettle();

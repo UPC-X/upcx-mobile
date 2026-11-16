@@ -204,11 +204,16 @@ class ListingCard extends StatelessWidget {
     required this.saved,
     required this.onOpen,
     required this.onToggleSaved,
+    this.showCampus = true,
   });
 
   final Listing listing;
   final bool saved;
   final VoidCallback onOpen;
+
+  /// False while the catalog is filtered by campus: every card would carry
+  /// the same stamp.
+  final bool showCampus;
 
   /// Null on the student's own listing, which shows no heart.
   final VoidCallback? onToggleSaved;
@@ -240,6 +245,12 @@ class ListingCard extends StatelessWidget {
                       child: PriceTag(price: listing.price),
                     ),
                   ),
+                  if (showCampus)
+                    Positioned(
+                      top: 8,
+                      left: 8,
+                      child: CampusStamp(campus: listing.campus),
+                    ),
                   if (onToggleSaved != null)
                     Positioned(
                       top: 0,
@@ -277,8 +288,10 @@ class ListingCard extends StatelessWidget {
                     style: theme.textTheme.titleMedium,
                   ),
                   const SizedBox(height: 2),
-                  UiText(
-                    '${listing.campus} · ${relativeTime(listing.createdAt)}',
+                  Text(
+                    listing.sellerName.trim().isEmpty
+                        ? listing.campus
+                        : shortName(listing.sellerName),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(color: upcxMuted, fontSize: 12),
@@ -291,6 +304,36 @@ class ListingCard extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The campus in the students' own shorthand, stamped over the photo by the
+/// app; the photo itself is never altered.
+class CampusStamp extends StatelessWidget {
+  const CampusStamp({super.key, required this.campus});
+
+  final String campus;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label: campus,
+    excludeSemantics: true,
+    child: Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.88),
+        borderRadius: BorderRadius.circular(upcxRadiusBadge),
+      ),
+      child: Text(
+        campusTag(campus),
+        style: const TextStyle(
+          color: upcxInk,
+          fontSize: 11,
+          height: 1.3,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+    ),
+  );
 }
 
 /// The price as a label on the photo: the one mark every listing carries.

@@ -110,6 +110,25 @@ String formatDayLabel(DateTime value, {DateTime? now}) {
 
 String _two(int value) => value.toString().padLeft(2, '0');
 
+/// "Alma E." for "Alma Espinoza Navarro": enough to tell who sells without
+/// printing the whole name on every card.
+String shortName(String name) {
+  final parts = name.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty);
+  if (parts.length < 2) return parts.isEmpty ? '' : parts.first;
+  return '${parts.first} ${parts.elementAt(1)[0].toUpperCase()}.';
+}
+
+/// The way students call each campus: "sanmi", "sani", "monte", "villa".
+String campusTag(String campus) {
+  final name = campus.toLowerCase();
+  if (name.contains('miguel')) return 'sanmi';
+  if (name.contains('isidro')) return 'sani';
+  if (name.contains('monterrico')) return 'monte';
+  if (name.contains('villa')) return 'villa';
+  final word = name.trim().split(RegExp(r'\s+')).first;
+  return word.length <= 5 ? word : word.substring(0, 5);
+}
+
 String firstName(String name) => name.trim().split(RegExp(r'\s+')).first;
 
 String initialsOf(String name) {
