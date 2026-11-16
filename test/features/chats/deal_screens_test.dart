@@ -13,6 +13,7 @@ import 'package:upcx_mobile/core/session/session_controller.dart';
 import 'package:upcx_mobile/core/session/summary_controller.dart';
 import 'package:upcx_mobile/features/chats/closure_screen.dart';
 import 'package:upcx_mobile/features/chats/conversation_screen.dart';
+import 'package:upcx_mobile/features/chats/trade_bar.dart';
 import 'package:upcx_mobile/features/chats/deal_screen.dart';
 import 'package:upcx_mobile/features/chats/evidence_screen.dart';
 
@@ -292,8 +293,8 @@ void main() {
 
       expect(find.text('Aceptar'), findsOneWidget);
       expect(find.text('Proponer cambios'), findsOneWidget);
-      expect(find.text('Editar propuesta'), findsNothing);
-      expect(find.text('Gestionar cierre'), findsOneWidget);
+      expect(find.text('Cambiar propuesta'), findsNothing);
+      expect(find.byTooltip('Detalle del trato'), findsOneWidget);
       await tester.tap(find.text('Aceptar'));
       await tester.pumpAndSettle();
       expect(sent, [
@@ -305,6 +306,29 @@ void main() {
     });
   }
 
+  testWidgets('the delivery is confirmed from the chat itself', (tester) async {
+    final sent = await _show(
+      tester,
+      const ConversationScreen(id: 'conv-1'),
+      (request) async =>
+          jsonResponse(conversationJson(deal: dealJson(buyerConfirmed: false))),
+    );
+
+    await tester.tap(find.text('Ya se entregó'));
+    await tester.pumpAndSettle();
+
+    expect(sent.last.first, 'POST /api/conversations/conv-1/deal/confirm');
+    expect(find.textContaining('número de cobro'), findsNothing);
+  });
+
+  test('a phone number in a message is recognised however it is spaced', () {
+    expect(mentionsPhone('escríbeme al 987654321'), isTrue);
+    expect(mentionsPhone('mi cel 987 654 321'), isTrue);
+    expect(mentionsPhone('987-654-321 por favor'), isTrue);
+    expect(mentionsPhone('cuesta 9876 soles'), isFalse);
+    expect(mentionsPhone('pedido 1987654321'), isFalse);
+  });
+
   testWidgets('the author can still edit a proposal awaiting the other party', (
     tester,
   ) async {
@@ -314,8 +338,8 @@ void main() {
       (request) async =>
           jsonResponse(conversationJson(deal: dealJson(status: 'proposed'))),
     );
-    expect(find.text('Propuesta enviada'), findsOneWidget);
-    expect(find.text('Editar propuesta'), findsOneWidget);
+    expect(find.textContaining('Propuesta enviada'), findsOneWidget);
+    expect(find.text('Cambiar propuesta'), findsOneWidget);
     expect(find.text('Aceptar'), findsNothing);
     expect(find.text('Proponer cambios'), findsNothing);
   });

@@ -254,21 +254,6 @@ class ConversationController extends ChangeNotifier {
     }
   }
 
-  /// The seller explicitly chooses to disclose their private number to this chat.
-  Future<String?> sharePaymentPhone(String? phone) async {
-    if (detail == null || isBuyer) {
-      return 'Solo el vendedor puede compartir su número de cobro.';
-    }
-    if (phone == null || !RegExp(r'^[0-9]{9}$').hasMatch(phone)) {
-      return 'Actualiza tu número de cobro a 9 dígitos en tu perfil.';
-    }
-    return send(
-      api.language.startsWith('en')
-          ? 'My payment number: $phone'
-          : 'Mi número de cobro: $phone',
-    );
-  }
-
   static String _uuid() {
     final random = Random.secure();
     final bytes = List.generate(16, (_) => random.nextInt(256));

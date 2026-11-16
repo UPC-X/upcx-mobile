@@ -333,15 +333,30 @@ void main() {
       expect(tester.getTopLeft(find.text('Reportar aviso')).dx, upcxGutter);
     });
 
-    testWidgets('the two actions of a chat share one line each', (
-      tester,
-    ) async {
-      _usePhone(tester, _phone);
-      await _openChat(tester);
+    testWidgets('the two answers to a proposal share one line', (tester) async {
+      _usePhone(tester, _smallPhone);
+      await _openChat(
+        tester,
+        deal: {
+          ...dealJson(
+            status: 'proposed',
+            proposer: 'seller-1',
+            meetingAt: DateTime.now()
+                .add(const Duration(days: 1))
+                .toIso8601String(),
+          ),
+          'buyer_accepted': false,
+          'seller_accepted': true,
+        },
+      );
 
-      for (final label in ['Acordar encuentro', 'Gestionar cierre']) {
+      for (final label in ['Aceptar', 'Proponer cambios']) {
         expect(tester.getSize(find.text(label)).height, lessThan(24));
       }
+      expect(
+        tester.getTopLeft(find.text('Aceptar')).dy,
+        tester.getTopLeft(find.text('Proponer cambios')).dy,
+      );
     });
 
     testWidgets('a new meeting after a cancelled one also takes one line', (
@@ -359,7 +374,7 @@ void main() {
         ),
       );
 
-      expect(tester.getSize(find.text('Nuevo encuentro')).height, lessThan(24));
+      expect(tester.getSize(find.text('Nuevo trato')).height, lessThan(24));
     });
 
     testWidgets('the no-show dialog keeps both actions on one line', (
