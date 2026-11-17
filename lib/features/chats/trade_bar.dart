@@ -48,6 +48,9 @@ class TradeBar extends StatelessWidget {
     final name = firstName(detail.counterpartName(myId));
     final (status, tone) = _status(deal, buyer, name);
     final actions = _actions(deal, buyer);
+    // Before any trade the only step sits next to the listing, so the thread
+    // keeps the screen.
+    final inline = deal == null && actions.length == 1;
     return Material(
       color: Colors.white,
       borderRadius: BorderRadius.circular(upcxRadiusCard),
@@ -110,7 +113,12 @@ class TradeBar extends StatelessWidget {
                     ),
                   ),
                 ),
-                if (deal != null)
+                if (inline)
+                  Padding(
+                    padding: const EdgeInsets.only(left: 8, right: 4),
+                    child: actions.single,
+                  )
+                else if (deal != null)
                   IconButton(
                     tooltip: translate('Detalle del trato'),
                     onPressed: onDetails,
@@ -136,7 +144,7 @@ class TradeBar extends StatelessWidget {
                   style: TextStyle(color: upcxMuted, fontSize: 13),
                 ),
               ),
-            if (actions.isNotEmpty)
+            if (actions.isNotEmpty && !inline)
               Padding(
                 padding: const EdgeInsets.fromLTRB(2, 8, 4, 0),
                 child: Row(

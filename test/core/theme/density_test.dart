@@ -66,7 +66,15 @@ void _usePhone(WidgetTester tester, Size size, {double scale = 1}) {
 http.Response _answer(http.Request request) {
   final path = request.url.path;
   if (path == '/api/listings') {
-    return jsonResponse([for (var i = 0; i < 6; i++) listingJson('$i')]);
+    return jsonResponse([
+      for (var i = 0; i < 6; i++)
+        {
+          ...listingJson('$i'),
+          'seller_rating': 4.75,
+          'seller_review_count': 12,
+          'seller_sales_count': 20,
+        },
+    ]);
   }
   if (path == '/api/me/listings') {
     return jsonResponse([
@@ -75,7 +83,12 @@ http.Response _answer(http.Request request) {
     ]);
   }
   if (path.startsWith('/api/listings/')) {
-    return jsonResponse(listingJson(path.split('/').last));
+    return jsonResponse({
+      ...listingJson(path.split('/').last),
+      'seller_rating': 4.75,
+      'seller_review_count': 12,
+      'seller_sales_count': 20,
+    });
   }
   if (path.startsWith('/api/students/')) {
     return jsonResponse({

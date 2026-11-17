@@ -499,6 +499,40 @@ class _SellerCard extends StatelessWidget {
                     listing.sellerName,
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
+                  if (listing.sellerReviewCount > 0 ||
+                      listing.sellerSalesCount > 0)
+                    Row(
+                      children: [
+                        if (listing.sellerReviewCount > 0) ...[
+                          const Icon(
+                            Icons.star_rounded,
+                            size: 16,
+                            color: upcxAmber,
+                          ),
+                          const SizedBox(width: 2),
+                          Text(
+                            listing.sellerRating.toStringAsFixed(1),
+                            style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                        ],
+                        if (listing.sellerSalesCount > 0)
+                          UiText(
+                            countLabel(
+                              listing.sellerSalesCount,
+                              'venta',
+                              'ventas',
+                            ),
+                            style: const TextStyle(
+                              color: upcxMuted,
+                              fontSize: 13,
+                            ),
+                          ),
+                      ],
+                    ),
                 ],
               ),
             ),
