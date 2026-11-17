@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:upcx_mobile/core/format.dart';
 import 'package:upcx_mobile/core/models/chat_models.dart';
 import 'package:upcx_mobile/features/chats/chat_widgets.dart';
 import 'package:upcx_mobile/features/chats/voice_notes.dart';
@@ -28,6 +29,40 @@ void main() {
       isNull,
       reason: 'a confirmation closes the no-show',
     );
+  });
+
+  test('a trade without a meeting time is dated by its agreement', () {
+    final deal = Deal.fromJson({
+      ...dealJson(),
+      'meeting_point': null,
+      'meeting_at': null,
+      'agreed_at': '2026-10-02T15:00:00Z',
+    });
+    expect(deal.date, DateTime.parse('2026-10-02T15:00:00Z').toLocal());
+    expect(dealHistorySummary(deal).split(' · '), [
+      formatShortDate(deal.date!),
+      dealSummary(deal),
+    ]);
+  });
+
+  test('a trade nobody accepted is dated by its proposal', () {
+    final deal = Deal.fromJson({
+      ...dealJson(),
+      'meeting_point': null,
+      'meeting_at': null,
+      'agreed_at': null,
+      'created_at': '2026-10-01T15:00:00Z',
+    });
+    expect(deal.date, DateTime.parse('2026-10-01T15:00:00Z').toLocal());
+  });
+
+  test('a trade with a meeting is still named by it in the history', () {
+    final deal = Deal.fromJson({
+      ...dealJson(),
+      'agreed_at': '2026-10-02T15:00:00Z',
+    });
+    expect(deal.date, deal.meetingAt);
+    expect(dealHistorySummary(deal), dealSummary(deal));
   });
 
   test('a voice note reads its length from the thread', () {

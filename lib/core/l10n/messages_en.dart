@@ -716,6 +716,8 @@ const Map<String, String> englishMessages = {
       'You are correcting the evidence from {date}.',
   'Estás viendo el acuerdo del encuentro del {date}.':
       'You are viewing the deal for the meeting on {date}.',
+  'Estás viendo el acuerdo del {date}.':
+      'You are viewing the deal from {date}.',
   'Estás viendo las evidencias del acuerdo del {date}.':
       'You are viewing the evidence for the deal on {date}.',
   'Estás viendo las evidencias del acuerdo del encuentro del {date}.':

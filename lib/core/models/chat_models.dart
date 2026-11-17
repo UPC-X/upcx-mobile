@@ -106,6 +106,8 @@ class Deal {
     required this.campus,
     this.meetingPoint,
     this.meetingAt,
+    this.agreedAt,
+    this.createdAt,
     required this.buyerAccepted,
     required this.sellerAccepted,
     required this.buyerConfirmed,
@@ -124,6 +126,8 @@ class Deal {
     campus: json['campus'] as String,
     meetingPoint: json['meeting_point'] as String?,
     meetingAt: _optionalInstant(json['meeting_at']),
+    agreedAt: _optionalInstant(json['agreed_at']),
+    createdAt: _optionalInstant(json['created_at']),
     buyerAccepted: json['buyer_accepted'] as bool,
     sellerAccepted: json['seller_accepted'] as bool,
     buyerConfirmed: json['buyer_confirmed'] as bool,
@@ -141,6 +145,15 @@ class Deal {
   final String campus;
   final String? meetingPoint;
   final DateTime? meetingAt;
+
+  /// When both accepted it; null while proposed or if nobody ever did.
+  final DateTime? agreedAt;
+  final DateTime? createdAt;
+
+  /// The day that names the deal: its meeting when it set one, otherwise the
+  /// agreement, or the proposal for a deal nobody accepted.
+  DateTime? get date => meetingAt ?? agreedAt ?? createdAt;
+
   final bool buyerAccepted;
   final bool sellerAccepted;
   final bool buyerConfirmed;

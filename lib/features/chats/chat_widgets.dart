@@ -31,6 +31,14 @@ String dealSummary(Deal deal) => [
   formatPrice(deal.price),
 ].join(' · ');
 
+/// A row of the deal history. A trade without a meeting time is dated by its
+/// agreement, so two purchases at the same price still read apart.
+String dealHistorySummary(Deal deal) => [
+  if (deal.meetingAt == null)
+    if (deal.date case final at?) formatShortDate(at),
+  dealSummary(deal),
+].join(' · ');
+
 class DayDivider extends StatelessWidget {
   const DayDivider({super.key, required this.label});
 
