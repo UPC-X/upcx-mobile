@@ -10,6 +10,9 @@ const noShowWait = Duration(minutes: 15);
 
 DateTime _instant(Object? value) => DateTime.parse(value as String).toLocal();
 
+DateTime? _optionalInstant(Object? value) =>
+    value == null ? null : _instant(value);
+
 List<T> _rows<T>(Object? value, T Function(Map<String, dynamic> json) parse) =>
     [
       for (final item in value as List? ?? const [])
@@ -26,6 +29,8 @@ class ChatMessage {
     this.clientId,
     this.imageId,
     this.replyToId,
+    this.voiceNoteId,
+    this.voiceDuration,
   });
 
   factory ChatMessage.fromJson(Map<String, dynamic> json) => ChatMessage(
@@ -36,6 +41,11 @@ class ChatMessage {
     clientId: json['client_id'] as String?,
     imageId: json['image_id'] as String?,
     replyToId: json['reply_to_id'] as String?,
+    voiceNoteId: json['voice_note_id'] as String?,
+    voiceDuration: switch (json['voice_duration_ms']) {
+      final num ms => Duration(milliseconds: ms.toInt()),
+      _ => null,
+    },
   );
 
   final String id;
@@ -50,7 +60,12 @@ class ChatMessage {
   /// The earlier message of the conversation this one answers.
   final String? replyToId;
 
+  /// Set when the message is a private voice note of the conversation.
+  final String? voiceNoteId;
+  final Duration? voiceDuration;
+
   bool get hasPhoto => imageId != null;
+  bool get hasVoice => voiceNoteId != null;
   bool get isPending => id.startsWith('pending:');
 }
 
@@ -81,15 +96,16 @@ class DealEvent {
   final DateTime createdAt;
 }
 
-/// A coordinated encounter of a conversation (DealRecord). The thread keeps
-/// every deal; the newest one is the current deal.
+/// A sale closed in a conversation (DealRecord): the price always, where and
+/// when only if the students set them. The thread keeps every deal; the newest
+/// one is the current deal.
 class Deal {
   const Deal({
     required this.id,
     required this.price,
     required this.campus,
-    required this.meetingPoint,
-    required this.meetingAt,
+    this.meetingPoint,
+    this.meetingAt,
     required this.buyerAccepted,
     required this.sellerAccepted,
     required this.buyerConfirmed,
@@ -106,8 +122,8 @@ class Deal {
     id: json['id'] as String,
     price: (json['price'] as num).toDouble(),
     campus: json['campus'] as String,
-    meetingPoint: json['meeting_point'] as String,
-    meetingAt: _instant(json['meeting_at']),
+    meetingPoint: json['meeting_point'] as String?,
+    meetingAt: _optionalInstant(json['meeting_at']),
     buyerAccepted: json['buyer_accepted'] as bool,
     sellerAccepted: json['seller_accepted'] as bool,
     buyerConfirmed: json['buyer_confirmed'] as bool,
@@ -123,8 +139,8 @@ class Deal {
   final String id;
   final double price;
   final String campus;
-  final String meetingPoint;
-  final DateTime meetingAt;
+  final String? meetingPoint;
+  final DateTime? meetingAt;
   final bool buyerAccepted;
   final bool sellerAccepted;
   final bool buyerConfirmed;
@@ -166,10 +182,12 @@ class Deal {
       buyer ? buyerConfirmed : sellerConfirmed;
 
   /// From when a participant may report that the other did not show up, or
-  /// null while the deal does not allow it: only an agreed meeting that nobody
-  /// confirmed.
-  DateTime? get noShowFrom =>
-      isAgreed && !anyConfirmed ? meetingAt.add(noShowWait) : null;
+  /// null while the deal does not allow it: only an agreed meeting with a time
+  /// that nobody confirmed.
+  DateTime? get noShowFrom => switch (meetingAt) {
+    final at? when isAgreed && !anyConfirmed => at.add(noShowWait),
+    _ => null,
+  };
 
   bool canReportNoShow(DateTime now) {
     final from = noShowFrom;
@@ -228,6 +246,7 @@ class ConversationSummary {
     required this.unreadCount,
     this.lastMessage,
     this.lastMessageHasPhoto = false,
+    this.lastMessageHasVoice = false,
     this.lastMessageAt,
   });
 
@@ -243,6 +262,7 @@ class ConversationSummary {
         unreadCount: json['unread_count'] as int? ?? 0,
         lastMessage: json['last_message'] as String?,
         lastMessageHasPhoto: json['last_message_has_photo'] as bool? ?? false,
+        lastMessageHasVoice: json['last_message_has_voice'] as bool? ?? false,
         lastMessageAt: json['last_message_at'] == null
             ? null
             : _instant(json['last_message_at']),
@@ -258,6 +278,7 @@ class ConversationSummary {
   final int unreadCount;
   final String? lastMessage;
   final bool lastMessageHasPhoto;
+  final bool lastMessageHasVoice;
   final DateTime? lastMessageAt;
 
   bool isBuyer(String myId) => myId == buyerId;
@@ -419,108 +440,13 @@ class ConversationDetail {
   }
 
   /// Whether [myId] can still accept the terms on the table at [now]: the
-  /// meeting is ahead and the listing is free.
+  /// meeting, if any, is ahead and the listing is free.
   bool canAccept(String myId, DateTime now) {
     final current = deal;
     return !contactClosed &&
         current != null &&
         current.awaitsAcceptanceFrom(buyer: isBuyer(myId)) &&
-        current.meetingAt.isAfter(now) &&
+        (current.meetingAt?.isAfter(now) ?? true) &&
         listingStatus == 'available';
   }
-
-  /// Receipts go to the current deal while it is agreed and committed to the
-  /// listing: reserved for it, or a continuous offer.
-  bool get takesEvidence {
-    final current = deal;
-    return current != null &&
-        current.isAgreed &&
-        (continuous || current.holdsReservation);
-  }
-}
-
-/// A payment receipt shared in a deal (PaymentEvidence). UPC-X verifies
-/// nothing: the details are what the author declared, and the status is the
-/// other participant's answer.
-class PaymentEvidence {
-  const PaymentEvidence({
-    required this.id,
-    required this.dealId,
-    required this.authorId,
-    required this.imageUrl,
-    required this.createdAt,
-    required this.status,
-    this.method,
-    this.amount,
-    this.reference,
-    this.reviewedAt,
-    this.note,
-    this.replacesId,
-    this.replacedBy,
-  });
-
-  factory PaymentEvidence.fromJson(Map<String, dynamic> json) =>
-      PaymentEvidence(
-        id: json['id'] as String,
-        dealId: json['deal_id'] as String? ?? '',
-        authorId: json['author_id'] as String,
-        imageUrl: json['image_url'] as String,
-        createdAt: _instant(json['created_at']),
-        status: json['status'] as String? ?? 'sent',
-        method: json['method'] as String?,
-        amount: (json['amount'] as num?)?.toDouble(),
-        reference: json['reference'] as String?,
-        reviewedAt: json['reviewed_at'] == null
-            ? null
-            : _instant(json['reviewed_at']),
-        note: json['note'] as String?,
-        replacesId: json['replaces_id'] as String?,
-        replacedBy: json['replaced_by'] as String?,
-      );
-
-  final String id;
-  final String dealId;
-  final String authorId;
-  final String imageUrl;
-  final DateTime createdAt;
-
-  /// sent, received or disputed.
-  final String status;
-
-  /// yape, plin or other, when the author declared it.
-  final String? method;
-  final double? amount;
-
-  /// The last 1 to 4 characters of the transfer number.
-  final String? reference;
-  final DateTime? reviewedAt;
-
-  /// What did not match, when the other participant disputed the receipt.
-  final String? note;
-
-  /// The own receipt this one corrects.
-  final String? replacesId;
-
-  /// The newer receipt that corrected this one.
-  final String? replacedBy;
-
-  bool get isSent => status == 'sent';
-  bool get isReceived => status == 'received';
-  bool get isDisputed => status == 'disputed';
-
-  PaymentEvidence replacedWith(String id) => PaymentEvidence(
-    id: this.id,
-    dealId: dealId,
-    authorId: authorId,
-    imageUrl: imageUrl,
-    createdAt: createdAt,
-    status: status,
-    method: method,
-    amount: amount,
-    reference: reference,
-    reviewedAt: reviewedAt,
-    note: note,
-    replacesId: replacesId,
-    replacedBy: id,
-  );
 }

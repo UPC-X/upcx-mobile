@@ -1,3 +1,5 @@
+import 'package:upcx_mobile/features/chats/voice_notes.dart';
+
 import 'dart:async';
 import 'dart:convert';
 
@@ -122,7 +124,9 @@ void main() {
           isButton: true,
           hasEnabledState: true,
           isEnabled: true,
+          isFocusable: true,
           hasTapAction: true,
+          hasFocusAction: true,
         ),
       );
     } finally {
@@ -180,4 +184,80 @@ void main() {
       expect(find.text('Mensaje pendiente'), findsOneWidget);
     },
   );
+
+  testWidgets('an empty composer records a voice note; words turn it into '
+      'send', (tester) async {
+    final recorder = _FakeRecorder();
+    final original = createVoiceRecorder;
+    createVoiceRecorder = () => recorder;
+    addTearDown(() => createVoiceRecorder = original);
+    await _openConversation(tester, (request) async => jsonResponse({}));
+
+    expect(find.byTooltip('Grabar nota de voz'), findsOneWidget);
+    expect(find.byTooltip('Enviar'), findsNothing);
+    await tester.enterText(find.byType(TextField), 'Hola');
+    await tester.pump();
+    expect(find.byTooltip('Grabar nota de voz'), findsNothing);
+    expect(find.byTooltip('Enviar'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField), '');
+    await tester.pump();
+    await tester.tap(find.byTooltip('Grabar nota de voz'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Grabando'), findsOneWidget);
+    expect(find.byType(TextField), findsNothing);
+
+    await tester.tap(find.byTooltip('Descartar nota de voz'));
+    await tester.pump();
+    expect(recorder.cancelled, isTrue);
+    expect(find.byType(TextField), findsOneWidget);
+  });
+
+  testWidgets('a denied microphone says where to allow it', (tester) async {
+    final original = createVoiceRecorder;
+    createVoiceRecorder = () => _FakeRecorder(allowed: false);
+    addTearDown(() => createVoiceRecorder = original);
+    await _openConversation(tester, (request) async => jsonResponse({}));
+
+    await tester.tap(find.byTooltip('Grabar nota de voz'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Permite el micrófono'), findsOneWidget);
+    expect(find.byType(TextField), findsOneWidget);
+  });
+
+  testWidgets('a voice note shows its length and plays on tap', (tester) async {
+    await _openConversation(
+      tester,
+      (request) async => jsonResponse({}),
+      messages: [
+        {
+          ...messageJson('v1', content: ''),
+          'voice_note_id': 'n1',
+          'voice_duration_ms': 4200,
+        },
+      ],
+    );
+    expect(find.text('0:04'), findsOneWidget);
+    expect(find.byTooltip('Reproducir nota de voz'), findsOneWidget);
+  });
+}
+
+class _FakeRecorder implements VoiceRecorder {
+  _FakeRecorder({this.allowed = true});
+
+  final bool allowed;
+  bool cancelled = false;
+
+  @override
+  Future<bool> start() async => allowed;
+
+  @override
+  Future<String?> stop() async => null;
+
+  @override
+  Future<void> cancel() async => cancelled = true;
+
+  @override
+  Future<void> dispose() async {}
 }

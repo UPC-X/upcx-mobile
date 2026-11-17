@@ -253,7 +253,11 @@ class TradeBar extends StatelessWidget {
     return [
       if (!deal.confirmedBy(buyer: buyer))
         primary('Ya se entregó', onDelivered),
-      if (detail.canReschedule) secondary('Reprogramar', onPropose),
+      if (detail.canReschedule)
+        secondary(
+          deal.meetingAt == null ? 'Cambiar trato' : 'Reprogramar',
+          onPropose,
+        ),
     ];
   }
 }

@@ -1,6 +1,7 @@
 import '../../core/l10n/locale_controller.dart';
 
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -19,6 +20,7 @@ import 'chat_widgets.dart';
 import 'conversation_controller.dart';
 import 'deal_rules.dart';
 import 'trade_bar.dart';
+import 'voice_notes.dart';
 
 class ConversationScreen extends StatefulWidget {
   const ConversationScreen({super.key, required this.id});
@@ -159,6 +161,29 @@ class _ConversationScreenState extends State<ConversationScreen>
         _composer.clear();
       }
     });
+  }
+
+  /// Whether the composer is recording a voice note instead of words.
+  bool _recording = false;
+
+  Future<void> _sendVoice(String path, Duration length) async {
+    setState(() => _recording = false);
+    final error = await _controller.sendVoice(path, length);
+    if (!mounted) return;
+    if (_poll != null) _startPolling();
+    if (error == null) {
+      unawaited(File(path).delete().catchError((_) => File(path)));
+      return;
+    }
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: UiText(error),
+        action: SnackBarAction(
+          label: translate('Reintentar'),
+          onPressed: () => unawaited(_sendVoice(path, length)),
+        ),
+      ),
+    );
   }
 
   /// A photo goes straight from the gallery or the camera to the thread.
@@ -400,6 +425,9 @@ class _ConversationScreenState extends State<ConversationScreen>
         final photo = message.hasPhoto && !message.isPending
             ? '${_api.baseUrl}/api/messages/${message.id}/photo'
             : null;
+        final voice = message.hasVoice && !message.isPending
+            ? '${_api.baseUrl}/api/messages/${message.id}/voice'
+            : null;
         return Column(
           children: [
             if (i == 0 ||
@@ -417,6 +445,7 @@ class _ConversationScreenState extends State<ConversationScreen>
                   : other,
               photoUrl: photo,
               photoHeaders: _api.headers,
+              voiceUrl: voice,
               onOpenPhoto: photo == null ? null : () => _openPhoto(photo),
               onReply: message.isPending || detail.contactClosed
                   ? null
@@ -453,13 +482,6 @@ class _ConversationScreenState extends State<ConversationScreen>
               style: TextButton.styleFrom(padding: EdgeInsets.zero),
               onPressed: () => _openSafety(detail),
               child: const UiText('Gestionar el bloqueo'),
-            ),
-          // With the composer gone, its clip is gone too.
-          if (detail.deal != null)
-            TextButton(
-              style: TextButton.styleFrom(padding: EdgeInsets.zero),
-              onPressed: () => _open('/comprobante'),
-              child: const UiText('Ver evidencias de pago'),
             ),
         ],
       ),
@@ -505,73 +527,94 @@ class _ConversationScreenState extends State<ConversationScreen>
               ],
             ),
           ),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            Expanded(
-              child: Material(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(24),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    IconButton(
-                      tooltip: translate('Respuestas rápidas'),
-                      onPressed: _controller.sending ? null : _quickReplies,
-                      icon: const Icon(Icons.bolt_outlined),
-                    ),
-                    Expanded(
-                      child: TextField(
-                        controller: _composer,
-                        minLines: 1,
-                        maxLines: 4,
-                        maxLength: 2000,
-                        textCapitalization: TextCapitalization.sentences,
-                        onChanged: (_) => setState(() {}),
-                        decoration: InputDecoration(
-                          hintText: translate('Mensaje'),
-                          counterText: '',
-                          filled: false,
-                          border: InputBorder.none,
-                          enabledBorder: InputBorder.none,
-                          focusedBorder: InputBorder.none,
-                          contentPadding: const EdgeInsets.symmetric(
-                            vertical: 12,
+        if (_recording)
+          VoiceRecordingBar(
+            onSend: (path, length) => unawaited(_sendVoice(path, length)),
+            onClose: () => setState(() => _recording = false),
+            onDenied: () {
+              setState(() => _recording = false);
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: UiText(
+                    'Permite el micrófono en Ajustes para enviar notas de voz.',
+                  ),
+                ),
+              );
+            },
+          )
+        else
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Expanded(
+                child: Material(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(24),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      IconButton(
+                        tooltip: translate('Respuestas rápidas'),
+                        onPressed: _controller.sending ? null : _quickReplies,
+                        icon: const Icon(Icons.bolt_outlined),
+                      ),
+                      Expanded(
+                        child: TextField(
+                          controller: _composer,
+                          minLines: 1,
+                          maxLines: 4,
+                          maxLength: 2000,
+                          textCapitalization: TextCapitalization.sentences,
+                          onChanged: (_) => setState(() {}),
+                          decoration: InputDecoration(
+                            hintText: translate('Mensaje'),
+                            counterText: '',
+                            filled: false,
+                            border: InputBorder.none,
+                            enabledBorder: InputBorder.none,
+                            focusedBorder: InputBorder.none,
+                            contentPadding: const EdgeInsets.symmetric(
+                              vertical: 12,
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                    // While writing, the field takes the room of the photo
-                    // buttons.
-                    if (_composer.text.isEmpty) ...[
-                      IconButton(
-                        tooltip: translate('Elegir de la galería'),
-                        onPressed: _controller.sending
-                            ? null
-                            : () => _sendPhoto(ImageSource.gallery),
-                        icon: const Icon(Icons.image_outlined),
-                      ),
-                      IconButton(
-                        tooltip: translate('Tomar una foto'),
-                        onPressed: _controller.sending
-                            ? null
-                            : () => _sendPhoto(ImageSource.camera),
-                        icon: const Icon(Icons.photo_camera_outlined),
-                      ),
-                    ] else
-                      const SizedBox(width: 12),
-                  ],
+                      // While writing, the field takes the room of the photo
+                      // buttons.
+                      if (_composer.text.isEmpty) ...[
+                        IconButton(
+                          tooltip: translate('Elegir de la galería'),
+                          onPressed: _controller.sending
+                              ? null
+                              : () => _sendPhoto(ImageSource.gallery),
+                          icon: const Icon(Icons.image_outlined),
+                        ),
+                        IconButton(
+                          tooltip: translate('Tomar una foto'),
+                          onPressed: _controller.sending
+                              ? null
+                              : () => _sendPhoto(ImageSource.camera),
+                          icon: const Icon(Icons.photo_camera_outlined),
+                        ),
+                      ] else
+                        const SizedBox(width: 12),
+                    ],
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(width: 8),
-            _SendButton(
-              enabled: _composer.text.trim().isNotEmpty && !_controller.sending,
-              sending: _controller.sending,
-              onPressed: _send,
-            ),
-          ],
-        ),
+              const SizedBox(width: 8),
+              // Without words the round button records; with them it sends.
+              if (_composer.text.trim().isEmpty && !_controller.sending)
+                _MicButton(onPressed: () => setState(() => _recording = true))
+              else
+                _SendButton(
+                  enabled:
+                      _composer.text.trim().isNotEmpty && !_controller.sending,
+                  sending: _controller.sending,
+                  onPressed: _send,
+                ),
+            ],
+          ),
       ],
     ),
   );
@@ -622,6 +665,35 @@ class _Header extends StatelessWidget {
             icon: const Icon(Icons.person_outline),
           ),
       ],
+    ),
+  );
+}
+
+class _MicButton extends StatelessWidget {
+  const _MicButton({required this.onPressed});
+
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => Tooltip(
+    message: translate('Grabar nota de voz'),
+    excludeFromSemantics: true,
+    child: SizedBox(
+      width: 48,
+      height: 48,
+      child: FilledButton(
+        style: FilledButton.styleFrom(
+          minimumSize: const Size(48, 48),
+          padding: EdgeInsets.zero,
+          shape: const CircleBorder(),
+        ),
+        onPressed: onPressed,
+        child: Icon(
+          Icons.mic_none_rounded,
+          size: 22,
+          semanticLabel: translate('Grabar nota de voz'),
+        ),
+      ),
     ),
   );
 }

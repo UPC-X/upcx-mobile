@@ -121,35 +121,3 @@ Map<String, dynamic> conversationJson({
   'deal_history': history ?? [?deal],
   'reviews': reviews,
 };
-
-/// A PaymentEvidence of the buyer, still waiting for an answer.
-Map<String, dynamic> evidenceJson(
-  String id, {
-  String author = 'buyer-1',
-  String dealId = 'deal-1',
-  String status = 'sent',
-  String? method,
-  num? amount,
-  String? reference,
-  String? note,
-  String? replacesId,
-  String? replacedBy,
-  String createdAt = '2026-10-21T12:00:00Z',
-}) => {
-  'id': id,
-  'conversation_id': 'conv-1',
-  'deal_id': dealId,
-  'author_id': author,
-  'image_id': 'img-$id',
-  'image_url': '/api/payment-evidences/$id/image',
-  'created_at': createdAt,
-  'method': method,
-  'amount': amount,
-  'reference': reference,
-  'status': status,
-  'reviewed_by': status == 'sent' ? null : 'seller-1',
-  'reviewed_at': status == 'sent' ? null : '2026-10-21T13:00:00Z',
-  'note': note,
-  'replaces_id': replacesId,
-  'replaced_by': replacedBy,
-};

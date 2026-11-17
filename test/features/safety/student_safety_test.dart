@@ -372,6 +372,7 @@ void main() {
 
         expect(find.text(_closedByMe), findsOneWidget);
         expect(find.byTooltip('Enviar'), findsNothing);
+        expect(find.byTooltip('Grabar nota de voz'), findsNothing);
 
         await tester.tap(find.text('Gestionar el bloqueo'));
         await tester.pumpAndSettle();
@@ -381,7 +382,8 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.text(_closedByMe), findsNothing);
-        expect(find.byTooltip('Enviar'), findsOneWidget);
+        // An empty composer offers the voice note; words turn it into send.
+        expect(find.byTooltip('Grabar nota de voz'), findsOneWidget);
       },
     );
 

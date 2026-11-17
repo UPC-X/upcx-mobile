@@ -286,9 +286,11 @@ class _ClosureScreenState extends State<ClosureScreen>
           InfoPanel(
             icon: Icons.history,
             title: 'Acuerdo anterior',
-            body:
-                'Estás viendo el acuerdo del encuentro del '
-                '${formatDate(deal.meetingAt)}.',
+            body: switch (deal.meetingAt) {
+              final at? =>
+                'Estás viendo el acuerdo del encuentro del ${formatDate(at)}.',
+              null => 'Estás viendo un acuerdo anterior.',
+            },
             tone: upcxMuted,
             background: upcxSand,
             children: [
@@ -342,7 +344,7 @@ class _ClosureScreenState extends State<ClosureScreen>
                     'dealId': deal.id,
                     'revision': deal.revision,
                   }),
-            child: const UiText('Aceptar encuentro'),
+            child: const UiText('Aceptar trato'),
           ),
         if (!previous && deal.isAgreed && !deal.confirmedBy(buyer: buyer))
           FilledButton(
@@ -409,7 +411,7 @@ class _ClosureScreenState extends State<ClosureScreen>
           const SizedBox(height: 24),
           const _SectionTitle('Acuerdos anteriores'),
           const UiText(
-            'Cada acuerdo cerrado conserva sus pasos, evidencias y reseñas.',
+            'Cada acuerdo cerrado conserva sus pasos y reseñas.',
             style: TextStyle(color: upcxMuted, height: 1.4),
           ),
           const SizedBox(height: 12),
@@ -420,7 +422,6 @@ class _ClosureScreenState extends State<ClosureScreen>
                 deal: past,
                 reviewable: past.isCompleted && !past.reviewedBy(me),
                 onCloseout: () => _open('/cierre?acuerdo=${past.id}'),
-                onEvidences: () => _open('/comprobante?acuerdo=${past.id}'),
               ),
             ),
         ],
@@ -586,19 +587,17 @@ class _StepRow extends StatelessWidget {
   }
 }
 
-/// A closed deal of the thread, with links to its closure and its receipts.
+/// A closed deal of the thread, with a link to its closure.
 class _PastDeal extends StatelessWidget {
   const _PastDeal({
     required this.deal,
     required this.reviewable,
     required this.onCloseout,
-    required this.onEvidences,
   });
 
   final Deal deal;
   final bool reviewable;
   final VoidCallback onCloseout;
-  final VoidCallback onEvidences;
 
   @override
   Widget build(BuildContext context) {
@@ -633,10 +632,6 @@ class _PastDeal extends StatelessWidget {
                 child: UiText(
                   reviewable ? 'Reseñar esta entrega' : 'Ver entrega y reseñas',
                 ),
-              ),
-              TextButton(
-                onPressed: onEvidences,
-                child: const UiText('Ver evidencias'),
               ),
             ],
           ),

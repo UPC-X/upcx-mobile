@@ -13,7 +13,6 @@ import '../../features/catalog/catalog_screen.dart';
 import '../../features/chats/closure_screen.dart';
 import '../../features/chats/conversation_screen.dart';
 import '../../features/chats/deal_screen.dart';
-import '../../features/chats/evidence_screen.dart';
 import '../../features/chats/inbox_controller.dart';
 import '../../features/chats/inbox_screen.dart';
 import '../../features/listing/listing_detail_screen.dart';
@@ -165,12 +164,15 @@ GoRouter buildRouter(SessionController session) => GoRouter(
             dealId: state.uri.queryParameters['acuerdo'],
           ),
         ),
+        // Receipts now travel as photos in the chat; old links open the deal.
         GoRoute(
           path: 'comprobante',
-          builder: (context, state) => EvidenceScreen(
-            conversationId: state.pathParameters['id']!,
-            dealId: state.uri.queryParameters['acuerdo'],
-          ),
+          redirect: (context, state) => Uri(
+            path: '/chats/${state.pathParameters['id']}/cierre',
+            queryParameters: state.uri.queryParameters.isEmpty
+                ? null
+                : state.uri.queryParameters,
+          ).toString(),
         ),
       ],
     ),
