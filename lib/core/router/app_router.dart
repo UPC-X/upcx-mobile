@@ -294,7 +294,9 @@ class _MainShellState extends State<_MainShell> with WidgetsBindingObserver {
     return Scaffold(
       body: ChangeNotifierProvider<TabActivity>.value(
         value: _tabs,
-        child: shell,
+        // Keep the scrolling viewport below the status bar, not just its first
+        // sliver: otherwise its safe padding scrolls away with the heading.
+        child: SafeArea(bottom: false, child: shell),
       ),
       bottomNavigationBar: Column(
         mainAxisSize: MainAxisSize.min,
