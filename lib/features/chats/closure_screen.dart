@@ -286,10 +286,12 @@ class _ClosureScreenState extends State<ClosureScreen>
           InfoPanel(
             icon: Icons.history,
             title: 'Acuerdo anterior',
-            body: switch (deal.meetingAt) {
-              final at? =>
+            body: switch ((deal.meetingAt, deal.date)) {
+              (final at?, _) =>
                 'Estás viendo el acuerdo del encuentro del ${formatDate(at)}.',
-              null => 'Estás viendo un acuerdo anterior.',
+              (null, final at?) =>
+                'Estás viendo el acuerdo del ${formatDate(at)}.',
+              _ => 'Estás viendo un acuerdo anterior.',
             },
             tone: upcxMuted,
             background: upcxSand,
@@ -616,7 +618,7 @@ class _PastDeal extends StatelessWidget {
             style: const TextStyle(fontWeight: FontWeight.w800),
           ),
           const SizedBox(height: 4),
-          Text(dealSummary(deal), style: const TextStyle(height: 1.4)),
+          Text(dealHistorySummary(deal), style: const TextStyle(height: 1.4)),
           if (reason != null && reason.isNotEmpty)
             UiText(
               'Motivo: $reason',
