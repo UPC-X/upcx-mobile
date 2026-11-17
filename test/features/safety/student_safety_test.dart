@@ -397,7 +397,7 @@ void main() {
       expect(find.text('Gestionar el bloqueo'), findsNothing);
       expect(find.textContaining('Bloqueaste'), findsNothing);
       expect(find.byTooltip('Enviar'), findsNothing);
-      expect(find.text('Acordar encuentro'), findsNothing);
+      expect(find.text('Cerrar trato'), findsNothing);
     });
 
     testWidgets('a closed contact stops agreeing but leaves the closure open', (

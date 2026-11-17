@@ -47,14 +47,16 @@ UPCX_TEST_HANDOFF=/ruta/privada.json dart run tool/api_smoke.dart
 
 ## Coordinación y cierre
 
-Funciona con el contrato 0.9.0 de `upcx-api` y aprovecha lo que agrega 0.10.0, que es el que corre en producción y staging. La API decide las reglas; la app las muestra y envía lo que cada paso necesita.
+Fotos y respuestas del chat necesitan el contrato 0.11.0 de `upcx-api`. La API decide las reglas; la app las muestra y envía lo que cada paso necesita. Contra una API anterior, el texto sigue disponible, pero no el envío de fotos.
+
+El trato aparece en una barra bajo el nombre de la conversación. «Cerrar trato» abre un formulario con el precio del aviso, una sugerencia de lugar de su sede y mañana al mediodía; se pueden editar antes de enviar. Aceptar, confirmar la entrega y calificar se hacen desde el chat. «Detalle del trato» conserva cancelación, inasistencia y acuerdos anteriores. El compositor ofrece respuestas rápidas, texto, galería y cámara; mantener un mensaje abre «Responder» y, si es recibido, «Reportar». Las fotos son privadas para los dos participantes. Los audios siguen pendientes.
 
 - A lo sumo un acuerdo abierto por conversación. Tras una cancelación (motivo opcional, hasta 300 caracteres) o una inasistencia se puede proponer otro en el mismo chat, hasta tres no concretados. El precio puede ser 0.
 - Cada paso envía el `dealId` que muestra la pantalla, y aceptar envía también su `revision`. Si la pantalla quedó desactualizada, la API responde 409 con un `code` y la app vuelve a leer el hilo.
 - La inasistencia se declara desde 15 minutos después del encuentro y sin confirmaciones de entrega.
-- Si nadie confirma la entrega en los siete días posteriores al encuentro, la API cancela el acuerdo. La app atribuye el paso `expired` a UPC-X y explica el cierre en el chat y en «Gestionar cierre».
+- Si nadie confirma la entrega en los siete días posteriores al encuentro, la API cancela el acuerdo. La app atribuye el paso `expired` a UPC-X y explica el cierre en el detalle del trato.
 - Una oferta continua no reserva el aviso ni se marca como vendida: tras completar una compra, el mismo comprador puede coordinar otra.
-- «Gestionar cierre» muestra los pasos del acuerdo y los acuerdos anteriores. `?acuerdo=<id>` en `/chats/:id/cierre` o `/chats/:id/comprobante` abre un acuerdo anterior para reseñarlo o leer sus comprobantes.
+- «Detalle del trato» muestra los pasos del acuerdo y los acuerdos anteriores. `?acuerdo=<id>` en `/chats/:id/cierre` o `/chats/:id/comprobante` abre un acuerdo anterior para reseñarlo o leer sus comprobantes.
 - Comprobantes: imagen con vista previa y medio, importe y referencia (1 a 4 caracteres) opcionales. La contraparte confirma la recepción o reporta una discrepancia con nota opcional; el autor la corrige con un comprobante nuevo. UPC-X no verifica pagos.
 - Reseñas: una por participante y acuerdo completado, de 1 a 5 estrellas y comentario opcional de hasta 1000 caracteres.
 
@@ -86,9 +88,11 @@ En el detalle de un aviso ajeno, «Reportar aviso» envía el motivo y un detall
 
 ## Perfil, reputación e historial
 
-Perfil permite corregir el nombre y editar campus, carrera, ciclo y número de cobro. Un número nuevo o cambiado tiene exactamente nueve dígitos; un valor legado puede conservarse, pero no compartirse hasta corregirlo. «Compartir número de cobro» es una acción explícita del vendedor dentro de un chat: envía un mensaje normal, con el mismo `clientId` al reintentar. El teléfono permanece privado en el perfil y nunca se añade al catálogo ni al perfil público.
+Perfil permite corregir el nombre y editar campus, carrera, ciclo y número de cobro. Un número nuevo o cambiado tiene exactamente nueve dígitos. El teléfono permanece privado en el perfil y nunca se añade al catálogo ni al perfil público. Se retiró el botón para compartirlo: un número escrito voluntariamente en el chat lleva una nota sobre las funciones que quedan dentro de UPC-X, sin impedir el envío.
 
 «Mi reputación» muestra el total exacto de operaciones completadas como comprador o vendedor, promedio, valoraciones positivas (4 o 5 estrellas), desglose y reseñas paginadas. El servidor cuenta la última reseña por autor para el promedio y su desglose. Historial separa Compras y Ventas y abre el acuerdo original. «Mis consultas» permite seguir los tickets propios con paginación y estados del servidor.
+
+Las tarjetas del catálogo y el detalle muestran estrellas cuando hay reseñas y ventas cuando hay tratos completados como vendedor. Los campos `seller_rating`, `seller_review_count` y `seller_sales_count` ausentes se leen como cero para conservar compatibilidad, sin pintar una calificación ficticia.
 
 ## Español e inglés
 

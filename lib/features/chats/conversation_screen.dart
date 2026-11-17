@@ -182,7 +182,8 @@ class _ConversationScreenState extends State<ConversationScreen>
       showDragHandle: true,
       backgroundColor: Colors.white,
       builder: (sheet) => SafeArea(
-        child: Padding(
+        child: Container(
+          width: double.infinity,
           padding: const EdgeInsets.fromLTRB(upcxGutter, 0, upcxGutter, 16),
           child: Wrap(
             spacing: 8,

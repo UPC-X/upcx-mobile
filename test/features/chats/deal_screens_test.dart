@@ -432,7 +432,7 @@ void main() {
       },
     );
 
-    expect(find.text('Propón otro encuentro'), findsOneWidget);
+    expect(find.text('Nuevo trato'), findsOneWidget);
     expect(find.textContaining('Quedan 2 intentos'), findsOneWidget);
     expect(find.widgetWithText(TextField, 'Biblioteca'), findsOneWidget);
     await tester.tap(find.text('Enviar propuesta'));
@@ -462,7 +462,7 @@ void main() {
       ),
     );
 
-    expect(find.text('Editar propuesta'), findsOneWidget);
+    expect(find.text('Cambiar propuesta'), findsOneWidget);
     await tester.enterText(find.widgetWithText(TextField, '40.00'), '35,5');
     await tester.tap(find.text('Enviar cambios'));
     await tester.pumpAndSettle();
@@ -492,13 +492,20 @@ void main() {
       },
     );
 
-    expect(find.text('Acordar encuentro'), findsOneWidget);
-    await tester.tap(find.widgetWithText(ActionChip, 'Biblioteca'));
-    await tester.pump();
+    expect(find.text('Cerrar trato'), findsOneWidget);
+    // The first campus suggestion and the listing price are ready without typing.
+    expect(find.widgetWithText(TextField, 'Biblioteca'), findsOneWidget);
+    expect(
+      tester
+          .widget<ChoiceChip>(find.widgetWithText(ChoiceChip, 'Biblioteca'))
+          .selected,
+      isTrue,
+    );
     await tester.tap(find.text('Enviar propuesta'));
     await tester.pumpAndSettle();
 
     expect(sent.single.first, 'POST /api/conversations/conv-1/deal');
+    expect(sent.single.last, containsPair('meetingPoint', 'Biblioteca'));
     expect(find.text('Aviso no disponible'), findsOneWidget);
     expect(find.text('Acuerdo cancelado'), findsNothing);
     expect(find.text('Enviar propuesta'), findsNothing);

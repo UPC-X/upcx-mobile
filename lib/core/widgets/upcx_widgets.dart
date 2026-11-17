@@ -296,6 +296,28 @@ class ListingCard extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(color: upcxMuted, fontSize: 12),
                   ),
+                  if (listing.sellerReviewCount > 0 ||
+                      listing.sellerSalesCount > 0)
+                    Wrap(
+                      spacing: 8,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        if (listing.sellerReviewCount > 0)
+                          SellerRating(rating: listing.sellerRating),
+                        if (listing.sellerSalesCount > 0)
+                          UiText(
+                            countLabel(
+                              listing.sellerSalesCount,
+                              'venta',
+                              'ventas',
+                            ),
+                            style: const TextStyle(
+                              color: upcxMuted,
+                              fontSize: 12,
+                            ),
+                          ),
+                      ],
+                    ),
                 ],
               ),
             ),
@@ -332,6 +354,35 @@ class CampusStamp extends StatelessWidget {
           fontWeight: FontWeight.w700,
         ),
       ),
+    ),
+  );
+}
+
+/// The seller's average next to the name: earned only by trades closed here.
+class SellerRating extends StatelessWidget {
+  const SellerRating({super.key, required this.rating});
+
+  final double rating;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label: translate('{rating} de 5')
+        .replaceFirst('{rating}', rating.toStringAsFixed(1)),
+    excludeSemantics: true,
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const Icon(Icons.star_rounded, size: 14, color: upcxAmber),
+        const SizedBox(width: 2),
+        Text(
+          rating.toStringAsFixed(1),
+          style: const TextStyle(
+            color: upcxInk,
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ],
     ),
   );
 }
