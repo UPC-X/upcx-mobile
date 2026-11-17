@@ -134,15 +134,6 @@ void main() {
     );
   });
 
-  test('receipts go to an agreed deal holding the reservation, or to a '
-      'continuous offer', () {
-    expect(_thread(deal: dealJson()).takesEvidence, isTrue);
-    final unreserved = dealJson(holdsReservation: false);
-    expect(_thread(deal: unreserved).takesEvidence, isFalse);
-    expect(_thread(deal: unreserved, continuous: true).takesEvidence, isTrue);
-    expect(_thread(deal: dealJson(status: 'completed')).takesEvidence, isFalse);
-  });
-
   test('a no-show is reported from 15 minutes after an agreed meeting '
       'nobody confirmed', () {
     final deal = Deal.fromJson(
@@ -203,30 +194,6 @@ void main() {
     expect(summary.lastMessage, 'Hola, ¿sigue disponible?');
     expect(summary.counterpartName('buyer-1'), 'Diego Mendoza');
     expect(summary.counterpartName('seller-1'), 'Camila Rojas');
-  });
-
-  test('a receipt keeps its image path, declared details and answer', () {
-    final evidence = PaymentEvidence.fromJson(
-      evidenceJson(
-        'e1',
-        status: 'disputed',
-        method: 'yape',
-        amount: 22.5,
-        reference: '7788',
-        note: 'Falta S/ 2',
-        replacedBy: 'e2',
-      ),
-    );
-
-    expect(evidence.imageUrl, '/api/payment-evidences/e1/image');
-    expect(evidence.authorId, 'buyer-1');
-    expect(evidence.dealId, 'deal-1');
-    expect(evidence.isDisputed, isTrue);
-    expect(evidence.amount, 22.5);
-    expect(evidence.note, 'Falta S/ 2');
-    expect(evidence.replacedBy, 'e2');
-    expect(evidence.replacedWith('e3').replacedBy, 'e3');
-    expect(PaymentEvidence.fromJson(evidenceJson('e4')).isSent, isTrue);
   });
 
   test('a closed contact stops every step of agreeing and keeps the flag', () {

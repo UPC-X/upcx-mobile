@@ -60,18 +60,12 @@ Future<void> main() async {
     final threads = await client.call('/conversations') as List;
     ConversationDetail? completed;
     for (final t in threads) {
-      // Every thread and its receipts must parse with the models of the app.
+      // Every thread must parse with the models of the app.
       final detail = ConversationDetail.fromJson(
         Map<String, dynamic>.from(
           await client.call('/conversations/${t['id']}') as Map,
         ),
       );
-      final receipts = await client.call(
-        '/conversations/${detail.id}/payment-evidences',
-      ) as List;
-      for (final receipt in receipts) {
-        PaymentEvidence.fromJson(Map<String, dynamic>.from(receipt as Map));
-      }
       if (completed == null && (detail.deal?.isCompleted ?? false)) {
         completed = detail;
       }

@@ -1,6 +1,5 @@
-import 'dart:async';
-import 'dart:convert';
 import 'dart:io';
+import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -12,43 +11,6 @@ import '../../support/chat_fixtures.dart';
 import '../../support/fixtures.dart';
 
 void main() {
-  test(
-    'an older evidence refresh cannot overwrite a new counterparty answer',
-    () async {
-      final oldResponse = Completer<http.Response>();
-      var evidenceReads = 0;
-      final controller = ConversationController(
-        api: UpcxApi(
-          client: MockClient((request) async {
-            if (request.method == 'POST') {
-              return jsonResponse(evidenceJson('e1', status: 'received'));
-            }
-            if (request.url.path.endsWith('/payment-evidences')) {
-              evidenceReads++;
-              if (evidenceReads == 2) return oldResponse.future;
-              return jsonResponse([evidenceJson('e1')]);
-            }
-            return jsonResponse(conversationJson(deal: dealJson()));
-          }),
-        ),
-        conversationId: 'conv-1',
-        myId: 'seller-1',
-      );
-      await controller.load();
-      await controller.loadEvidences();
-      final pending = controller.loadEvidences();
-      await Future<void>.delayed(Duration.zero);
-      await controller.answerEvidence(
-        controller.evidences.single,
-        received: true,
-      );
-      oldResponse.complete(jsonResponse([evidenceJson('e1')]));
-      await pending;
-      expect(controller.evidences.single.isReceived, isTrue);
-      controller.dispose();
-    },
-  );
-
   test('the thread is marked read once per incoming message', () async {
     final calls = <String>[];
     final controller = ConversationController(
@@ -345,133 +307,6 @@ void main() {
     expect(reads, 1);
   });
 
-  test('a receipt goes with its deal, the declared details and the receipt '
-      'it corrects', () async {
-    final folder = await Directory.systemTemp.createTemp('upcx-test');
-    addTearDown(() => folder.delete(recursive: true));
-    final image = File('${folder.path}/pago.png')
-      ..writeAsStringSync('imagen ficticia');
-    late String body;
-    final controller = ConversationController(
-      api: UpcxApi(
-        baseUrl: 'http://api.test',
-        client: MockClient((request) async {
-          final receipts = request.url.path.endsWith('/payment-evidences');
-          if (receipts && request.method == 'POST') {
-            body = request.body;
-            return jsonResponse(
-              evidenceJson('e2', method: 'yape', replacesId: 'e1'),
-            );
-          }
-          if (receipts) {
-            return jsonResponse([evidenceJson('e1', status: 'disputed')]);
-          }
-          return jsonResponse(conversationJson(deal: dealJson()));
-        }),
-      ),
-      conversationId: 'conv-1',
-      myId: 'buyer-1',
-    );
-    await controller.load();
-    await controller.loadEvidences();
-
-    final error = await controller.attachEvidence(
-      image.path,
-      fields: {'method': 'yape', 'replacesId': 'e1'},
-    );
-
-    expect(error, isNull);
-    expect(body, contains('name="dealId"\r\n\r\ndeal-1\r\n'));
-    expect(body, contains('name="method"\r\n\r\nyape\r\n'));
-    expect(body, contains('name="replacesId"\r\n\r\ne1\r\n'));
-    expect(controller.evidences.map((receipt) => receipt.id), ['e2', 'e1']);
-    expect(controller.evidences.last.replacedBy, 'e2');
-  });
-
-  test('the other participant disputes a receipt with a note', () async {
-    late String path;
-    late Map<String, dynamic> sent;
-    final controller = ConversationController(
-      api: UpcxApi(
-        baseUrl: 'http://api.test',
-        client: MockClient((request) async {
-          if (request.method == 'POST') {
-            path = request.url.path;
-            sent = jsonDecode(request.body) as Map<String, dynamic>;
-            return jsonResponse(
-              evidenceJson('e1', status: 'disputed', note: 'Falta S/ 2'),
-            );
-          }
-          if (request.url.path.endsWith('/payment-evidences')) {
-            return jsonResponse([evidenceJson('e1')]);
-          }
-          return jsonResponse(conversationJson(deal: dealJson()));
-        }),
-      ),
-      conversationId: 'conv-1',
-      myId: 'seller-1',
-    );
-    await controller.load();
-    await controller.loadEvidences();
-
-    final error = await controller.answerEvidence(
-      controller.evidences.single,
-      received: false,
-      note: '  Falta S/ 2 ',
-    );
-
-    expect(error, isNull);
-    expect(path, '/api/payment-evidences/e1/disputed');
-    expect(sent, {'note': 'Falta S/ 2'});
-    expect(controller.evidences.single.isDisputed, isTrue);
-  });
-
-  test(
-    'an answer that arrives late reloads the receipts, newest first',
-    () async {
-      var answered = false;
-      final controller = ConversationController(
-        api: UpcxApi(
-          baseUrl: 'http://api.test',
-          client: MockClient((request) async {
-            if (request.method == 'POST') {
-              answered = true;
-              return jsonResponse({
-                'message': 'La evidencia ya fue respondida.',
-                'code': 'evidence.already_reviewed',
-              }, 409);
-            }
-            if (request.url.path.endsWith('/payment-evidences')) {
-              return jsonResponse([
-                evidenceJson('e1', createdAt: '2026-10-21T12:00:00Z'),
-                evidenceJson(
-                  'e2',
-                  status: answered ? 'received' : 'sent',
-                  createdAt: '2026-10-21T12:30:00Z',
-                ),
-              ]);
-            }
-            if (request.url.path.endsWith('/messages')) return jsonResponse([]);
-            return jsonResponse(conversationJson(deal: dealJson()));
-          }),
-        ),
-        conversationId: 'conv-1',
-        myId: 'seller-1',
-      );
-      await controller.load();
-      await controller.loadEvidences();
-      expect(controller.evidences.map((receipt) => receipt.id), ['e2', 'e1']);
-
-      final error = await controller.answerEvidence(
-        controller.evidences.first,
-        received: true,
-      );
-
-      expect(error, 'La evidencia ya fue respondida.');
-      expect(controller.evidences.first.isReceived, isTrue);
-    },
-  );
-
   test(
     'refresh preserves the thread and drains only messages after its cursor',
     () async {
@@ -578,4 +413,61 @@ void main() {
       expect(controller.detail, same(shown));
     });
   });
+
+  test(
+    'a voice note goes with its length and keeps its key when retried',
+    () async {
+      final folder = await Directory.systemTemp.createTemp('upcx-voice-test');
+      addTearDown(() => folder.delete(recursive: true));
+      final file = File('${folder.path}/nota.m4a')
+        ..writeAsBytesSync(List.filled(64, 0));
+      final bodies = <String>[];
+      var refuse = true;
+      final controller = ConversationController(
+        api: UpcxApi(
+          baseUrl: 'http://api.test',
+          client: MockClient((request) async {
+            if (request.url.path.endsWith('/voice-notes')) {
+              bodies.add(latin1.decode(request.bodyBytes));
+              if (refuse) {
+                refuse = false;
+                return jsonResponse({
+                  'message': 'Inténtalo otra vez.',
+                  'code': 'request.invalid_fields',
+                }, 400);
+              }
+              return jsonResponse({
+                ...messageJson('v1', sender: 'buyer-1', content: ''),
+                'voice_note_id': 'n1',
+                'voice_duration_ms': 4200,
+              });
+            }
+            if (request.method == 'POST') {
+              return jsonResponse({'message': 'Leído'});
+            }
+            if (request.url.path.endsWith('/messages')) return jsonResponse([]);
+            return jsonResponse(conversationJson());
+          }),
+        ),
+        conversationId: 'conv-1',
+        myId: 'buyer-1',
+      );
+      await controller.load();
+
+      const length = Duration(milliseconds: 4200);
+      expect(await controller.sendVoice(file.path, length), isNotNull);
+      expect(await controller.sendVoice(file.path, length), isNull);
+
+      final keys = {
+        for (final body in bodies)
+          RegExp(r'name="clientId"\r\n\r\n([^\r]+)').firstMatch(body)!.group(1),
+      };
+      expect(keys, hasLength(1), reason: 'a retry is the same message');
+      expect(bodies.last, contains('name="durationMs"\r\n\r\n4200'));
+      final sent = controller.detail!.messages.last;
+      expect(sent.hasVoice, isTrue);
+      expect(sent.voiceDuration, length);
+      controller.dispose();
+    },
+  );
 }

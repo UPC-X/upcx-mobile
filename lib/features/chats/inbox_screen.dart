@@ -169,7 +169,9 @@ class _ConversationRow extends StatelessWidget {
     final name = item.counterpartName(myId);
     final isSeller = !item.isBuyer(myId);
     final words = item.lastMessage ?? '';
-    final preview = item.lastMessageHasPhoto
+    final preview = item.lastMessageHasVoice
+        ? translate('Nota de voz')
+        : item.lastMessageHasPhoto
         ? (words.isEmpty ? translate('Foto') : '${translate('Foto')} · $words')
         : item.lastMessage ?? translate('Aún no hay mensajes');
     return InkWell(

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../core/format.dart';
 import '../../core/models/chat_models.dart';
 import '../../core/theme/upcx_theme.dart';
+import 'voice_notes.dart';
 import '../../core/widgets/upcx_widgets.dart';
 
 /// "Hoy", "Ayer" or the date; used as the day separator of a thread.
@@ -21,10 +22,14 @@ String dayTitle(DateTime value, {DateTime? now}) {
   return formatShortDate(local, now: reference);
 }
 
-/// "Biblioteca · 18 oct, 14:30 · S/ 40.00"
-String dealSummary(Deal deal) =>
-    '${deal.meetingPoint} · ${formatShortDate(deal.meetingAt)}, '
-    '${formatClock(deal.meetingAt)} · ${formatPrice(deal.price)}';
+/// "Biblioteca · 18 oct, 14:30 · S/ 40.00", or only what the deal names: a
+/// trade closed on its price alone reads "S/ 40.00".
+String dealSummary(Deal deal) => [
+  ?deal.meetingPoint,
+  if (deal.meetingAt case final at?)
+    '${formatShortDate(at)}, ${formatClock(at)}',
+  formatPrice(deal.price),
+].join(' · ');
 
 class DayDivider extends StatelessWidget {
   const DayDivider({super.key, required this.label});
@@ -59,6 +64,7 @@ class MessageBubble extends StatelessWidget {
     this.photoUrl,
     this.photoHeaders,
     this.onOpenPhoto,
+    this.voiceUrl,
   });
 
   final ChatMessage message;
@@ -78,6 +84,9 @@ class MessageBubble extends StatelessWidget {
   final String? photoUrl;
   final Map<String, String>? photoHeaders;
   final VoidCallback? onOpenPhoto;
+
+  /// Where the private audio of a voice note is read, with [photoHeaders].
+  final String? voiceUrl;
 
   @override
   Widget build(BuildContext context) {
@@ -115,6 +124,14 @@ class MessageBubble extends StatelessWidget {
                   message: quoted,
                   onDark: mine,
                 ),
+              ),
+            if (message.hasVoice)
+              VoiceNotePlayer(
+                messageId: message.id,
+                url: voiceUrl,
+                headers: photoHeaders ?? const {},
+                length: message.voiceDuration,
+                onDark: mine,
               ),
             if (photoUrl != null)
               Padding(
@@ -251,6 +268,8 @@ class QuotedMessage extends StatelessWidget {
         ? translate('Mensaje anterior')
         : quoted.content.isNotEmpty
         ? quoted.content
+        : quoted.hasVoice
+        ? translate('Nota de voz')
         : translate('Foto');
     return Container(
       padding: const EdgeInsets.fromLTRB(8, 4, 8, 4),

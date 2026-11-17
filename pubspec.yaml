@@ -42,6 +42,8 @@ dependencies:
   cached_network_image: ^4.0.6
   path_provider: ^2.1.6
   crypto: ^3.0.8
+  record: ^7.2.0
+  just_audio: ^0.10.6
 
 dev_dependencies:
   integration_test:

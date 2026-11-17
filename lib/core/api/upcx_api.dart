@@ -528,8 +528,7 @@ class UpcxApi {
     String? thumbnailPath,
   }) async {
     // Private images travel whole but reduced; only listings add a thumbnail.
-    final private =
-        path.endsWith('/payment-evidences') || path.endsWith('/photos');
+    final private = path.endsWith('/photos');
     if (prepareUpload == null || !private) {
       return _uploadFile(
         path,

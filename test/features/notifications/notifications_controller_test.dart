@@ -166,7 +166,7 @@ void main() {
         expect(
           ActivityNotification.fromJson(notificationJson('n1', kind: kind))
               .destination,
-          '/chats/conv-1/comprobante?acuerdo=deal-old',
+          '/chats/conv-1/cierre?acuerdo=deal-old',
         );
       }
       final expiry = ActivityNotification.fromJson(

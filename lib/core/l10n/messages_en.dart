@@ -813,4 +813,30 @@ const Map<String, String> englishMessages = {
   'Inasistencias declaradas por sus contrapartes: {count}':
       'No-shows declared by their counterparts: {count}',
   'Cerramos tu sesión. Si quieres volver, puedes registrarte otra vez con tu correo.': 'We signed you out. If you want to come back, you can register again with your email.',
+  'Nota de voz': 'Voice note',
+  'Grabar nota de voz': 'Record a voice note',
+  'Grabando': 'Recording',
+  'Preparando el micrófono': 'Getting the microphone ready',
+  'Descartar nota de voz': 'Discard voice note',
+  'Enviar nota de voz': 'Send voice note',
+  'Reproducir nota de voz': 'Play voice note',
+  'Pausar nota de voz': 'Pause voice note',
+  'No se pudo reproducir la nota de voz.':
+      'The voice note could not be played.',
+  'Mantén la grabación al menos un segundo.':
+      'Keep recording for at least a second.',
+  'Permite el micrófono en Ajustes para enviar notas de voz.':
+      'Allow the microphone in Settings to send voice notes.',
+  'Fijar lugar y hora': 'Set place and time',
+  'Si no llega, podrás reportarlo.':
+      'If they don\'t show up, you can report it.',
+  'Lo coordinan en el chat.': 'You settle it in the chat.',
+  'La otra persona tendrá que aceptar los cambios otra vez.':
+      'The other person will have to accept the changes again.',
+  'Estás viendo un acuerdo anterior.': 'You are viewing an earlier deal.',
+  'Aquí verás novedades de tus tratos y reseñas. Los mensajes están en Chats.': 'Here you will see news about your deals and reviews. Messages are in Chats.',
+  'Cada acuerdo cerrado conserva sus pasos y reseñas.':
+      'Every closed deal keeps its steps and reviews.',
+  'Cambiar trato': 'Change deal',
+  'Aceptar trato': 'Accept deal',
 };

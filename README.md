@@ -47,22 +47,24 @@ UPCX_TEST_HANDOFF=/ruta/privada.json dart run tool/api_smoke.dart
 
 ## Coordinación y cierre
 
-Fotos y respuestas del chat necesitan el contrato 0.11.0 de `upcx-api`. La API decide las reglas; la app las muestra y envía lo que cada paso necesita. Contra una API anterior, el texto sigue disponible, pero no el envío de fotos.
+Fotos, respuestas y notas de voz del chat, y el trato sin lugar ni hora, necesitan el contrato 0.12.0 de `upcx-api`. La API decide las reglas; la app las muestra y envía lo que cada paso necesita. Contra una API anterior, el texto sigue disponible, pero no el envío de fotos ni de audios.
 
-El trato aparece en una barra bajo el nombre de la conversación. «Cerrar trato» abre un formulario con el precio del aviso, una sugerencia de lugar de su sede y mañana al mediodía; se pueden editar antes de enviar. Aceptar, confirmar la entrega y calificar se hacen desde el chat. «Detalle del trato» conserva cancelación, inasistencia y acuerdos anteriores. El compositor ofrece respuestas rápidas, texto, galería y cámara; mantener un mensaje abre «Responder» y, si es recibido, «Reportar». Las fotos son privadas para los dos participantes. Los audios siguen pendientes.
+El trato aparece en una barra bajo el nombre de la conversación. «Cerrar trato» acuerda el precio, que parte del precio del aviso. Lugar y hora son opcionales: «Fijar lugar y hora» propone un lugar de la sede y mañana al mediodía, y solo un trato con hora admite reportar inasistencia. Aceptar, confirmar la entrega y calificar se hacen desde el chat. «Detalle del trato» conserva cancelación, inasistencia y acuerdos anteriores.
+
+El compositor ofrece respuestas rápidas, texto, galería, cámara y notas de voz. Sin texto, el botón redondo graba hasta dos minutos; al escribir, envía. Mantener un mensaje abre «Responder» y, si es recibido, «Reportar». Fotos y audios son privados para los dos participantes, y el comprobante de pago se manda como foto en el chat.
 
 - A lo sumo un acuerdo abierto por conversación. Tras una cancelación (motivo opcional, hasta 300 caracteres) o una inasistencia se puede proponer otro en el mismo chat, hasta tres no concretados. El precio puede ser 0.
 - Cada paso envía el `dealId` que muestra la pantalla, y aceptar envía también su `revision`. Si la pantalla quedó desactualizada, la API responde 409 con un `code` y la app vuelve a leer el hilo.
-- La inasistencia se declara desde 15 minutos después del encuentro y sin confirmaciones de entrega.
-- Si nadie confirma la entrega en los siete días posteriores al encuentro, la API cancela el acuerdo. La app atribuye el paso `expired` a UPC-X y explica el cierre en el detalle del trato.
+- Si el trato fijó hora, la inasistencia se declara desde 15 minutos después del encuentro y sin confirmaciones de entrega.
+- Si nadie confirma la entrega en los siete días posteriores al encuentro, o al acuerdo cuando no hubo hora, la API cancela el acuerdo. La app atribuye el paso `expired` a UPC-X y explica el cierre en el detalle del trato.
 - Una oferta continua no reserva el aviso ni se marca como vendida: tras completar una compra, el mismo comprador puede coordinar otra.
-- «Detalle del trato» muestra los pasos del acuerdo y los acuerdos anteriores. `?acuerdo=<id>` en `/chats/:id/cierre` o `/chats/:id/comprobante` abre un acuerdo anterior para reseñarlo o leer sus comprobantes.
-- Comprobantes: imagen con vista previa y medio, importe y referencia (1 a 4 caracteres) opcionales. La contraparte confirma la recepción o reporta una discrepancia con nota opcional; el autor la corrige con un comprobante nuevo. UPC-X no verifica pagos.
+- «Detalle del trato» muestra los pasos del acuerdo y los acuerdos anteriores. `?acuerdo=<id>` en `/chats/:id/cierre` abre un acuerdo anterior para reseñarlo; los enlaces antiguos a `/chats/:id/comprobante` llevan ahí.
+- La app ya no tiene pantalla de comprobantes. Los que se enviaron antes siguen guardados en la API. UPC-X no verifica pagos.
 - Reseñas: una por participante y acuerdo completado, de 1 a 5 estrellas y comentario opcional de hasta 1000 caracteres.
 
 ## Notificaciones y contadores
 
-La campana de Inicio y Perfil abre las notificaciones de encuentros, comprobantes y reseñas. Se pueden filtrar sin leer, marcar una o todas y abrir el acuerdo original, aunque sea anterior. Los mensajes permanecen en Chats y no generan otra notificación.
+La campana de Inicio y Perfil abre las notificaciones de tratos y reseñas. Se pueden filtrar sin leer, marcar una o todas y abrir el acuerdo original, aunque sea anterior. Los mensajes permanecen en Chats y no generan otra notificación.
 
 Las insignias usan `/me/summary`, con conteos exactos independientes de las páginas visibles. El resumen se actualiza cada 30 segundos mientras la app está en primer plano y al leer mensajes o notificaciones. Un chat abierto consulta cada 5 segundos solo mensajes posteriores al último recibido y las condiciones sin volver a bajar los mensajes. Cada envío lleva un `clientId` que se conserva al reintentar una respuesta perdida.
 
