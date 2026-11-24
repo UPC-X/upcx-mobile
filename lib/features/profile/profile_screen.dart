@@ -59,6 +59,11 @@ class ProfileScreen extends StatelessWidget {
                 label: 'Personas bloqueadas',
                 route: '/perfil/bloqueos',
               ),
+              _Row(
+                icon: Icons.insights_outlined,
+                label: 'Mejorar UPC-X con tu uso',
+                route: '/perfil/medicion',
+              ),
             ],
           ),
           const SizedBox(height: 12),

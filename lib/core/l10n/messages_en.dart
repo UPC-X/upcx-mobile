@@ -794,6 +794,19 @@ const Map<String, String> englishMessages = {
   'Hola': 'Hi',
   'Hola, {name}': 'Hi, {name}',
   'Contactar a {name}': 'Contact {name}',
+  'Escribir a {name} en UPC-X': 'Message {name} in UPC-X',
+  'La conversación sigue aquí, dentro de UPC-X. Tu número no se comparte.':
+      'The conversation stays here, inside UPC-X. Your number is not shared.',
+  'Mejorar UPC-X con tu uso': 'Help improve UPC-X with your use',
+  'Si participas, UPC-X registra acciones como buscar, ver un aviso, guardarlo, escribir, acordar o cerrar una entrega, para saber qué partes del producto funcionan. Nunca registra el texto de tus búsquedas o mensajes, tus fotos, tu correo, tu nombre ni tu teléfono. Los datos se guardan con una clave seudónima, no anónima, y se borran 30 días después de cerrar el análisis.': 'If you take part, UPC-X records actions such as searching, viewing a listing, saving it, writing, agreeing or closing a handover, to learn which parts of the product work. It never records the text of your searches or messages, your photos, your email, your name or your phone. Data is stored under a pseudonymous key, not an anonymous one, and deleted 30 days after the analysis closes.',
+  'Participar': 'Take part',
+  'Dejar de participar': 'Stop taking part',
+  'Participas en la medición.': 'You are taking part in the measurement.',
+  'No participas en la medición.':
+      'You are not taking part in the measurement.',
+  'Al dejar de participar no se registra nada más y se olvida tu clave; tu cuenta y tus conversaciones siguen igual.': 'When you stop, nothing else is recorded and your key is forgotten; your account and conversations stay the same.',
+  'No se pudo guardar tu decisión. Intenta nuevamente.':
+      'Your decision could not be saved. Try again.',
   '{count} resultado': '{count} result',
   '{count} resultados': '{count} results',
   '{count} aviso': '{count} listing',
