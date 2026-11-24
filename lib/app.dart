@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:provider/provider.dart';
 
+import 'core/analytics/analytics_controller.dart';
 import 'core/api/token_store.dart';
 import 'core/api/upcx_api.dart';
 import 'core/l10n/locale_controller.dart';
@@ -42,12 +43,18 @@ class _UpcxAppState extends State<UpcxApp> {
   late final summary = SummaryController(widget.api);
   late final inbox = InboxController(widget.api, summary: summary);
   late final router = buildRouter(session);
+  late final analytics = AnalyticsController(widget.api);
+  // Queued events leave when the app goes to the background.
+  late final AppLifecycleListener _lifecycle;
   bool _askingTerms = false;
 
   @override
   void initState() {
     super.initState();
     locales.addListener(_onLocaleChanged);
+    _lifecycle = AppLifecycleListener(
+      onHide: () => unawaited(analytics.flush()),
+    );
     session.addListener(_onSessionChanged);
     router.routerDelegate.addListener(_askTerms);
     unawaited(_restore());
@@ -72,6 +79,7 @@ class _UpcxAppState extends State<UpcxApp> {
       saved.clear();
       inbox.clear();
       summary.clear();
+      analytics.clear();
       _askingTerms = false;
     }
     _askTerms();
@@ -104,6 +112,8 @@ class _UpcxAppState extends State<UpcxApp> {
     saved.dispose();
     inbox.dispose();
     summary.dispose();
+    _lifecycle.dispose();
+    analytics.dispose();
     session.dispose();
     widget.api.close();
     super.dispose();
@@ -118,6 +128,7 @@ class _UpcxAppState extends State<UpcxApp> {
       ChangeNotifierProvider<SavedController>.value(value: saved),
       ChangeNotifierProvider<InboxController>.value(value: inbox),
       ChangeNotifierProvider<SummaryController>.value(value: summary),
+      ChangeNotifierProvider<AnalyticsController>.value(value: analytics),
     ],
     child: MaterialApp.router(
       title: 'UPC-X',

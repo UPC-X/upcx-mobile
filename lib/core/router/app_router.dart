@@ -19,6 +19,7 @@ import '../../features/listing/listing_detail_screen.dart';
 import '../../features/notifications/notifications_screen.dart';
 import '../../features/profile/account_deletion_screen.dart';
 import '../../features/profile/blocks_screen.dart';
+import '../../features/profile/measurement_screen.dart';
 import '../../features/profile/profile_screen.dart';
 import '../../features/profile/edit_profile_screen.dart';
 import '../../features/profile/history_screen.dart';
@@ -117,6 +118,10 @@ GoRouter buildRouter(SessionController session) => GoRouter(
     GoRoute(
       path: '/perfil/bloqueos',
       builder: (context, state) => const BlocksScreen(),
+    ),
+    GoRoute(
+      path: '/perfil/medicion',
+      builder: (context, state) => const MeasurementScreen(),
     ),
     GoRoute(
       path: '/perfil/eliminar-cuenta',

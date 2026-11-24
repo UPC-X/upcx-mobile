@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/analytics/analytics_controller.dart';
 import '../../core/api/upcx_api.dart';
 import '../../core/format.dart';
 import '../../core/models/models.dart';
@@ -32,8 +33,21 @@ class CatalogScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ChangeNotifierProvider(
-    create: (context) =>
-        CatalogController(api: context.read<UpcxApi>())..load(),
+    create: (context) {
+      final analytics = analyticsOf(context);
+      return CatalogController(api: context.read<UpcxApi>())
+        ..onSearched = analytics == null
+            ? null
+            : (filters, results, hasQuery) async {
+                await analytics.ensureLoaded();
+                analytics.track('search_completed', {
+                  'filters': filters,
+                  'results': results,
+                  'has_query': hasQuery,
+                });
+              }
+        ..load();
+    },
     child: const _CatalogView(),
   );
 }
