@@ -22,6 +22,9 @@ class Listing {
     required this.status,
     required this.createdAt,
     this.isFavorite = false,
+    this.sellerRating = 0,
+    this.sellerReviewCount = 0,
+    this.sellerSalesCount = 0,
     this.underReview,
   });
 
@@ -29,6 +32,9 @@ class Listing {
     id: json['id'] as String,
     sellerId: json['seller_id'] as String,
     sellerName: json['seller_name'] as String? ?? '',
+    sellerRating: (json['seller_rating'] as num?)?.toDouble() ?? 0,
+    sellerReviewCount: (json['seller_review_count'] as num?)?.toInt() ?? 0,
+    sellerSalesCount: (json['seller_sales_count'] as num?)?.toInt() ?? 0,
     title: json['title'] as String,
     description: json['description'] as String? ?? '',
     price: (json['price'] as num).toDouble(),
@@ -51,6 +57,11 @@ class Listing {
   final String id;
   final String sellerId;
   final String sellerName;
+
+  /// What the seller's closed trades say: zero until the first review or sale.
+  final double sellerRating;
+  final int sellerReviewCount;
+  final int sellerSalesCount;
   final String title;
   final String description;
   final double price;

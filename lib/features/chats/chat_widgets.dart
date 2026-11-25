@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../core/format.dart';
 import '../../core/models/chat_models.dart';
 import '../../core/theme/upcx_theme.dart';
+import 'voice_notes.dart';
 import '../../core/widgets/upcx_widgets.dart';
 
 /// "Hoy", "Ayer" or the date; used as the day separator of a thread.
@@ -18,13 +19,25 @@ String dayTitle(DateTime value, {DateTime? now}) {
   ).difference(DateTime(local.year, local.month, local.day)).inDays;
   if (days == 0) return currentLanguage == 'en' ? 'Today' : 'Hoy';
   if (days == 1) return currentLanguage == 'en' ? 'Yesterday' : 'Ayer';
-  return formatDate(local);
+  return formatShortDate(local, now: reference);
 }
 
-/// "Biblioteca · 18/10/2026 14:30 · S/ 40.00"
-String dealSummary(Deal deal) =>
-    '${deal.meetingPoint} · ${formatDate(deal.meetingAt)} '
-    '${formatClock(deal.meetingAt)} · ${formatPrice(deal.price)}';
+/// "Biblioteca · 18 oct, 14:30 · S/ 40.00", or only what the deal names: a
+/// trade closed on its price alone reads "S/ 40.00".
+String dealSummary(Deal deal) => [
+  ?deal.meetingPoint,
+  if (deal.meetingAt case final at?)
+    '${formatShortDate(at)}, ${formatClock(at)}',
+  formatPrice(deal.price),
+].join(' · ');
+
+/// A row of the deal history. A trade without a meeting time is dated by its
+/// agreement, so two purchases at the same price still read apart.
+String dealHistorySummary(Deal deal) => [
+  if (deal.meetingAt == null)
+    if (deal.date case final at?) formatShortDate(at),
+  dealSummary(deal),
+].join(' · ');
 
 class DayDivider extends StatelessWidget {
   const DayDivider({super.key, required this.label});
@@ -36,12 +49,11 @@ class DayDivider extends StatelessWidget {
     padding: const EdgeInsets.symmetric(vertical: 8),
     child: Center(
       child: UiText(
-        label.toUpperCase(),
+        label,
         style: const TextStyle(
           color: upcxMuted,
           fontSize: 12,
           fontWeight: FontWeight.w600,
-          letterSpacing: 0.6,
         ),
       ),
     ),
@@ -54,6 +66,13 @@ class MessageBubble extends StatelessWidget {
     required this.message,
     required this.mine,
     this.onReport,
+    this.onReply,
+    this.quoted,
+    this.quotedAuthor,
+    this.photoUrl,
+    this.photoHeaders,
+    this.onOpenPhoto,
+    this.voiceUrl,
   });
 
   final ChatMessage message;
@@ -62,17 +81,37 @@ class MessageBubble extends StatelessWidget {
   /// Reports a received message; absent on the student's own messages.
   final VoidCallback? onReport;
 
+  /// Answers this message; absent while it is still being sent.
+  final VoidCallback? onReply;
+
+  /// The message this one answers, when it is among the loaded ones.
+  final ChatMessage? quoted;
+  final String? quotedAuthor;
+
+  /// The private photo of the message, read with the session of the student.
+  final String? photoUrl;
+  final Map<String, String>? photoHeaders;
+  final VoidCallback? onOpenPhoto;
+
+  /// Where the private audio of a voice note is read, with [photoHeaders].
+  final String? voiceUrl;
+
   @override
   Widget build(BuildContext context) {
     const round = Radius.circular(upcxRadiusCard);
     const square = Radius.circular(4);
+    // Sent messages take the accent colour on the right; received ones stay
+    // neutral on the left.
+    final ink = mine ? Colors.white : upcxInk;
     final bubble = ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 300),
+      constraints: BoxConstraints(
+        maxWidth: MediaQuery.sizeOf(context).width * 0.76,
+      ),
       child: Container(
         margin: const EdgeInsets.only(bottom: 6),
         padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
         decoration: BoxDecoration(
-          color: mine ? upcxRose : Colors.white,
+          color: mine ? upcxGranate : Colors.white,
           border: mine ? null : Border.all(color: upcxLine),
           borderRadius: BorderRadius.only(
             topLeft: round,
@@ -82,43 +121,219 @@ class MessageBubble extends StatelessWidget {
           ),
         ),
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.end,
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Align(
-              alignment: Alignment.centerLeft,
-              child: Text(
-                message.content,
-                style: const TextStyle(height: 1.4, color: upcxInk),
+            if (message.replyToId != null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: QuotedMessage(
+                  author: quotedAuthor,
+                  message: quoted,
+                  onDark: mine,
+                ),
               ),
-            ),
-            const SizedBox(height: 2),
-            UiText(
-              message.id.startsWith('pending:')
-                  ? 'Enviando…'
-                  : formatClock(message.createdAt),
-              style: const TextStyle(color: upcxMuted, fontSize: 11),
+            if (message.hasVoice)
+              VoiceNotePlayer(
+                messageId: message.id,
+                url: voiceUrl,
+                headers: photoHeaders ?? const {},
+                length: message.voiceDuration,
+                onDark: mine,
+              ),
+            if (photoUrl != null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: GestureDetector(
+                  onTap: onOpenPhoto,
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(upcxRadiusControl),
+                    child: AspectRatio(
+                      aspectRatio: 4 / 3,
+                      child: Image.network(
+                        photoUrl!,
+                        headers: photoHeaders,
+                        fit: BoxFit.cover,
+                        semanticLabel: translate('Foto'),
+                        loadingBuilder: (context, child, progress) =>
+                            progress == null
+                            ? child
+                            : const ColoredBox(color: upcxSand),
+                        errorBuilder: (context, error, stack) =>
+                            const ColoredBox(
+                              color: upcxSand,
+                              child: Center(
+                                child: Icon(
+                                  Icons.broken_image_outlined,
+                                  color: upcxMuted,
+                                ),
+                              ),
+                            ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            Wrap(
+              alignment: WrapAlignment.end,
+              crossAxisAlignment: WrapCrossAlignment.end,
+              spacing: 8,
+              children: [
+                if (message.content.isNotEmpty)
+                  Text(
+                    message.content,
+                    style: TextStyle(height: 1.4, color: ink),
+                  ),
+                UiText(
+                  message.isPending
+                      ? 'Enviando…'
+                      : formatClock(message.createdAt),
+                  style: TextStyle(
+                    color: mine
+                        ? Colors.white.withValues(alpha: 0.82)
+                        : upcxMuted,
+                    fontSize: 11,
+                  ),
+                ),
+              ],
             ),
           ],
         ),
       ),
     );
+    // Holding a message opens what can be done with it; nothing hangs next
+    // to every bubble.
+    final actions = onReply != null || onReport != null;
     return Align(
       alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
-      child: onReport == null
-          ? bubble
-          : Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Flexible(child: bubble),
-                IconButton(
-                  tooltip: translate('Reportar este mensaje'),
-                  onPressed: onReport,
-                  iconSize: 18,
-                  color: upcxMuted,
-                  icon: const Icon(Icons.flag_outlined),
-                ),
-              ],
+      child: actions
+          ? Semantics(
+              onLongPressHint: translate('Opciones del mensaje'),
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onLongPress: () => _options(context),
+                child: bubble,
+              ),
+            )
+          : bubble,
+    );
+  }
+
+  void _options(BuildContext context) {
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      backgroundColor: Colors.white,
+      builder: (sheet) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (onReply != null)
+              ListTile(
+                leading: const Icon(Icons.reply),
+                title: const UiText('Responder'),
+                onTap: () {
+                  Navigator.of(sheet).pop();
+                  onReply!();
+                },
+              ),
+            if (onReport != null)
+              ListTile(
+                leading: const Icon(Icons.flag_outlined),
+                title: const UiText('Reportar este mensaje'),
+                onTap: () {
+                  Navigator.of(sheet).pop();
+                  onReport!();
+                },
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The answered message, inside a bubble or over the composer.
+class QuotedMessage extends StatelessWidget {
+  const QuotedMessage({
+    super.key,
+    required this.author,
+    required this.message,
+    this.onDark = false,
+  });
+
+  final String? author;
+
+  /// Null when the answered message is older than the loaded ones.
+  final ChatMessage? message;
+  final bool onDark;
+
+  @override
+  Widget build(BuildContext context) {
+    final ink = onDark ? Colors.white : upcxInk;
+    final quoted = message;
+    final words = quoted == null
+        ? translate('Mensaje anterior')
+        : quoted.content.isNotEmpty
+        ? quoted.content
+        : quoted.hasVoice
+        ? translate('Nota de voz')
+        : translate('Foto');
+    return Container(
+      padding: const EdgeInsets.fromLTRB(8, 4, 8, 4),
+      decoration: BoxDecoration(
+        color: onDark ? Colors.white.withValues(alpha: 0.16) : upcxCream,
+        borderRadius: BorderRadius.circular(8),
+        border: Border(
+          left: BorderSide(
+            color: onDark ? Colors.white : upcxGranate,
+            width: 3,
+          ),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (author != null)
+            Text(
+              author!,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: onDark ? Colors.white : upcxGranate,
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+              ),
             ),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (quoted != null && quoted.hasPhoto)
+                Padding(
+                  padding: const EdgeInsets.only(right: 4),
+                  child: Icon(
+                    Icons.photo_camera_outlined,
+                    size: 14,
+                    color: ink.withValues(alpha: 0.8),
+                  ),
+                ),
+              Flexible(
+                child: Text(
+                  words,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: ink.withValues(alpha: 0.86),
+                    fontSize: 13,
+                    height: 1.3,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }

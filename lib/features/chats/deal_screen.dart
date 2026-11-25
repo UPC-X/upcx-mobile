@@ -17,8 +17,9 @@ import 'chat_widgets.dart';
 import 'conversation_controller.dart';
 import 'deal_rules.dart';
 
-/// Proposes a meeting, or edits and reschedules the open one (M-11). Once a
-/// deal closes, the thread takes another proposal while attempts remain.
+/// Closes a trade on its price, or changes the open one (M-11). Where and when
+/// are optional: students who settle them in the chat send the price alone.
+/// Once a deal closes, the thread takes another proposal while attempts remain.
 class DealScreen extends StatefulWidget {
   const DealScreen({super.key, required this.conversationId});
 
@@ -34,6 +35,9 @@ class _DealScreenState extends State<DealScreen> {
   final _point = TextEditingController();
   final _price = TextEditingController();
   DateTime? _when;
+
+  /// Whether the proposal names a place and a time; off, the price goes alone.
+  bool _withMeeting = false;
   bool _filled = false;
   String? _error;
 
@@ -70,13 +74,39 @@ class _DealScreenState extends State<DealScreen> {
       final deal = detail.deal;
       _point.text = deal?.meetingPoint ?? '';
       _price.text = (deal?.price ?? detail.price).toStringAsFixed(2);
-      _when = deal != null && deal.isOpen
-          ? deal.meetingAt.toLocal()
-          : _tomorrowNoon();
+      final at = deal != null && deal.isOpen ? deal.meetingAt : null;
+      _withMeeting = at != null;
+      _when = at?.toLocal() ?? _tomorrowNoon();
+      if (_point.text.isEmpty) _suggestPlace(detail.campus);
     }
     if (mounted) {
       setState(() {});
     }
+  }
+
+  /// A first trade opens with the first suggested point of the campus, so a
+  /// proposal is one tap away; it stays editable and never replaces a choice.
+  Future<void> _suggestPlace(String campus) async {
+    try {
+      final points = (await _meta).suggestedMeetingPoints[campus];
+      if (!mounted || points == null || points.isEmpty) return;
+      if (_point.text.isEmpty) setState(() => _point.text = points.first);
+    } catch (_) {
+      // Without the suggestions the place is simply typed.
+    }
+  }
+
+  /// "Hoy", "Mañana" or a short date: how a meeting is actually agreed.
+  String _dayLabel(DateTime when) {
+    final now = DateTime.now();
+    final days = DateTime(
+      when.year,
+      when.month,
+      when.day,
+    ).difference(DateTime(now.year, now.month, now.day)).inDays;
+    if (days == 0) return 'Hoy';
+    if (days == 1) return 'Mañana';
+    return formatShortDate(when);
   }
 
   DateTime _tomorrowNoon() {
@@ -134,16 +164,16 @@ class _DealScreenState extends State<DealScreen> {
     final point = _point.text.trim();
     final price = parseDealPrice(_price.text);
     final when = _when;
-    if (point.isEmpty) {
-      return _fail('Escribe el lugar del encuentro.');
-    }
-    if (point.length > 200) {
-      return _fail('El lugar no puede superar 200 caracteres.');
-    }
     if (price == null) {
       return _fail(priceError);
     }
-    if (when == null || !when.isAfter(DateTime.now())) {
+    if (_withMeeting && point.isEmpty) {
+      return _fail('Escribe el lugar del encuentro.');
+    }
+    if (_withMeeting && point.length > 200) {
+      return _fail('El lugar no puede superar 200 caracteres.');
+    }
+    if (_withMeeting && (when == null || !when.isAfter(DateTime.now()))) {
       return _fail('Elige una fecha y una hora futuras.');
     }
     setState(() => _error = null);
@@ -154,8 +184,8 @@ class _DealScreenState extends State<DealScreen> {
         'dealId': ?dealId,
         'price': price,
         'campus': detail.campus,
-        'meetingPoint': point,
-        'meetingAt': when.toUtc().toIso8601String(),
+        if (_withMeeting) 'meetingPoint': point,
+        if (_withMeeting) 'meetingAt': when!.toUtc().toIso8601String(),
       },
     );
     if (!mounted) {
@@ -229,20 +259,15 @@ class _DealScreenState extends State<DealScreen> {
       children: [
         UiText(
           deal == null
-              ? 'Acordar encuentro'
+              ? 'Cerrar trato'
               : !open
-              ? 'Propón otro encuentro'
+              ? 'Nuevo trato'
               : deal.isAgreed
-              ? 'Reprogramar encuentro'
-              : 'Editar propuesta',
+              ? (deal.meetingAt == null ? 'Cambiar trato' : 'Reprogramar')
+              : 'Cambiar propuesta',
           style: displayStyle(),
         ),
-        const SizedBox(height: 4),
-        const UiText(
-          'Elijan lugar, fecha y hora. El encuentro debe ser en el campus del aviso.',
-          style: TextStyle(color: upcxMuted, height: 1.4),
-        ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 12),
         if (!editable)
           InfoPanel(
             icon: Icons.lock_outline,
@@ -283,83 +308,13 @@ class _DealScreenState extends State<DealScreen> {
             const InfoPanel(
               icon: Icons.info_outline,
               title: 'Al reprogramar',
-              body: 'La otra persona tendrá que aceptar el nuevo encuentro otra vez.',
+              body: 'La otra persona tendrá que aceptar los cambios otra vez.',
               tone: upcxGranateDeep,
               background: upcxRose,
             ),
             const SizedBox(height: 16),
           ],
-          const CampusNotice(),
-          _CampusBox(campus: detail.campus),
-          const SizedBox(height: 16),
-          _Label('Lugar del encuentro'),
-          TextField(
-            controller: _point,
-            maxLength: 200,
-            textCapitalization: TextCapitalization.sentences,
-            decoration: localizedInputDecoration(
-              context,
-              hintText: 'Ej. Biblioteca, piso 2',
-              counterText: '',
-            ),
-          ),
-          FutureBuilder<Meta>(
-            future: _meta,
-            builder: (context, snapshot) {
-              final points =
-                  snapshot.data?.suggestedMeetingPoints[detail.campus] ??
-                  const <String>[];
-              if (points.isEmpty) {
-                return const SizedBox.shrink();
-              }
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const SizedBox(height: 4),
-                  Wrap(
-                    spacing: 8,
-                    children: [
-                      for (final point in points)
-                        ActionChip(
-                          label: UiText(
-                            snapshot.data?.meetingPointLabels[point] ?? point,
-                          ),
-                          onPressed: () => setState(() => _point.text = point),
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: 4),
-                  const UiText(
-                    'Puntos sugeridos por UPC-X; no cuentan con validación oficial de la universidad.',
-                    style: TextStyle(color: upcxMuted, fontSize: 12),
-                  ),
-                ],
-              );
-            },
-          ),
-          const SizedBox(height: 16),
-          _Label('Fecha y hora'),
-          Row(
-            children: [
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: _pickDate,
-                  icon: const Icon(Icons.calendar_today_outlined, size: 18),
-                  label: UiText(_when == null ? 'Fecha' : formatDate(_when!)),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: _pickTime,
-                  icon: const Icon(Icons.schedule, size: 18),
-                  label: UiText(_when == null ? 'Hora' : formatClock(_when!)),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          _Label('Precio acordado'),
+          const _Label('Precio'),
           TextField(
             controller: _price,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
@@ -368,6 +323,108 @@ class _DealScreenState extends State<DealScreen> {
               prefixIcon: const CurrencyPrefix(),
             ),
           ),
+          const SizedBox(height: 8),
+          SwitchListTile.adaptive(
+            contentPadding: EdgeInsets.zero,
+            value: _withMeeting,
+            onChanged: (value) => setState(() => _withMeeting = value),
+            title: const UiText(
+              'Fijar lugar y hora',
+              style: TextStyle(fontWeight: FontWeight.w600),
+            ),
+            subtitle: UiText(
+              _withMeeting
+                  ? 'Si no llega, podrás reportarlo.'
+                  : 'Lo coordinan en el chat.',
+              style: const TextStyle(color: upcxMuted, fontSize: 13),
+            ),
+          ),
+          const CampusNotice(),
+          if (_withMeeting) ...[
+            const SizedBox(height: 4),
+            // The trade happens on the campus of the listing; it is said once,
+            // next to the place.
+            Row(
+              children: [
+                const Expanded(child: _Label('Lugar')),
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: Text(
+                    detail.campus,
+                    style: const TextStyle(color: upcxMuted, fontSize: 13),
+                  ),
+                ),
+              ],
+            ),
+            TextField(
+              controller: _point,
+              maxLength: 200,
+              textCapitalization: TextCapitalization.sentences,
+              onChanged: (_) => setState(() {}),
+              decoration: localizedInputDecoration(
+                context,
+                hintText: 'Ej. Biblioteca, piso 2',
+                counterText: '',
+              ),
+            ),
+            FutureBuilder<Meta>(
+              future: _meta,
+              builder: (context, snapshot) {
+                final points =
+                    snapshot.data?.suggestedMeetingPoints[detail.campus] ??
+                    const <String>[];
+                if (points.isEmpty) {
+                  return const SizedBox.shrink();
+                }
+                return Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Wrap(
+                    spacing: 8,
+                    children: [
+                      for (final point in points)
+                        ChoiceChip(
+                          label: UiText(
+                            snapshot.data?.meetingPointLabels[point] ?? point,
+                          ),
+                          selected: _point.text.trim() == point,
+                          showCheckmark: false,
+                          selectedColor: upcxRose,
+                          backgroundColor: Colors.white,
+                          side: BorderSide(
+                            color: _point.text.trim() == point
+                                ? upcxGranate
+                                : upcxLine,
+                          ),
+                          onSelected: (_) =>
+                              setState(() => _point.text = point),
+                        ),
+                    ],
+                  ),
+                );
+              },
+            ),
+            const SizedBox(height: 16),
+            const _Label('Cuándo'),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: _pickDate,
+                    icon: const Icon(Icons.calendar_today_outlined, size: 18),
+                    label: UiText(_when == null ? 'Fecha' : _dayLabel(_when!)),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: _pickTime,
+                    icon: const Icon(Icons.schedule, size: 18),
+                    label: UiText(_when == null ? 'Hora' : formatClock(_when!)),
+                  ),
+                ),
+              ],
+            ),
+          ],
           if (_error != null) ...[
             const SizedBox(height: 12),
             UiText(
@@ -390,33 +447,6 @@ class _DealScreenState extends State<DealScreen> {
       ],
     );
   }
-}
-
-class _CampusBox extends StatelessWidget {
-  const _CampusBox({required this.campus});
-
-  final String campus;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.all(12),
-    decoration: BoxDecoration(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(upcxRadiusCard),
-    ),
-    child: Row(
-      children: [
-        const Icon(Icons.place_outlined, color: upcxGranate),
-        const SizedBox(width: 12),
-        Expanded(
-          child: UiText(
-            'Campus del aviso: $campus',
-            style: const TextStyle(fontWeight: FontWeight.w600),
-          ),
-        ),
-      ],
-    ),
-  );
 }
 
 class _Label extends StatelessWidget {

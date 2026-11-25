@@ -179,8 +179,8 @@ class _NotificationsViewState extends State<_NotificationsView>
                       ? 'Todo leído'
                       : 'Aún no tienes notificaciones',
                   message:
-                      'Aquí verás novedades de tus encuentros, '
-                      'comprobantes y reseñas. Los mensajes están en Chats.',
+                      'Aquí verás novedades de tus tratos y reseñas. '
+                      'Los mensajes están en Chats.',
                 )
               else ...[
                 UiText(

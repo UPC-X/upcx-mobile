@@ -15,46 +15,6 @@ void main() {
     }
   });
 
-  test('declared receipt details are optional but must be valid', () {
-    expect(amountError(''), isNull);
-    expect(amountError('40,5'), isNull);
-    expect(amountError('0'), isNotNull);
-    expect(amountError('1.234'), isNotNull);
-    expect(referenceError(''), isNull);
-    expect(referenceError('A1b2'), isNull);
-    for (final text in ['12345', 'A-1', 'ñ1']) {
-      expect(referenceError(text), isNotNull, reason: text);
-    }
-  });
-
-  test('only declared details are sent, with a dot for decimals', () {
-    expect(evidenceFields(amount: '  ', reference: ' '), isEmpty);
-    expect(
-      evidenceFields(
-        method: 'yape',
-        amount: ' 40,5 ',
-        reference: ' A1 ',
-        replacesId: 'e1',
-      ),
-      {
-        'method': 'yape',
-        'amount': '40.5',
-        'reference': 'A1',
-        'replacesId': 'e1',
-      },
-    );
-  });
-
-  test('a receipt shows what its author declared', () {
-    final declared = PaymentEvidence.fromJson(
-      evidenceJson('e1', method: 'plin', amount: 22.5, reference: '7788'),
-    );
-
-    expect(declaredDetails(declared), 'Plin · S/ 22.50 · Ref. 7788');
-    expect(declaredDetails(PaymentEvidence.fromJson(evidenceJson('e2'))), null);
-    expect(evidenceStatusLabel('disputed'), 'Con discrepancia');
-  });
-
   test('a closed deal says what the participants can do next', () {
     ConversationDetail thread(
       List<Map<String, dynamic>> history, {

@@ -13,13 +13,13 @@ import '../../features/catalog/catalog_screen.dart';
 import '../../features/chats/closure_screen.dart';
 import '../../features/chats/conversation_screen.dart';
 import '../../features/chats/deal_screen.dart';
-import '../../features/chats/evidence_screen.dart';
 import '../../features/chats/inbox_controller.dart';
 import '../../features/chats/inbox_screen.dart';
 import '../../features/listing/listing_detail_screen.dart';
 import '../../features/notifications/notifications_screen.dart';
 import '../../features/profile/account_deletion_screen.dart';
 import '../../features/profile/blocks_screen.dart';
+import '../../features/profile/measurement_screen.dart';
 import '../../features/profile/profile_screen.dart';
 import '../../features/profile/edit_profile_screen.dart';
 import '../../features/profile/history_screen.dart';
@@ -120,6 +120,10 @@ GoRouter buildRouter(SessionController session) => GoRouter(
       builder: (context, state) => const BlocksScreen(),
     ),
     GoRoute(
+      path: '/perfil/medicion',
+      builder: (context, state) => const MeasurementScreen(),
+    ),
+    GoRoute(
       path: '/perfil/eliminar-cuenta',
       builder: (context, state) => const AccountDeletionScreen(),
     ),
@@ -165,12 +169,15 @@ GoRouter buildRouter(SessionController session) => GoRouter(
             dealId: state.uri.queryParameters['acuerdo'],
           ),
         ),
+        // Receipts now travel as photos in the chat; old links open the deal.
         GoRoute(
           path: 'comprobante',
-          builder: (context, state) => EvidenceScreen(
-            conversationId: state.pathParameters['id']!,
-            dealId: state.uri.queryParameters['acuerdo'],
-          ),
+          redirect: (context, state) => Uri(
+            path: '/chats/${state.pathParameters['id']}/cierre',
+            queryParameters: state.uri.queryParameters.isEmpty
+                ? null
+                : state.uri.queryParameters,
+          ).toString(),
         ),
       ],
     ),
@@ -294,7 +301,9 @@ class _MainShellState extends State<_MainShell> with WidgetsBindingObserver {
     return Scaffold(
       body: ChangeNotifierProvider<TabActivity>.value(
         value: _tabs,
-        child: shell,
+        // Keep the scrolling viewport below the status bar, not just its first
+        // sliver: otherwise its safe padding scrolls away with the heading.
+        child: SafeArea(bottom: false, child: shell),
       ),
       bottomNavigationBar: Column(
         mainAxisSize: MainAxisSize.min,

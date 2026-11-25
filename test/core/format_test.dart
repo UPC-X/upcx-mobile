@@ -22,6 +22,17 @@ void main() {
     expect(formatDate(when), '26/10/2026');
     expect(formatClock(when), '14:05');
   });
+  test('cards name the seller briefly and the campus the way students do', () {
+    expect(shortName('Alma Espinoza Navarro'), 'Alma E.');
+    expect(shortName('  Vitaly '), 'Vitaly');
+    expect(shortName(''), '');
+    expect(campusTag('San Miguel'), 'sanmi');
+    expect(campusTag('San Isidro'), 'sani');
+    expect(campusTag('Monterrico'), 'monte');
+    expect(campusTag('Villa'), 'villa');
+    expect(campusTag('Chorrillos Sur'), 'chorr');
+  });
+
   test('formatPrice always shows the sol symbol and two decimals', () {
     expect(formatPrice(65), 'S/ 65.00');
     expect(formatPrice(12.5), 'S/ 12.50');

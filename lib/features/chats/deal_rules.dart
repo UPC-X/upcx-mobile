@@ -1,20 +1,27 @@
-import '../../core/format.dart';
 import '../../core/models/chat_models.dart';
 
 final _money = RegExp(r'^\d{1,8}([.,]\d{1,2})?$');
-final _reference = RegExp(r'^[A-Za-z0-9]{1,4}$');
 
 const priceError =
     'Ingresa un precio entre S/ 0.00 y S/ 99,999,999.99 con hasta dos decimales.';
 const closedDealText =
-    'Este encuentro ya no se puede aceptar ni cambiar. Aún se puede cancelar desde Gestionar cierre.';
+    'Este trato ya no se puede aceptar ni cambiar. Aún se puede cancelar desde su detalle.';
 const reasonLimit = 300;
+
+/// What students write over and over while closing a trade.
+const quickReplies = [
+  '¿Sigue disponible?',
+  '¿Dónde nos vemos?',
+  '¿Aceptas Yape?',
+  'Voy en camino',
+  'Ya llegué',
+  'Trato hecho',
+  'Gracias',
+];
 const noteLimit = 300;
 const commentLimit = 1000;
 
 /// Payment methods a payer may declare on a receipt.
-const paymentMethods = {'yape': 'Yape', 'plin': 'Plin', 'other': 'Otro medio'};
-
 /// A price from S/ 0.00, a free item, to S/ 99,999,999.99 with up to two
 /// decimals and a dot or a comma; null when [text] is not one.
 double? parseDealPrice(String text) {
@@ -24,58 +31,9 @@ double? parseDealPrice(String text) {
       : null;
 }
 
-/// The declared amount of a receipt is optional, but greater than 0.
-String? amountError(String text) {
-  if (text.trim().isEmpty) {
-    return null;
-  }
-  final amount = parseDealPrice(text);
-  return amount == null || amount <= 0
-      ? 'Ingresa un importe mayor que 0 con hasta dos decimales.'
-      : null;
-}
-
-String? referenceError(String text) {
-  final value = text.trim();
-  return value.isEmpty || _reference.hasMatch(value)
-      ? null
-      : 'La referencia tiene de 1 a 4 letras o dígitos.';
-}
-
-/// Multipart fields of a receipt: only what the payer declared, plus the own
-/// receipt it corrects.
-Map<String, String> evidenceFields({
-  String? method,
-  String amount = '',
-  String reference = '',
-  String? replacesId,
-}) => {
-  'method': ?method,
-  if (amount.trim().isNotEmpty) 'amount': amount.trim().replaceAll(',', '.'),
-  if (reference.trim().isNotEmpty) 'reference': reference.trim(),
-  'replacesId': ?replacesId,
-};
-
-/// "Yape · S/ 22.50 · Ref. 7788", or null when nothing was declared.
-String? declaredDetails(PaymentEvidence receipt) {
-  final parts = [
-    if (receipt.method != null)
-      paymentMethods[receipt.method] ?? receipt.method!,
-    if (receipt.amount != null) formatPrice(receipt.amount!),
-    if (receipt.reference != null) 'Ref. ${receipt.reference}',
-  ];
-  return parts.isEmpty ? null : parts.join(' · ');
-}
-
-String evidenceStatusLabel(String status) => switch (status) {
-  'received' => 'Recepción confirmada',
-  'disputed' => 'Con discrepancia',
-  _ => 'Pendiente de respuesta',
-};
-
 String dealStatusTitle(String status) => switch (status) {
   'proposed' => 'Pendiente de aceptar',
-  'agreed' => 'Encuentro acordado',
+  'agreed' => 'Trato acordado',
   'completed' => 'Entrega completada',
   'no_show' => 'Inasistencia declarada',
   _ => 'Acuerdo cancelado',

@@ -366,7 +366,6 @@ const Map<String, String> englishMessages = {
   'Aún no hay mensajes. Saluda para empezar.':
       'No messages yet. Say hello to get started.',
   'Escribe un mensaje...': 'Write a message...',
-  'Mensaje': 'Message',
   'Tu mensaje sigue escrito; intenta enviarlo otra vez.':
       'Your message is still here; try sending it again.',
   '{error} Tu mensaje sigue escrito; intenta enviarlo otra vez.':
@@ -488,7 +487,6 @@ const Map<String, String> englishMessages = {
   'Se corrigió con una evidencia más reciente.': 'Replaced by newer evidence.',
   'Los comprobantes se adjuntan a un acuerdo.':
       'Payment evidence is attached to a deal.',
-  'Gestionar cierre': 'Manage closeout',
   'Cierre': 'Closeout',
   'Confirmar entrega': 'Confirm delivery',
   'Entrega completada': 'Delivery completed',
@@ -499,8 +497,6 @@ const Map<String, String> englishMessages = {
   'No se concretó': 'Did not take place',
   'No pudimos abrir el cierre': 'Could not open the closeout',
   'Califica la entrega': 'Rate the delivery',
-  'Cuenta cómo fue el encuentro (opcional)': 'Describe the meeting (optional)',
-  'Enviar reseña': 'Send review',
   'Reseñar esta entrega': 'Review this delivery',
   'Reseña enviada': 'Review sent',
   'Gracias. Tu reseña ya aparece en el perfil de la otra persona.':
@@ -623,6 +619,50 @@ const Map<String, String> englishMessages = {
   'Retirados': 'Withdrawn',
   'Solicitud rechazada.': 'Request rejected.',
   'Tus avisos favoritos': 'Your saved listings',
+  'Tomar una foto': 'Take a photo',
+  'Detalle del trato': 'Deal details',
+  '{rating} de 5': '{rating} out of 5',
+  '{count} venta': '{count} sale',
+  '{count} ventas': '{count} sales',
+  'Cuándo': 'When',
+  'Foto': 'Photo',
+  'Mensaje': 'Message',
+  'Responder': 'Reply',
+  'Cancelar respuesta': 'Cancel reply',
+  'Mensaje anterior': 'Earlier message',
+  'Opciones del mensaje': 'Message options',
+  'Respuestas rápidas': 'Quick replies',
+  '¿Sigue disponible?': 'Is it still available?',
+  '¿Dónde nos vemos?': 'Where do we meet?',
+  '¿Aceptas Yape?': 'Do you take Yape?',
+  'Voy en camino': 'On my way',
+  'Ya llegué': 'I am here',
+  'Trato hecho': 'Deal',
+  'Gracias': 'Thanks',
+  '{name} propone un trato': '{name} proposes a deal',
+  'Propuesta enviada · esperando a {name}':
+      'Proposal sent · waiting for {name}',
+  'Esperando que {name} confirme': 'Waiting for {name} to confirm',
+  '{name} ya confirmó la entrega': '{name} already confirmed the handover',
+  'Trato cerrado · califica a {name}': 'Deal closed · rate {name}',
+  'Califica a {name}': 'Rate {name}',
+  'Cerrar trato': 'Close a deal',
+  'Nuevo trato': 'New deal',
+  'Cambiar propuesta': 'Change proposal',
+  'Ya se entregó': 'It was handed over',
+  'Trato cerrado': 'Deal closed',
+  'Trato acordado': 'Deal agreed',
+  'Trato acordado · aviso apartado': 'Deal agreed · listing reserved',
+  'Enviar reseña': 'Send review',
+  'Cuenta cómo fue el encuentro (opcional)':
+      'Tell how the meeting went (optional)',
+  'Fuera de UPC-X no hay reseñas, apartado ni reportes.':
+      'Outside UPC-X there are no reviews, reservations or reports.',
+  'Quitar filtro': 'Remove filter',
+  'Publicado por': 'Posted by',
+  'Ver evidencias de pago': 'See payment evidence',
+  'Elegir de la galería': 'Choose from gallery',
+  'Confirmación de la entrega': 'Handover confirmation',
   'Tú': 'You',
   'Vendidos': 'Sold',
   'Ver aviso': 'View listing',
@@ -676,6 +716,8 @@ const Map<String, String> englishMessages = {
       'You are correcting the evidence from {date}.',
   'Estás viendo el acuerdo del encuentro del {date}.':
       'You are viewing the deal for the meeting on {date}.',
+  'Estás viendo el acuerdo del {date}.':
+      'You are viewing the deal from {date}.',
   'Estás viendo las evidencias del acuerdo del {date}.':
       'You are viewing the evidence for the deal on {date}.',
   'Estás viendo las evidencias del acuerdo del encuentro del {date}.':
@@ -731,7 +773,7 @@ const Map<String, String> englishMessages = {
   'No has bloqueado a nadie.': 'You have not blocked anyone.',
   'Desde el {date}': 'Since {date}',
   'Desbloquear': 'Unblock',
-  'Este encuentro ya no se puede aceptar ni cambiar. Aún se puede cancelar desde Gestionar cierre.': 'This meeting can no longer be accepted or changed. It can still be cancelled from Manage closeout.',
+  'Este trato ya no se puede aceptar ni cambiar. Aún se puede cancelar desde su detalle.': 'This deal can no longer be accepted or changed. It can still be cancelled from its details.',
   'Esta conversación ya no admite propuestas.':
       'This conversation no longer takes proposals.',
   'Conversación cerrada': 'Conversation closed',
@@ -752,6 +794,19 @@ const Map<String, String> englishMessages = {
   'Hola': 'Hi',
   'Hola, {name}': 'Hi, {name}',
   'Contactar a {name}': 'Contact {name}',
+  'Escribir a {name} en UPC-X': 'Message {name} in UPC-X',
+  'La conversación sigue aquí, dentro de UPC-X. Tu número no se comparte.':
+      'The conversation stays here, inside UPC-X. Your number is not shared.',
+  'Mejorar UPC-X con tu uso': 'Help improve UPC-X with your use',
+  'Si participas, UPC-X registra acciones como buscar, ver un aviso, guardarlo, escribir, acordar o cerrar una entrega, para saber qué partes del producto funcionan. Nunca registra el texto de tus búsquedas o mensajes, tus fotos, tu correo, tu nombre ni tu teléfono. Los datos se guardan con una clave seudónima, no anónima, y se borran 30 días después de cerrar el análisis.': 'If you take part, UPC-X records actions such as searching, viewing a listing, saving it, writing, agreeing or closing a handover, to learn which parts of the product work. It never records the text of your searches or messages, your photos, your email, your name or your phone. Data is stored under a pseudonymous key, not an anonymous one, and deleted 30 days after the analysis closes.',
+  'Participar': 'Take part',
+  'Dejar de participar': 'Stop taking part',
+  'Participas en la medición.': 'You are taking part in the measurement.',
+  'No participas en la medición.':
+      'You are not taking part in the measurement.',
+  'Al dejar de participar no se registra nada más y se olvida tu clave; tu cuenta y tus conversaciones siguen igual.': 'When you stop, nothing else is recorded and your key is forgotten; your account and conversations stay the same.',
+  'No se pudo guardar tu decisión. Intenta nuevamente.':
+      'Your decision could not be saved. Try again.',
   '{count} resultado': '{count} result',
   '{count} resultados': '{count} results',
   '{count} aviso': '{count} listing',
@@ -773,4 +828,30 @@ const Map<String, String> englishMessages = {
   'Inasistencias declaradas por sus contrapartes: {count}':
       'No-shows declared by their counterparts: {count}',
   'Cerramos tu sesión. Si quieres volver, puedes registrarte otra vez con tu correo.': 'We signed you out. If you want to come back, you can register again with your email.',
+  'Nota de voz': 'Voice note',
+  'Grabar nota de voz': 'Record a voice note',
+  'Grabando': 'Recording',
+  'Preparando el micrófono': 'Getting the microphone ready',
+  'Descartar nota de voz': 'Discard voice note',
+  'Enviar nota de voz': 'Send voice note',
+  'Reproducir nota de voz': 'Play voice note',
+  'Pausar nota de voz': 'Pause voice note',
+  'No se pudo reproducir la nota de voz.':
+      'The voice note could not be played.',
+  'Mantén la grabación al menos un segundo.':
+      'Keep recording for at least a second.',
+  'Permite el micrófono en Ajustes para enviar notas de voz.':
+      'Allow the microphone in Settings to send voice notes.',
+  'Fijar lugar y hora': 'Set place and time',
+  'Si no llega, podrás reportarlo.':
+      'If they don\'t show up, you can report it.',
+  'Lo coordinan en el chat.': 'You settle it in the chat.',
+  'La otra persona tendrá que aceptar los cambios otra vez.':
+      'The other person will have to accept the changes again.',
+  'Estás viendo un acuerdo anterior.': 'You are viewing an earlier deal.',
+  'Aquí verás novedades de tus tratos y reseñas. Los mensajes están en Chats.': 'Here you will see news about your deals and reviews. Messages are in Chats.',
+  'Cada acuerdo cerrado conserva sus pasos y reseñas.':
+      'Every closed deal keeps its steps and reviews.',
+  'Cambiar trato': 'Change deal',
+  'Aceptar trato': 'Accept deal',
 };

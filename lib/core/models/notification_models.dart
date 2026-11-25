@@ -90,9 +90,6 @@ class ActivityNotification {
     if (deal == null) {
       return '/chats/$conversation';
     }
-    final screen = kind.startsWith('payment_evidence_')
-        ? 'comprobante'
-        : 'cierre';
-    return '/chats/$conversation/$screen?acuerdo=${Uri.encodeComponent(deal)}';
+    return '/chats/$conversation/cierre?acuerdo=${Uri.encodeComponent(deal)}';
   }
 }

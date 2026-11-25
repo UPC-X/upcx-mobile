@@ -18,6 +18,10 @@ class CatalogController extends ChangeNotifier {
   Meta? meta;
   DateTime? _refreshedAt;
 
+  /// Called after a search the student asked for: how many filters, how many
+  /// results and whether there was text, never the text or the values.
+  void Function(int filters, int results, bool hasQuery)? onSearched;
+
   Future<void> ensureFresh() =>
       _refreshedAt != null &&
           DateTime.now().difference(_refreshedAt!) < const Duration(seconds: 60)
@@ -169,6 +173,19 @@ class CatalogController extends ChangeNotifier {
       _items.addAll(page);
       if (_items.isNotEmpty) PerformanceMarks.mark('catalog_network_content');
       _refreshedAt = DateTime.now();
+      if (otherFilters) {
+        final applied = [
+          filters.campus,
+          filters.category,
+          filters.condition,
+          filters.type,
+        ].where((value) => value.isNotEmpty).length;
+        onSearched?.call(
+          applied + (filters.hasPrice ? 1 : 0),
+          total,
+          filters.query.trim().isNotEmpty,
+        );
+      }
     } catch (e) {
       if (generation != _generation) {
         return;

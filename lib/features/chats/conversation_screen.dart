@@ -1,22 +1,26 @@
 import '../../core/l10n/locale_controller.dart';
 
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/api/upcx_api.dart';
+import '../../core/format.dart';
 import '../../core/models/chat_models.dart';
 import '../../core/session/session_controller.dart';
 import '../../core/session/summary_controller.dart';
 import '../../core/theme/upcx_theme.dart';
 import '../../core/widgets/upcx_widgets.dart';
-import '../profile/edit_profile_screen.dart';
 import '../safety/student_safety_dialog.dart';
 import 'chat_widgets.dart';
 import 'conversation_controller.dart';
 import 'deal_rules.dart';
+import 'trade_bar.dart';
+import 'voice_notes.dart';
 
 class ConversationScreen extends StatefulWidget {
   const ConversationScreen({super.key, required this.id});
@@ -32,6 +36,7 @@ class _ConversationScreenState extends State<ConversationScreen>
   late final UpcxApi _api;
   late final ConversationController _controller;
   final _composer = TextEditingController();
+  final _picker = ImagePicker();
   final _scroll = ScrollController();
   Timer? _poll;
   String? _imageUrl;
@@ -158,6 +163,96 @@ class _ConversationScreenState extends State<ConversationScreen>
     });
   }
 
+  /// Whether the composer is recording a voice note instead of words.
+  bool _recording = false;
+
+  Future<void> _sendVoice(String path, Duration length) async {
+    setState(() => _recording = false);
+    final error = await _controller.sendVoice(path, length);
+    if (!mounted) return;
+    if (_poll != null) _startPolling();
+    if (error == null) {
+      unawaited(File(path).delete().catchError((_) => File(path)));
+      return;
+    }
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: UiText(error),
+        action: SnackBarAction(
+          label: translate('Reintentar'),
+          onPressed: () => unawaited(_sendVoice(path, length)),
+        ),
+      ),
+    );
+  }
+
+  /// A photo goes straight from the gallery or the camera to the thread.
+  Future<void> _sendPhoto(ImageSource source) async {
+    if (_controller.sending) return;
+    final file = await _picker.pickImage(source: source);
+    if (file == null || !mounted) return;
+    final error = await _controller.sendPhoto(file.path);
+    if (!mounted) return;
+    if (_poll != null) _startPolling();
+    if (error != null) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: UiText(error)));
+    }
+  }
+
+  /// The phrases a trade is made of, one tap away.
+  Future<void> _quickReplies() async {
+    final phrase = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      backgroundColor: Colors.white,
+      builder: (sheet) => SafeArea(
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.fromLTRB(upcxGutter, 0, upcxGutter, 16),
+          child: Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final phrase in quickReplies)
+                ActionChip(
+                  label: UiText(phrase),
+                  backgroundColor: upcxCream,
+                  side: const BorderSide(color: upcxLine),
+                  onPressed: () => Navigator.of(sheet).pop(translate(phrase)),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (phrase == null || !mounted) return;
+    final error = await _controller.send(phrase);
+    if (!mounted) return;
+    if (_poll != null) _startPolling();
+    setState(() => _sendError = error);
+  }
+
+  void _openPhoto(String url) {
+    showDialog<void>(
+      context: context,
+      builder: (dialog) => GestureDetector(
+        onTap: () => Navigator.of(dialog).pop(),
+        child: InteractiveViewer(
+          maxScale: 4,
+          child: Center(
+            child: Image.network(
+              url,
+              headers: _api.headers,
+              fit: BoxFit.contain,
+              semanticLabel: translate('Foto'),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   /// Runs a deal step inline; errors go to a snackbar.
   Future<void> _act(String path, Map<String, dynamic> body) async {
     final error = await _controller.act(path, body: body);
@@ -165,6 +260,27 @@ class _ConversationScreenState extends State<ConversationScreen>
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: UiText(error)));
     }
+  }
+
+  /// The stars are tapped on the bar; the sheet only adds the comment.
+  Future<void> _rate(ConversationDetail detail, int stars) async {
+    final review = await showModalBottomSheet<(int, String)>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: true,
+      backgroundColor: Colors.white,
+      builder: (_) => ReviewSheet(
+        rating: stars,
+        name: firstName(detail.counterpartName(_controller.myId)),
+      ),
+    );
+    if (review == null || !mounted) return;
+    await _act('/reviews', {
+      'dealId': detail.deal?.id,
+      'rating': review.$1,
+      if (review.$2.isNotEmpty) 'comment': review.$2,
+    });
   }
 
   /// Opens a child screen and refreshes the thread when it closes.
@@ -220,6 +336,31 @@ class _ConversationScreenState extends State<ConversationScreen>
                       '/estudiantes/${detail.isBuyer(_controller.myId) ? detail.sellerId : detail.buyerId}',
                     ),
             ),
+            if (detail != null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  upcxGutter,
+                  0,
+                  upcxGutter,
+                  4,
+                ),
+                child: TradeBar(
+                  detail: detail,
+                  myId: _controller.myId,
+                  busy: _controller.acting,
+                  imageUrl: _imageUrl,
+                  onOpenListing: () => _push('/aviso/${detail.listingId}'),
+                  onPropose: () => _open('/acuerdo'),
+                  onAccept: () => _act('/deal/accept', {
+                    'dealId': detail.deal?.id,
+                    'revision': detail.deal?.revision,
+                  }),
+                  onDelivered: () =>
+                      _act('/deal/confirm', {'dealId': detail.deal?.id}),
+                  onRate: (stars) => _rate(detail, stars),
+                  onDetails: () => _open('/cierre'),
+                ),
+              ),
             Expanded(child: _body(detail)),
             if (detail != null)
               SafeArea(
@@ -251,51 +392,42 @@ class _ConversationScreenState extends State<ConversationScreen>
     }
     final me = _controller.myId;
     final messages = detail.messages;
+    if (messages.isEmpty) {
+      // The advice opens the thread; once they are talking it is not
+      // repeated, and the form of the trade gives it again.
+      return ListView(
+        controller: _scroll,
+        padding: const EdgeInsets.fromLTRB(upcxGutter, 4, upcxGutter, 12),
+        children: const [
+          CampusNotice(),
+          Padding(
+            padding: EdgeInsets.symmetric(vertical: 24),
+            child: Center(
+              child: UiText(
+                'Aún no hay mensajes. Saluda para empezar.',
+                style: TextStyle(color: upcxMuted),
+              ),
+            ),
+          ),
+        ],
+      );
+    }
+    final byId = {for (final message in messages) message.id: message};
+    final other = firstName(detail.counterpartName(me));
     return ListView.builder(
       controller: _scroll,
       padding: const EdgeInsets.fromLTRB(upcxGutter, 4, upcxGutter, 12),
-      itemCount: messages.length + 4,
-      itemBuilder: (context, index) {
-        if (index == 0) {
-          return ListingHeader(
-            title: detail.title,
-            price: detail.price,
-            campus: detail.campus,
-            imageUrl: _imageUrl,
-            onTap: () => _push('/aviso/${detail.listingId}'),
-          );
-        }
-        if (index == 1) {
-          return Column(
-            children: [
-              const CampusNotice(),
-              if (messages.isEmpty)
-                const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 24),
-                  child: Center(
-                    child: UiText(
-                      'Aún no hay mensajes. Saluda para empezar.',
-                      style: TextStyle(color: upcxMuted),
-                    ),
-                  ),
-                ),
-            ],
-          );
-        }
-        if (index == messages.length + 2) {
-          return Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: _dealPanel(detail),
-          );
-        }
-        if (index == messages.length + 3) {
-          return Padding(
-            padding: const EdgeInsets.only(top: 12),
-            child: _actions(detail),
-          );
-        }
-        final i = index - 2;
+      itemCount: messages.length,
+      itemBuilder: (context, i) {
         final message = messages[i];
+        final mine = message.senderId == me;
+        final quoted = byId[message.replyToId];
+        final photo = message.hasPhoto && !message.isPending
+            ? '${_api.baseUrl}/api/messages/${message.id}/photo'
+            : null;
+        final voice = message.hasVoice && !message.isPending
+            ? '${_api.baseUrl}/api/messages/${message.id}/voice'
+            : null;
         return Column(
           children: [
             if (i == 0 ||
@@ -304,207 +436,28 @@ class _ConversationScreenState extends State<ConversationScreen>
               DayDivider(label: dayTitle(message.createdAt)),
             MessageBubble(
               message: message,
-              mine: message.senderId == me,
-              onReport: message.senderId == me
+              mine: mine,
+              quoted: quoted,
+              quotedAuthor: quoted == null
+                  ? null
+                  : quoted.senderId == me
+                  ? translate('Tú')
+                  : other,
+              photoUrl: photo,
+              photoHeaders: _api.headers,
+              voiceUrl: voice,
+              onOpenPhoto: photo == null ? null : () => _openPhoto(photo),
+              onReply: message.isPending || detail.contactClosed
+                  ? null
+                  : () => _controller.replyTo(message),
+              onReport: mine
                   ? null
                   : () => _openSafety(detail, messageId: message.id),
             ),
+            if (mentionsPhone(message.content)) OutsideNote(mine: mine),
           ],
         );
       },
-    );
-  }
-
-  Widget _dealPanel(ConversationDetail detail) {
-    final deal = detail.deal;
-    final me = _controller.myId;
-    final name = detail.counterpartName(me);
-    if (deal == null) {
-      return const InfoPanel(
-        icon: Icons.event_outlined,
-        title: 'Coordinen su encuentro',
-        body: 'Elijan lugar, fecha y hora para la entrega.',
-      );
-    }
-    if (!deal.isOpen) {
-      final reason = deal.lastEvent('cancelled')?.reason;
-      final next = nextStepText(detail);
-      return InfoPanel(
-        icon: deal.isCompleted
-            ? Icons.check_circle_outline
-            : Icons.event_busy_outlined,
-        title: dealStatusTitle(deal.status),
-        body: [
-          deal.isCompleted
-              ? dealSummary(deal)
-              : deal.isNoShow
-              ? 'El encuentro no se concretó.'
-              : expiryText(deal) ?? 'Este encuentro ya no está vigente.',
-          if (reason != null && reason.isNotEmpty) 'Motivo: $reason',
-          ?next,
-        ].join('\n'),
-        tone: deal.isCompleted ? upcxTeal : upcxMuted,
-        background: deal.isCompleted ? upcxTealSoft : upcxSand,
-      );
-    }
-    if (deal.awaitsAcceptanceFrom(buyer: detail.isBuyer(me))) {
-      final canAccept = detail.canAccept(me, DateTime.now());
-      final blocker = detail.contactClosed
-          ? closedDealText
-          : deal.meetingAt.isAfter(DateTime.now())
-          ? 'El aviso ya no está disponible para aceptar este encuentro.'
-          : 'La fecha del encuentro ya pasó. Reprográmalo o cancélalo.';
-      return InfoPanel(
-        icon: Icons.event_available_outlined,
-        title: '$name propone un encuentro',
-        body: canAccept ? dealSummary(deal) : '${dealSummary(deal)}\n$blocker',
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: FilledButton(
-                  onPressed: _controller.acting || !canAccept
-                      ? null
-                      : () => _act('/deal/accept', {
-                          'dealId': deal.id,
-                          'revision': deal.revision,
-                        }),
-                  child: const UiText('Aceptar'),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: OutlinedButton(
-                  onPressed: _controller.acting || !detail.canReschedule
-                      ? null
-                      : () => _open('/acuerdo'),
-                  child: const UiText('Proponer cambios'),
-                ),
-              ),
-            ],
-          ),
-        ],
-      );
-    }
-    if (deal.isProposed) {
-      return InfoPanel(
-        icon: Icons.schedule,
-        title: 'Propuesta enviada',
-        body: detail.contactClosed
-            ? '${dealSummary(deal)}\n$closedDealText'
-            : '${dealSummary(deal)}\nEsperando que $name acepte.',
-        tone: upcxGranateDeep,
-        background: upcxRose,
-      );
-    }
-    final mine = deal.confirmedBy(buyer: detail.isBuyer(me));
-    final theirs = deal.confirmedBy(buyer: !detail.isBuyer(me));
-    return InfoPanel(
-      icon: Icons.event_available,
-      title: 'Encuentro acordado',
-      body: dealSummary(deal),
-      children: [
-        if (detail.continuous || deal.holdsReservation) ...[
-          UiText(
-            detail.continuous
-                ? 'Oferta continua: este acuerdo no reserva el aviso.'
-                : 'El aviso está reservado para este encuentro.',
-            style: const TextStyle(color: upcxMuted, fontSize: 13),
-          ),
-          const SizedBox(height: 4),
-        ],
-        UiText(
-          'Confirmaciones: ${translate(mine ? 'tú ✓' : 'tú pendiente')} · '
-          '${theirs ? '$name ✓' : '$name ${translate('pendiente')}'}',
-          style: const TextStyle(color: upcxMuted, fontSize: 13),
-        ),
-      ],
-    );
-  }
-
-  Widget _actions(ConversationDetail detail) {
-    final deal = detail.deal;
-    final open = deal != null && deal.isOpen;
-    final awaitingAcceptance =
-        deal?.awaitsAcceptanceFrom(buyer: detail.isBuyer(_controller.myId)) ??
-        false;
-    final canAgree = open ? detail.canReschedule : detail.canPropose;
-    final agreeLabel = deal == null
-        ? 'Acordar encuentro'
-        : !open
-        ? 'Nuevo encuentro'
-        : deal.isAgreed
-        ? 'Reprogramar'
-        : 'Editar propuesta';
-    // Both actions share one line on a phone.
-    final compact = OutlinedButton.styleFrom(
-      padding: const EdgeInsets.symmetric(horizontal: 8),
-      textStyle: Theme.of(context).textTheme.labelLarge?.copyWith(fontSize: 13),
-    );
-    return Column(
-      children: [
-        Row(
-          children: [
-            if (!awaitingAcceptance && (open || canAgree)) ...[
-              Expanded(
-                child: OutlinedButton.icon(
-                  style: compact,
-                  onPressed: canAgree ? () => _open('/acuerdo') : null,
-                  icon: const Icon(Icons.event_outlined, size: 18),
-                  label: UiText(agreeLabel),
-                ),
-              ),
-              const SizedBox(width: 12),
-            ],
-            Expanded(
-              child: OutlinedButton.icon(
-                style: compact,
-                onPressed: deal == null ? null : () => _open('/cierre'),
-                icon: const Icon(Icons.check, size: 18),
-                label: const UiText('Gestionar cierre'),
-              ),
-            ),
-          ],
-        ),
-        if (!detail.isBuyer(_controller.myId) && !detail.contactClosed) ...[
-          Builder(
-            builder: (context) {
-              final phone = context.watch<SessionController>().me?.paymentPhone;
-              return TextButton.icon(
-                onPressed: _controller.sending
-                    ? null
-                    : () async {
-                        if (!validPaymentPhone(phone)) {
-                          await _push('/perfil/editar');
-                          return;
-                        }
-                        final error = await _controller.sharePaymentPhone(
-                          phone,
-                        );
-                        if (mounted && error != null) {
-                          setState(() => _sendError = error);
-                        }
-                      },
-                icon: const Icon(Icons.phone_outlined),
-                label: UiText(
-                  validPaymentPhone(phone)
-                      ? 'Compartir número de cobro: $phone'
-                      : 'Configurar número de cobro',
-                ),
-              );
-            },
-          ),
-          const UiText(
-            'Solo se enviará a esta conversación cuando lo compartas.',
-            style: TextStyle(color: upcxMuted, fontSize: 12),
-          ),
-        ],
-        TextButton.icon(
-          onPressed: deal == null ? null : () => _open('/comprobante'),
-          icon: const Icon(Icons.receipt_long_outlined),
-          label: const UiText('Adjuntar evidencia de pago'),
-        ),
-      ],
     );
   }
 
@@ -549,43 +502,119 @@ class _ConversationScreenState extends State<ConversationScreen>
               style: const TextStyle(color: upcxGranateDeep, fontSize: 13),
             ),
           ),
-        Row(
-          children: [
-            Material(
-              color: Colors.white,
-              shape: const CircleBorder(),
-              child: IconButton(
-                tooltip: translate('Adjuntar evidencia de pago'),
-                onPressed: _controller.detail?.deal == null
-                    ? null
-                    : () => _open('/comprobante'),
-                icon: const Icon(Icons.attach_file),
-              ),
+        if (_controller.replyingTo != null)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Row(
+              children: [
+                Expanded(
+                  child: QuotedMessage(
+                    author: _controller.replyingTo!.senderId == _controller.myId
+                        ? translate('Tú')
+                        : firstName(
+                            _controller.detail!.counterpartName(
+                              _controller.myId,
+                            ),
+                          ),
+                    message: _controller.replyingTo,
+                  ),
+                ),
+                IconButton(
+                  tooltip: translate('Cancelar respuesta'),
+                  onPressed: () => _controller.replyTo(null),
+                  icon: const Icon(Icons.close),
+                ),
+              ],
             ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: TextField(
-                controller: _composer,
-                minLines: 1,
-                maxLines: 4,
-                maxLength: 2000,
-                textCapitalization: TextCapitalization.sentences,
-                onChanged: (_) => setState(() {}),
-                decoration: localizedInputDecoration(
-                  context,
-                  hintText: 'Escribe un mensaje...',
-                  counterText: '',
+          ),
+        if (_recording)
+          VoiceRecordingBar(
+            onSend: (path, length) => unawaited(_sendVoice(path, length)),
+            onClose: () => setState(() => _recording = false),
+            onDenied: () {
+              setState(() => _recording = false);
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: UiText(
+                    'Permite el micrófono en Ajustes para enviar notas de voz.',
+                  ),
+                ),
+              );
+            },
+          )
+        else
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Expanded(
+                child: Material(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(24),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      IconButton(
+                        tooltip: translate('Respuestas rápidas'),
+                        onPressed: _controller.sending ? null : _quickReplies,
+                        icon: const Icon(Icons.bolt_outlined),
+                      ),
+                      Expanded(
+                        child: TextField(
+                          controller: _composer,
+                          minLines: 1,
+                          maxLines: 4,
+                          maxLength: 2000,
+                          textCapitalization: TextCapitalization.sentences,
+                          onChanged: (_) => setState(() {}),
+                          decoration: InputDecoration(
+                            hintText: translate('Mensaje'),
+                            counterText: '',
+                            filled: false,
+                            border: InputBorder.none,
+                            enabledBorder: InputBorder.none,
+                            focusedBorder: InputBorder.none,
+                            contentPadding: const EdgeInsets.symmetric(
+                              vertical: 12,
+                            ),
+                          ),
+                        ),
+                      ),
+                      // While writing, the field takes the room of the photo
+                      // buttons.
+                      if (_composer.text.isEmpty) ...[
+                        IconButton(
+                          tooltip: translate('Elegir de la galería'),
+                          onPressed: _controller.sending
+                              ? null
+                              : () => _sendPhoto(ImageSource.gallery),
+                          icon: const Icon(Icons.image_outlined),
+                        ),
+                        IconButton(
+                          tooltip: translate('Tomar una foto'),
+                          onPressed: _controller.sending
+                              ? null
+                              : () => _sendPhoto(ImageSource.camera),
+                          icon: const Icon(Icons.photo_camera_outlined),
+                        ),
+                      ] else
+                        const SizedBox(width: 12),
+                    ],
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(width: 8),
-            _SendButton(
-              enabled: _composer.text.trim().isNotEmpty && !_controller.sending,
-              sending: _controller.sending,
-              onPressed: _send,
-            ),
-          ],
-        ),
+              const SizedBox(width: 8),
+              // Without words the round button records; with them it sends.
+              if (_composer.text.trim().isEmpty && !_controller.sending)
+                _MicButton(onPressed: () => setState(() => _recording = true))
+              else
+                _SendButton(
+                  enabled:
+                      _composer.text.trim().isNotEmpty && !_controller.sending,
+                  sending: _controller.sending,
+                  onPressed: _send,
+                ),
+            ],
+          ),
       ],
     ),
   );
@@ -616,20 +645,11 @@ class _Header extends StatelessWidget {
         ),
         const SizedBox(width: 4),
         Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                name,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: displayStyle(size: 16),
-              ),
-              const UiText(
-                'Correo UPC verificado',
-                style: TextStyle(color: upcxMuted, fontSize: 12),
-              ),
-            ],
+          child: Text(
+            name,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: displayStyle(size: 18),
           ),
         ),
         if (onSafety != null)
@@ -645,6 +665,35 @@ class _Header extends StatelessWidget {
             icon: const Icon(Icons.person_outline),
           ),
       ],
+    ),
+  );
+}
+
+class _MicButton extends StatelessWidget {
+  const _MicButton({required this.onPressed});
+
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => Tooltip(
+    message: translate('Grabar nota de voz'),
+    excludeFromSemantics: true,
+    child: SizedBox(
+      width: 48,
+      height: 48,
+      child: FilledButton(
+        style: FilledButton.styleFrom(
+          minimumSize: const Size(48, 48),
+          padding: EdgeInsets.zero,
+          shape: const CircleBorder(),
+        ),
+        onPressed: onPressed,
+        child: Icon(
+          Icons.mic_none_rounded,
+          size: 22,
+          semanticLabel: translate('Grabar nota de voz'),
+        ),
+      ),
     ),
   );
 }

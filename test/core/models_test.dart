@@ -8,6 +8,9 @@ void main() {
     final json = listingJson('l1')
       ..['type'] = 'service'
       ..['condition'] = null
+      ..['seller_rating'] = 4.75
+      ..['seller_review_count'] = 12
+      ..['seller_sales_count'] = 20
       ..['status'] = 'reserved';
     json['is_favorite'] = true;
 
@@ -19,6 +22,9 @@ void main() {
     expect(listing.isReserved, isTrue);
     expect(listing.isAvailable, isFalse);
     expect(listing.isFavorite, isTrue);
+    expect(listing.sellerRating, 4.75);
+    expect(listing.sellerReviewCount, 12);
+    expect(listing.sellerSalesCount, 20);
     expect(listing.createdAt.toUtc(), DateTime.utc(2026, 10, 19, 10));
   });
 
@@ -33,6 +39,9 @@ void main() {
     expect(listing.type, 'product');
     expect(listing.continuous, isFalse);
     expect(listing.sellerName, '');
+    expect(listing.sellerRating, 0);
+    expect(listing.sellerReviewCount, 0);
+    expect(listing.sellerSalesCount, 0);
     expect(listing.underReview, isNull);
   });
 

@@ -322,9 +322,17 @@ void main() {
         },
       );
 
-      expect(find.byTooltip('Reportar este mensaje'), findsOneWidget);
+      // Holding a message opens its options; only a received one is reported.
+      await tester.longPress(find.text('Hola'));
+      await tester.pumpAndSettle();
+      expect(find.text('Responder'), findsOneWidget);
+      expect(find.text('Reportar este mensaje'), findsNothing);
+      await tester.tapAt(const Offset(10, 10));
+      await tester.pumpAndSettle();
 
-      await tester.tap(find.byTooltip('Reportar este mensaje'));
+      await tester.longPress(find.text('Mensaje recibido'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Reportar este mensaje'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Enviar reporte'));
       await tester.pumpAndSettle();
@@ -364,6 +372,7 @@ void main() {
 
         expect(find.text(_closedByMe), findsOneWidget);
         expect(find.byTooltip('Enviar'), findsNothing);
+        expect(find.byTooltip('Grabar nota de voz'), findsNothing);
 
         await tester.tap(find.text('Gestionar el bloqueo'));
         await tester.pumpAndSettle();
@@ -373,7 +382,8 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.text(_closedByMe), findsNothing);
-        expect(find.byTooltip('Enviar'), findsOneWidget);
+        // An empty composer offers the voice note; words turn it into send.
+        expect(find.byTooltip('Grabar nota de voz'), findsOneWidget);
       },
     );
 
@@ -389,7 +399,7 @@ void main() {
       expect(find.text('Gestionar el bloqueo'), findsNothing);
       expect(find.textContaining('Bloqueaste'), findsNothing);
       expect(find.byTooltip('Enviar'), findsNothing);
-      expect(find.text('Acordar encuentro'), findsNothing);
+      expect(find.text('Cerrar trato'), findsNothing);
     });
 
     testWidgets('a closed contact stops agreeing but leaves the closure open', (
@@ -411,7 +421,11 @@ void main() {
         isNull,
       );
       expect(
-        _button<OutlinedButton>(tester, 'Gestionar cierre').onPressed,
+        tester
+            .widget<IconButton>(
+              find.widgetWithIcon(IconButton, Icons.more_horiz),
+            )
+            .onPressed,
         isNotNull,
       );
       expect(find.textContaining('número de cobro'), findsNothing);

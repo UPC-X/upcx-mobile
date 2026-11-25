@@ -13,8 +13,8 @@ import 'package:upcx_mobile/core/session/session_controller.dart';
 import 'package:upcx_mobile/core/session/summary_controller.dart';
 import 'package:upcx_mobile/features/chats/closure_screen.dart';
 import 'package:upcx_mobile/features/chats/conversation_screen.dart';
+import 'package:upcx_mobile/features/chats/trade_bar.dart';
 import 'package:upcx_mobile/features/chats/deal_screen.dart';
-import 'package:upcx_mobile/features/chats/evidence_screen.dart';
 
 import '../../support/chat_fixtures.dart';
 import '../../support/fixtures.dart';
@@ -96,10 +96,6 @@ Future<List<List<Object?>>> _show(
 Finder _inDialog(String text) =>
     find.descendant(of: find.byType(AlertDialog), matching: find.text(text));
 
-String? _method(WidgetTester tester) => tester
-    .widget<DropdownButton<String?>>(find.byType(DropdownButton<String?>))
-    .value;
-
 final _cancelled = dealJson(
   id: 'd2',
   status: 'cancelled',
@@ -158,7 +154,7 @@ void main() {
           ),
         );
       });
-      expect(find.text('Encuentro acordado'), findsOneWidget);
+      expect(find.text('Trato acordado'), findsOneWidget);
       completed = true;
       await tester.pump(const Duration(seconds: 6));
       await tester.pumpAndSettle();
@@ -176,96 +172,6 @@ void main() {
       expect(reads, greaterThan(backgroundReads));
     },
   );
-
-  testWidgets(
-    'payment evidence receives the counterparty response without losing its form draft',
-    (tester) async {
-      var received = false;
-      await _show(tester, const EvidenceScreen(conversationId: 'conv-1'), (
-        request,
-      ) async {
-        if (request.url.path.endsWith('/payment-evidences')) {
-          return jsonResponse([
-            evidenceJson('e1', status: received ? 'received' : 'sent'),
-          ]);
-        }
-        return jsonResponse(
-          conversationJson(deal: dealJson(), listingStatus: 'reserved'),
-        );
-      });
-      expect(find.text('Pendiente de respuesta'), findsOneWidget);
-      await tester.enterText(find.byType(TextField).first, '18.50');
-      received = true;
-      await tester.pump(const Duration(seconds: 6));
-      await tester.pumpAndSettle();
-      expect(find.text('Recepción confirmada'), findsOneWidget);
-      expect(find.widgetWithText(TextField, '18.50'), findsOneWidget);
-    },
-  );
-
-  testWidgets(
-    'evidence polling clears a recovered load error and preserves the draft',
-    (tester) async {
-      var evidenceReads = 0;
-      const loadError = 'No pudimos cargar los comprobantes.';
-      await _show(tester, const EvidenceScreen(conversationId: 'conv-1'), (
-        request,
-      ) async {
-        if (request.url.path.endsWith('/payment-evidences')) {
-          if (++evidenceReads == 1) {
-            return jsonResponse({'message': loadError}, 503);
-          }
-          return jsonResponse([evidenceJson('e1', status: 'received')]);
-        }
-        return jsonResponse(
-          conversationJson(deal: dealJson(), listingStatus: 'reserved'),
-        );
-      });
-      expect(find.text(loadError), findsOneWidget);
-      await tester.enterText(find.byType(TextField).first, '18.50');
-
-      await tester.pump(const Duration(seconds: 6));
-      await tester.pumpAndSettle();
-
-      expect(find.text('Recepción confirmada'), findsOneWidget);
-      expect(find.text(loadError), findsNothing);
-      expect(find.widgetWithText(TextField, '18.50'), findsOneWidget);
-    },
-  );
-
-  testWidgets('evidence polling preserves a failed answer warning', (
-    tester,
-  ) async {
-    const answerError = 'No se pudo confirmar la recepción.';
-    var evidenceReads = 0;
-    await _show(tester, const EvidenceScreen(conversationId: 'conv-1'), (
-      request,
-    ) async {
-      if (request.method == 'POST') {
-        return jsonResponse({'message': answerError}, 403);
-      }
-      if (request.url.path.endsWith('/payment-evidences')) {
-        evidenceReads++;
-        return jsonResponse([evidenceJson('e1')]);
-      }
-      return jsonResponse(
-        conversationJson(deal: dealJson(), listingStatus: 'reserved'),
-      );
-    }, me: 'seller-1');
-    await tester.tap(find.text('Confirmar recepción'));
-    await tester.pumpAndSettle();
-    await tester.tap(_inDialog('Confirmar recepción'));
-    await tester.pumpAndSettle();
-    expect(find.text(answerError), findsOneWidget);
-    final readsBeforePoll = evidenceReads;
-
-    await tester.pump(const Duration(seconds: 6));
-    await tester.pumpAndSettle();
-
-    expect(evidenceReads, greaterThan(readsBeforePoll));
-    expect(find.text(answerError), findsOneWidget);
-    expect(find.text('Recepción confirmada'), findsNothing);
-  });
 
   for (final me in ['buyer-1', 'seller-1']) {
     testWidgets('$me accepts revised terms through a single set of actions', (
@@ -292,8 +198,8 @@ void main() {
 
       expect(find.text('Aceptar'), findsOneWidget);
       expect(find.text('Proponer cambios'), findsOneWidget);
-      expect(find.text('Editar propuesta'), findsNothing);
-      expect(find.text('Gestionar cierre'), findsOneWidget);
+      expect(find.text('Cambiar propuesta'), findsNothing);
+      expect(find.byTooltip('Detalle del trato'), findsOneWidget);
       await tester.tap(find.text('Aceptar'));
       await tester.pumpAndSettle();
       expect(sent, [
@@ -305,6 +211,93 @@ void main() {
     });
   }
 
+  testWidgets('the delivery is confirmed from the chat itself', (tester) async {
+    final sent = await _show(
+      tester,
+      const ConversationScreen(id: 'conv-1'),
+      (request) async =>
+          jsonResponse(conversationJson(deal: dealJson(buyerConfirmed: false))),
+    );
+
+    await tester.tap(find.text('Ya se entregó'));
+    await tester.pumpAndSettle();
+
+    expect(sent.last.first, 'POST /api/conversations/conv-1/deal/confirm');
+    expect(find.textContaining('número de cobro'), findsNothing);
+  });
+
+  testWidgets('an answer names the message it replies to', (tester) async {
+    final sent = await _show(tester, const ConversationScreen(id: 'conv-1'), (
+      request,
+    ) async {
+      if (request.method == 'POST') {
+        return jsonResponse({
+          ...messageJson('m9', sender: 'buyer-1', content: 'Sí, a las 3'),
+          'reply_to_id': 'm1',
+        });
+      }
+      return jsonResponse(
+        conversationJson(
+          messages: [messageJson('m1', content: '¿Puedes hoy?')],
+        ),
+      );
+    });
+
+    await tester.longPress(find.text('¿Puedes hoy?'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Responder'));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Cancelar respuesta'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField), 'Sí, a las 3');
+    await tester.pump();
+    await tester.tap(find.byTooltip('Enviar'));
+    await tester.pumpAndSettle();
+
+    expect((sent.last.last as Map)['replyTo'], 'm1');
+    expect(find.byTooltip('Cancelar respuesta'), findsNothing);
+    // The question shows once as itself and once quoted in the answer.
+    expect(find.text('¿Puedes hoy?'), findsNWidgets(2));
+  });
+
+  testWidgets('a photo message shows its picture and the photo buttons give '
+      'way to the text', (tester) async {
+    await _show(
+      tester,
+      const ConversationScreen(id: 'conv-1'),
+      (request) async => jsonResponse(
+        conversationJson(
+          messages: [
+            {...messageJson('m1', content: ''), 'image_id': 'img-1'},
+          ],
+        ),
+      ),
+    );
+
+    final picture = tester.widget<Image>(
+      find.byWidgetPredicate(
+        (widget) => widget is Image && widget.image is NetworkImage,
+      ),
+    );
+    expect(
+      (picture.image as NetworkImage).url,
+      'http://api.test/api/messages/m1/photo',
+    );
+    expect(find.byTooltip('Tomar una foto'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'Hola');
+    await tester.pump();
+    expect(find.byTooltip('Tomar una foto'), findsNothing);
+    expect(find.byTooltip('Elegir de la galería'), findsNothing);
+  });
+
+  test('a phone number in a message is recognised however it is spaced', () {
+    expect(mentionsPhone('escríbeme al 987654321'), isTrue);
+    expect(mentionsPhone('mi cel 987 654 321'), isTrue);
+    expect(mentionsPhone('987-654-321 por favor'), isTrue);
+    expect(mentionsPhone('cuesta 9876 soles'), isFalse);
+    expect(mentionsPhone('pedido 1987654321'), isFalse);
+  });
+
   testWidgets('the author can still edit a proposal awaiting the other party', (
     tester,
   ) async {
@@ -314,8 +307,8 @@ void main() {
       (request) async =>
           jsonResponse(conversationJson(deal: dealJson(status: 'proposed'))),
     );
-    expect(find.text('Propuesta enviada'), findsOneWidget);
-    expect(find.text('Editar propuesta'), findsOneWidget);
+    expect(find.textContaining('Propuesta enviada'), findsOneWidget);
+    expect(find.text('Cambiar propuesta'), findsOneWidget);
     expect(find.text('Aceptar'), findsNothing);
     expect(find.text('Proponer cambios'), findsNothing);
   });
@@ -344,9 +337,15 @@ void main() {
       },
     );
 
-    expect(find.text('Propón otro encuentro'), findsOneWidget);
+    expect(find.text('Nuevo trato'), findsOneWidget);
     expect(find.textContaining('Quedan 2 intentos'), findsOneWidget);
+    // A new trade starts on the price; asked for, the place of the earlier
+    // deal is already there.
+    expect(find.widgetWithText(TextField, 'Biblioteca'), findsNothing);
+    await tester.tap(find.text('Fijar lugar y hora'));
+    await tester.pumpAndSettle();
     expect(find.widgetWithText(TextField, 'Biblioteca'), findsOneWidget);
+    await tester.ensureVisible(find.text('Enviar propuesta'));
     await tester.tap(find.text('Enviar propuesta'));
     await tester.pumpAndSettle();
 
@@ -374,7 +373,7 @@ void main() {
       ),
     );
 
-    expect(find.text('Editar propuesta'), findsOneWidget);
+    expect(find.text('Cambiar propuesta'), findsOneWidget);
     await tester.enterText(find.widgetWithText(TextField, '40.00'), '35,5');
     await tester.tap(find.text('Enviar cambios'));
     await tester.pumpAndSettle();
@@ -404,13 +403,29 @@ void main() {
       },
     );
 
-    expect(find.text('Acordar encuentro'), findsOneWidget);
-    await tester.tap(find.widgetWithText(ActionChip, 'Biblioteca'));
-    await tester.pump();
+    expect(find.text('Cerrar trato'), findsOneWidget);
+    // A first trade goes on the listing price alone: where and when are
+    // optional, and asked for, the first campus suggestion is ready.
+    expect(find.widgetWithText(TextField, 'Biblioteca'), findsNothing);
+    await tester.tap(find.text('Fijar lugar y hora'));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(TextField, 'Biblioteca'), findsOneWidget);
+    expect(
+      tester
+          .widget<ChoiceChip>(find.widgetWithText(ChoiceChip, 'Biblioteca'))
+          .selected,
+      isTrue,
+    );
+    await tester.tap(find.text('Fijar lugar y hora'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Enviar propuesta'));
     await tester.pumpAndSettle();
 
     expect(sent.single.first, 'POST /api/conversations/conv-1/deal');
+    final body = sent.single.last as Map<String, dynamic>;
+    expect(body, isNot(contains('meetingPoint')));
+    expect(body, isNot(contains('meetingAt')));
+    expect(body, containsPair('price', 40));
     expect(find.text('Aviso no disponible'), findsOneWidget);
     expect(find.text('Acuerdo cancelado'), findsNothing);
     expect(find.text('Enviar propuesta'), findsNothing);
@@ -545,108 +560,5 @@ void main() {
         {'dealId': 'deal-1', 'reason': 'Viajo'},
       ],
     ]);
-  });
-
-  testWidgets('the seller disputes a receipt with a note', (tester) async {
-    final sent = await _show(
-      tester,
-      const EvidenceScreen(conversationId: 'conv-1'),
-      (request) async {
-        if (request.method == 'POST') {
-          return jsonResponse(
-            evidenceJson('e1', status: 'disputed', note: 'Falta S/ 2'),
-          );
-        }
-        if (request.url.path.endsWith('/payment-evidences')) {
-          return jsonResponse([
-            evidenceJson('e1', method: 'yape', amount: 22.5, reference: '7788'),
-          ]);
-        }
-        return jsonResponse(
-          conversationJson(deal: dealJson(), listingStatus: 'reserved'),
-        );
-      },
-      me: 'seller-1',
-    );
-
-    expect(find.text('Pendiente de respuesta'), findsOneWidget);
-    expect(find.text('Yape · S/ 22.50 · Ref. 7788'), findsOneWidget);
-    expect(find.text('Seleccionar imagen'), findsOneWidget);
-    await tester.tap(find.text('Reportar discrepancia'));
-    await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField).last, 'Falta S/ 2');
-    await tester.tap(_inDialog('Reportar discrepancia'));
-    await tester.pumpAndSettle();
-
-    expect(sent, [
-      [
-        'POST /api/payment-evidences/e1/disputed',
-        {'note': 'Falta S/ 2'},
-      ],
-    ]);
-    expect(find.text('Con discrepancia'), findsOneWidget);
-    expect(find.text('Nota: Falta S/ 2'), findsOneWidget);
-    expect(find.text('Confirmar recepción'), findsNothing);
-  });
-
-  testWidgets('the buyer corrects a disputed receipt starting from what it '
-      'declared', (tester) async {
-    await _show(tester, const EvidenceScreen(conversationId: 'conv-1'), (
-      request,
-    ) async {
-      if (request.url.path.endsWith('/payment-evidences')) {
-        return jsonResponse([
-          evidenceJson(
-            'e1',
-            status: 'disputed',
-            method: 'yape',
-            amount: 22.5,
-            reference: '7788',
-          ),
-        ]);
-      }
-      return jsonResponse(
-        conversationJson(deal: dealJson(), listingStatus: 'reserved'),
-      );
-    });
-
-    await tester.tap(find.text('Corregir evidencia'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Corrigiendo una evidencia'), findsOneWidget);
-    expect(_method(tester), 'yape');
-    expect(find.widgetWithText(TextField, '22.50'), findsOneWidget);
-    expect(find.widgetWithText(TextField, '7788'), findsOneWidget);
-    expect(find.text('Corregir evidencia'), findsNothing);
-
-    await tester.tap(find.text('No corregir'));
-    await tester.pumpAndSettle();
-    expect(_method(tester), isNull);
-    expect(find.text('Corrigiendo una evidencia'), findsNothing);
-    expect(find.widgetWithText(TextField, '22.50'), findsNothing);
-  });
-
-  testWidgets('the receipts of an earlier deal are read-only', (tester) async {
-    await _show(
-      tester,
-      const EvidenceScreen(conversationId: 'conv-1', dealId: 'd1'),
-      (request) async {
-        if (request.url.path.endsWith('/payment-evidences')) {
-          return jsonResponse([
-            evidenceJson('e1', dealId: 'd1', status: 'received'),
-            evidenceJson('e2', dealId: 'd2'),
-          ]);
-        }
-        return jsonResponse(
-          conversationJson(deal: _cancelled, history: [_cancelled, _completed]),
-        );
-      },
-    );
-
-    expect(find.text('Acuerdo anterior'), findsOneWidget);
-    expect(find.text('Solo lectura'), findsOneWidget);
-    expect(find.text('Recepción confirmada'), findsOneWidget);
-    expect(find.text('Pendiente de respuesta'), findsNothing);
-    expect(find.text('Seleccionar imagen'), findsNothing);
   });
 }

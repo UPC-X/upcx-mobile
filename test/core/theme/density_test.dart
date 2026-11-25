@@ -66,7 +66,15 @@ void _usePhone(WidgetTester tester, Size size, {double scale = 1}) {
 http.Response _answer(http.Request request) {
   final path = request.url.path;
   if (path == '/api/listings') {
-    return jsonResponse([for (var i = 0; i < 6; i++) listingJson('$i')]);
+    return jsonResponse([
+      for (var i = 0; i < 6; i++)
+        {
+          ...listingJson('$i'),
+          'seller_rating': 4.75,
+          'seller_review_count': 12,
+          'seller_sales_count': 20,
+        },
+    ]);
   }
   if (path == '/api/me/listings') {
     return jsonResponse([
@@ -75,7 +83,12 @@ http.Response _answer(http.Request request) {
     ]);
   }
   if (path.startsWith('/api/listings/')) {
-    return jsonResponse(listingJson(path.split('/').last));
+    return jsonResponse({
+      ...listingJson(path.split('/').last),
+      'seller_rating': 4.75,
+      'seller_review_count': 12,
+      'seller_sales_count': 20,
+    });
   }
   if (path.startsWith('/api/students/')) {
     return jsonResponse({
@@ -260,6 +273,21 @@ void main() {
       expect(tester.getTopLeft(cards.at(4)).dy, lessThan(barTop));
     });
 
+    testWidgets(
+      'scrolling the catalog keeps its viewport below the status bar',
+      (tester) async {
+        _usePhone(tester, _phone);
+        await _openApp(tester);
+        final viewport = find.byType(CustomScrollView).first;
+        expect(tester.getTopLeft(viewport).dy, _statusBar);
+
+        await tester.drag(viewport, const Offset(0, -300));
+        await tester.pumpAndSettle();
+        expect(tester.getTopLeft(viewport).dy, _statusBar);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
     testWidgets('the bar is compact and its plus keeps an accessible name', (
       tester,
     ) async {
@@ -333,15 +361,30 @@ void main() {
       expect(tester.getTopLeft(find.text('Reportar aviso')).dx, upcxGutter);
     });
 
-    testWidgets('the two actions of a chat share one line each', (
-      tester,
-    ) async {
-      _usePhone(tester, _phone);
-      await _openChat(tester);
+    testWidgets('the two answers to a proposal share one line', (tester) async {
+      _usePhone(tester, _smallPhone);
+      await _openChat(
+        tester,
+        deal: {
+          ...dealJson(
+            status: 'proposed',
+            proposer: 'seller-1',
+            meetingAt: DateTime.now()
+                .add(const Duration(days: 1))
+                .toIso8601String(),
+          ),
+          'buyer_accepted': false,
+          'seller_accepted': true,
+        },
+      );
 
-      for (final label in ['Acordar encuentro', 'Gestionar cierre']) {
+      for (final label in ['Aceptar', 'Proponer cambios']) {
         expect(tester.getSize(find.text(label)).height, lessThan(24));
       }
+      expect(
+        tester.getTopLeft(find.text('Aceptar')).dy,
+        tester.getTopLeft(find.text('Proponer cambios')).dy,
+      );
     });
 
     testWidgets('a new meeting after a cancelled one also takes one line', (
@@ -359,7 +402,7 @@ void main() {
         ),
       );
 
-      expect(tester.getSize(find.text('Nuevo encuentro')).height, lessThan(24));
+      expect(tester.getSize(find.text('Nuevo trato')).height, lessThan(24));
     });
 
     testWidgets('the no-show dialog keeps both actions on one line', (

@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/analytics/analytics_controller.dart';
 import '../../core/api/upcx_api.dart';
 import '../../core/format.dart';
 import '../../core/models/models.dart';
@@ -30,12 +31,55 @@ class ListingDetailScreen extends StatefulWidget {
 class _ListingDetailScreenState extends State<ListingDetailScreen> {
   late Future<Listing> _listing;
   Listing? _visible;
+  final _visit = _Visit();
+  AnalyticsController? _analytics;
+  AppLifecycleListener? _lifecycle;
+
+  /// EX02 (US53): condition B says the conversation continues inside UPC-X.
+  bool _contactInApp = false;
 
   @override
   void initState() {
     super.initState();
     _visible = widget.initial;
     _listing = _fetch();
+    _lifecycle = AppLifecycleListener(
+      onHide: _visit.pause,
+      onShow: _visit.resume,
+    );
+    unawaited(_listing.then(_startVisit, onError: (Object _) {}));
+  }
+
+  @override
+  void dispose() {
+    _lifecycle?.dispose();
+    if (_visit.id != null) {
+      _analytics?.track('listing_detail_ended', _visit.end());
+    }
+    super.dispose();
+  }
+
+  /// A buyer's visit: viewed, its condition shown, and how it ended.
+  Future<void> _startVisit(Listing listing) async {
+    final analytics = _analytics = analyticsOf(context);
+    if (analytics == null || !mounted) return;
+    if (context.read<SessionController>().me?.id == listing.sellerId) return;
+    await analytics.ensureLoaded();
+    if (!mounted || _visit.id != null || analytics.consent != true) return;
+    _visit.start();
+    analytics.track('listing_detail_viewed', {'visit': _visit.id!});
+    analytics.exposed(AnalyticsController.contactExperiment);
+    setState(() {
+      _contactInApp =
+          analytics.variant(AnalyticsController.contactExperiment) == 'B';
+    });
+  }
+
+  void _saved() {
+    _visit.mark('favorite');
+    if (_visit.id != null) {
+      _analytics?.track('listing_saved', {'visit': _visit.id!});
+    }
   }
 
   Future<Listing> _fetch() async {
@@ -123,7 +167,14 @@ class _ListingDetailScreenState extends State<ListingDetailScreen> {
         if (listing == null) {
           return const Center(child: CircularProgressIndicator());
         }
-        return _DetailView(listing: listing, onBack: _back, onOpen: _open);
+        return _DetailView(
+          listing: listing,
+          onBack: _back,
+          onOpen: _open,
+          contactInApp: _contactInApp,
+          onSaved: _saved,
+          onContacted: () => _visit.mark('contact'),
+        );
       },
     ),
   );
@@ -134,11 +185,17 @@ class _DetailView extends StatelessWidget {
     required this.listing,
     required this.onBack,
     required this.onOpen,
+    this.contactInApp = false,
+    this.onSaved,
+    this.onContacted,
   });
 
   final Listing listing;
   final VoidCallback onBack;
   final Future<void> Function(String path) onOpen;
+  final bool contactInApp;
+  final VoidCallback? onSaved;
+  final VoidCallback? onContacted;
 
   @override
   Widget build(BuildContext context) {
@@ -185,14 +242,22 @@ class _DetailView extends StatelessWidget {
                         onPressed: onBack,
                       ),
                       const Spacer(),
-                      _RoundButton(
-                        icon: isSaved ? Icons.favorite : Icons.favorite_border,
-                        tooltip: translate(
-                          isSaved ? 'Quitar de guardados' : 'Guardar aviso',
+                      // Saving one's own listing says nothing; one saved
+                      // before can still be taken out.
+                      if (!isMine || isSaved)
+                        _RoundButton(
+                          icon: isSaved
+                              ? Icons.favorite
+                              : Icons.favorite_border,
+                          tooltip: translate(
+                            isSaved ? 'Quitar de guardados' : 'Guardar aviso',
+                          ),
+                          color: upcxGranate,
+                          onPressed: () {
+                            if (!isSaved) onSaved?.call();
+                            toggleSaved(context, listing);
+                          },
                         ),
-                        color: upcxGranate,
-                        onPressed: () => toggleSaved(context, listing),
-                      ),
                     ],
                   ),
                 ),
@@ -200,7 +265,13 @@ class _DetailView extends StatelessWidget {
             ),
           ),
         ),
-        _BottomBar(listing: listing, isMine: isMine, onOpen: onOpen),
+        _BottomBar(
+          listing: listing,
+          isMine: isMine,
+          onOpen: onOpen,
+          contactInApp: contactInApp,
+          onContacted: onContacted,
+        ),
       ],
     );
   }
@@ -333,30 +404,23 @@ class _Content extends StatelessWidget {
       children: [
         Row(
           children: [
-            StatusChip(status: listing.status),
-            const Spacer(),
-            UiText(
-              listing.typeLabel,
-              style: const TextStyle(
-                color: upcxMuted,
-                fontSize: 13,
-                fontWeight: FontWeight.w500,
+            // In the catalog everything is available; only the rest is news.
+            if (listing.status != 'available')
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: StatusChip(status: listing.status),
               ),
-            ),
           ],
         ),
-        const SizedBox(height: 8),
         Text(listing.title, style: displayStyle(size: 20)),
         const SizedBox(height: 4),
-        UiText(
-          formatPrice(listing.price),
-          style: displayStyle(size: 24, color: upcxGranate),
-        ),
+        UiText(formatPrice(listing.price), style: displayStyle(size: 24)),
         const SizedBox(height: 12),
         Wrap(
           spacing: 6,
           runSpacing: 6,
           children: [
+            _InfoPill(icon: Icons.category_outlined, label: listing.typeLabel),
             _InfoPill(icon: Icons.place_outlined, label: listing.campus),
             _InfoPill(icon: Icons.sell_outlined, label: listing.category),
             if (listing.condition != null)
@@ -384,8 +448,6 @@ class _Content extends StatelessWidget {
         Text(listing.description),
         const SizedBox(height: 16),
         _SellerCard(listing: listing, onOpen: onOpen),
-        const SizedBox(height: 12),
-        const _TipBox(),
         if (!isMine && !listing.isWithdrawn) ...[
           const SizedBox(height: 4),
           Align(
@@ -407,11 +469,15 @@ class _BottomBar extends StatelessWidget {
     required this.listing,
     required this.isMine,
     required this.onOpen,
+    this.contactInApp = false,
+    this.onContacted,
   });
 
   final Listing listing;
   final bool isMine;
   final Future<void> Function(String path) onOpen;
+  final bool contactInApp;
+  final VoidCallback? onContacted;
 
   @override
   Widget build(BuildContext context) => DecoratedBox(
@@ -427,23 +493,39 @@ class _BottomBar extends StatelessWidget {
           vertical: 8,
         ),
         // Saving stays in the heart above; this bar has one job.
-        child: SizedBox(
-          width: double.infinity,
-          child: isMine
-              ? OutlinedButton(
-                  onPressed: () => onOpen('/aviso/${listing.id}/editar'),
-                  child: const UiText('Editar aviso'),
-                )
-              : FilledButton(
-                  onPressed: listing.isAvailable
-                      ? () => _contact(context)
-                      : null,
-                  child: UiText(
-                    listing.isAvailable
-                        ? 'Contactar a ${firstName(listing.sellerName)}'
-                        : listingStatusLabel(listing.status),
-                  ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            SizedBox(
+              width: double.infinity,
+              child: isMine
+                  ? OutlinedButton(
+                      onPressed: () => onOpen('/aviso/${listing.id}/editar'),
+                      child: const UiText('Editar aviso'),
+                    )
+                  : FilledButton(
+                      onPressed: listing.isAvailable
+                          ? () => _contact(context)
+                          : null,
+                      child: UiText(
+                        !listing.isAvailable
+                            ? listingStatusLabel(listing.status)
+                            : contactInApp
+                            ? 'Escribir a ${firstName(listing.sellerName)} en UPC-X'
+                            : 'Contactar a ${firstName(listing.sellerName)}',
+                      ),
+                    ),
+            ),
+            if (contactInApp && !isMine && listing.isAvailable)
+              const Padding(
+                padding: EdgeInsets.only(top: 6),
+                child: UiText(
+                  'La conversación sigue aquí, dentro de UPC-X. Tu número no se comparte.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 13, color: upcxMuted),
                 ),
+              ),
+          ],
         ),
       ),
     ),
@@ -462,6 +544,7 @@ class _BottomBar extends StatelessWidget {
         return;
       }
       final id = (data as Map)['id'] as String;
+      onContacted?.call();
       await onOpen('/chats/$id');
       if (context.mounted) {
         unawaited(context.read<InboxController>().refresh());
@@ -495,12 +578,48 @@ class _SellerCard extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  const UiText(
+                    'Publicado por',
+                    style: TextStyle(color: upcxMuted, fontSize: 12),
+                  ),
                   Text(
                     listing.sellerName,
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
-                  const SizedBox(height: 4),
-                  const VerifiedPill(),
+                  if (listing.sellerReviewCount > 0 ||
+                      listing.sellerSalesCount > 0)
+                    Row(
+                      children: [
+                        if (listing.sellerReviewCount > 0) ...[
+                          const Icon(
+                            Icons.star_rounded,
+                            size: 16,
+                            color: upcxAmber,
+                          ),
+                          const SizedBox(width: 2),
+                          Text(
+                            listing.sellerRating.toStringAsFixed(1),
+                            style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                        ],
+                        if (listing.sellerSalesCount > 0)
+                          UiText(
+                            countLabel(
+                              listing.sellerSalesCount,
+                              'venta',
+                              'ventas',
+                            ),
+                            style: const TextStyle(
+                              color: upcxMuted,
+                              fontSize: 13,
+                            ),
+                          ),
+                      ],
+                    ),
                 ],
               ),
             ),
@@ -508,32 +627,6 @@ class _SellerCard extends StatelessWidget {
           ],
         ),
       ),
-    ),
-  );
-}
-
-class _TipBox extends StatelessWidget {
-  const _TipBox();
-
-  @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.all(12),
-    decoration: BoxDecoration(
-      color: upcxTealSoft,
-      borderRadius: BorderRadius.circular(upcxRadiusCard),
-    ),
-    child: const Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Icon(Icons.shield_outlined, color: upcxTeal, size: 20),
-        SizedBox(width: 8),
-        Expanded(
-          child: UiText(
-            'Pacta siempre en zonas concurridas de la sede y paga al recibir el producto.',
-            style: TextStyle(color: upcxInk, fontSize: 13),
-          ),
-        ),
-      ],
     ),
   );
 }
@@ -732,4 +825,41 @@ class _RoundButton extends StatelessWidget {
     ),
     icon: Icon(icon, color: color),
   );
+}
+
+/// One visit to a listing: active time only while the app is on screen, and
+/// the strongest outcome reached (contact over favorite over none).
+class _Visit {
+  String? id;
+  String _outcome = 'none';
+  final _active = Stopwatch();
+
+  void start() {
+    id = newEventId();
+    _outcome = 'none';
+    _active
+      ..reset()
+      ..start();
+  }
+
+  void pause() => _active.stop();
+
+  void resume() {
+    if (id != null) _active.start();
+  }
+
+  void mark(String outcome) {
+    if (_outcome != 'contact') _outcome = outcome;
+  }
+
+  Map<String, Object> end() {
+    _active.stop();
+    final result = <String, Object>{
+      'visit': id!,
+      'outcome': _outcome,
+      'active_seconds': _active.elapsed.inSeconds,
+    };
+    id = null;
+    return result;
+  }
 }
