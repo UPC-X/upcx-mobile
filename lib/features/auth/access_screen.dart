@@ -143,9 +143,23 @@ class _AccessScreenState extends State<AccessScreen> {
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          UiText(
-                            'UPC-X',
-                            style: displayStyle(size: 20, color: Colors.white),
+                          Row(
+                            children: [
+                              Image.asset(
+                                'assets/brand/ticket-x.png',
+                                width: 30,
+                                height: 30,
+                                excludeFromSemantics: true,
+                              ),
+                              const SizedBox(width: 6),
+                              UiText(
+                                'UPC-X',
+                                style: displayStyle(
+                                  size: 20,
+                                  color: Colors.white,
+                                ),
+                              ),
+                            ],
                           ),
                           const SizedBox(width: 8),
                           const Flexible(child: LanguageSelector(onDark: true)),
